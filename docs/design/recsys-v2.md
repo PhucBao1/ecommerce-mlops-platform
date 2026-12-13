@@ -7,7 +7,7 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [data-foundation](data-foun
 Hiện trạng (`recsys_api/main.py`, `loaders.py`, README):
 - `POST /recommend {customer_id, top_k}`: cache Redis → A/B md5 → Feast (sentiment gần nhất) → Two-Tower → FAISS/Qdrant 200 ứng viên → chỉnh điểm theo sentiment → lọc đã mua → rerank (giá, sentiment, chất lượng) → top-k kèm lý do. `POST /recommend/session`: SASRec theo chuỗi phiên.
 - Dữ liệu item từ `item_lookup.parquet`, lịch sử từ `user_history.parquet` (người viết review Tiki, dữ liệu cũ sẽ bỏ — ADR-0012) — thưa.
-- Có thêm LightGCN, XGBoost LTR, ensemble (đọc ở đợt trước).
+- Có thêm LightGCN, XGBoost LTR, ensemble. Serving **chỉ dùng blend trọng số cố định** (`reranker.py`, 7 tín hiệu); LTR LambdaMART đã train nhưng bị thay vì dựa gần như hoàn toàn vào `category_match` (README mục IV). `rerank_candidates()` vẫn gọi `_get_ltr_model()` nhưng không dùng kết quả — code thừa, gỡ khi làm lát này.
 Phạm vi lát 1: **giữ mô hình**, đổi dữ liệu nguồn, danh tính, vị trí hiển thị, A/B, event. Mô hình nền tảng (foundation model) để lát 5.
 
 ## 2. Mục tiêu / Không phải mục tiêu
@@ -48,6 +48,7 @@ Bỏ md5; gán qua `ecom_common.experiments` (tracking-and-experiment 4.6). Expo
 - Offline: Recall@20, NDCG@20, coverage, độ mới (EVAL_PLAN); so sánh với baseline "trending".
 - Mô hình cá nhân hóa không còn phụ thuộc ánh xạ nhiều-một (chỉ mô hình phiên còn dùng REES46 ánh xạ). Có thể so với các nghiên cứu dùng Amazon Reviews 2023 trên cùng danh mục (chú ý khác cách lọc).
 - Ngưỡng ra A/B: +2% Recall@20 so với mô hình đang chạy.
+- **LTR vs blend:** sau khi train lại trên Amazon, train lại LTR (LambdaMART) với đặc trưng giống blend, nhãn từ tương tác chia theo thời gian. So offline (NDCG@20, độ quan trọng đặc trưng — loại nếu một đặc trưng chiếm áp đảo như lần trước); đạt ngưỡng trên thì A/B `ranker = blend | ltr` qua experiment service, kiểm SRM. Không đạt: giữ blend, ghi kết quả vào MLflow và README.
 
 ## 6. Vận hành (lớp 4)
 - SLO < 150 ms (SLO.md); cache theo `(user, slot)` 5 phút, xóa khi user mua.
