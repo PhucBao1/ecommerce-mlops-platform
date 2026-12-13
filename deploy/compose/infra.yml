@@ -7,7 +7,7 @@ services:
     container_name: spark-iceberg_b
     image: ${ECR_REGISTRY:-ecommerce-local}/spark:latest
     build:
-      context: .
+      context: ../..
       dockerfile: pipelines/spark_jobs/Dockerfile
     networks:
       - data-network
@@ -16,8 +16,8 @@ services:
       - minio
     volumes:
       #- ./data/warehouse:/home/iceberg/warehouse
-      #- ./src/data_pipeline/notebooks:/home/iceberg/notebooks/notebooks
-      - ./src/data_pipeline/notebooks:/opt/workspace/src/data_pipeline/notebooks
+      #- ../../pipelines/spark_jobs/notebooks:/home/iceberg/notebooks/notebooks
+      - ../../pipelines/spark_jobs/notebooks:/opt/workspace/notebooks
       #- ./data-lake:/home/iceberg/datalake
     environment:
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
@@ -42,7 +42,7 @@ services:
   spark-thrift:
     image: ${ECR_REGISTRY:-ecommerce-local}/spark:latest
     build:
-      context: .
+      context: ../..
       dockerfile: pipelines/spark_jobs/Dockerfile
     container_name: spark-dbt-thrift
     ports:
@@ -51,8 +51,8 @@ services:
     networks:
       - data-network
     volumes:
-      - ./src:/opt/workspace/src
-      - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf
+      - ../../pipelines/spark_jobs/src:/opt/workspace/src
+      - ../../pipelines/spark_jobs/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf
     environment:
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
@@ -100,7 +100,7 @@ services:
     networks:
       - data-network
     volumes:
-      - ./data/postgres:/var/lib/postgresql/data
+      - ../../data/postgres:/var/lib/postgresql/data
   pgadmin:
     image: dpage/pgadmin4
     container_name: pgadmin
@@ -134,7 +134,7 @@ services:
       # Authorization; agent-api chấp nhận cả header này lẫn X-API-Key.
       - MINIO_NOTIFY_WEBHOOK_AUTH_TOKEN_1=${ADMIN_API_KEY:?ADMIN_API_KEY chưa được set}
     volumes:
-      - ./data/warehouse:/data
+      - ../../data/warehouse:/data
     networks:
       data-network:
         aliases:
@@ -192,7 +192,7 @@ services:
       # See https://docs.confluent.io/kafka/operations-tools/kafka-tools.html#kafka-storage-sh
       CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
     volumes:
-      - ./kafka-data:/tmp/kraft-combined-logs
+      - ../../kafka-data:/tmp/kraft-combined-logs
     restart: unless-stopped
     networks:
       - data-network

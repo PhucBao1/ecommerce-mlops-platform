@@ -1,7 +1,7 @@
 services:
   sentiment-api:
       build:
-        context: .
+        context: ../..
         dockerfile: services/nlp/Dockerfile
       # image: chỉ thật sự trỏ ECR khi ECR_REGISTRY được set trong .env (deploy AWS,
       # CI/CD `docker compose pull` dùng field này) — local dev không set biến này
@@ -21,7 +21,7 @@ services:
 
   recsys-api:
       build:
-        context: .
+        context: ../..
         dockerfile: services/recsys/Dockerfile
       image: ${ECR_REGISTRY:-ecommerce-local}/recsys-api:latest
       container_name: recsys-api
@@ -39,7 +39,7 @@ services:
 
   recsys-consumer:
     build:
-      context: .
+      context: ../..
       dockerfile: services/stream_consumer/Dockerfile
     image: ${ECR_REGISTRY:-ecommerce-local}/recsys-consumer:latest
     container_name: recsys-consumer
@@ -52,7 +52,7 @@ services:
 
   recsys-producer:
     build:
-      context: .
+      context: ../..
       dockerfile: services/stream_producer/Dockerfile
     image: ${ECR_REGISTRY:-ecommerce-local}/recsys-producer:latest
     container_name: recsys-producer
@@ -66,7 +66,7 @@ services:
     container_name: ollama
     profiles: [agent]
     volumes:
-      - ./model_cache/ollama:/root/.ollama
+      - ../../model_cache/ollama:/root/.ollama
     ports:
       - "11434:11434"
     networks:
@@ -80,14 +80,14 @@ services:
     container_name: nginx-vllm
     profiles: [agent]
     volumes:
-      - ./nginx/vllm.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../../deploy/nginx/vllm.conf:/etc/nginx/conf.d/default.conf:ro
     networks:
       - data-network
     restart: unless-stopped
 
   agent-api:
     build:
-      context: .
+      context: ../..
       dockerfile: services/agent/Dockerfile
     image: ${ECR_REGISTRY:-ecommerce-local}/agent-api:latest
     container_name: agent-api
@@ -129,11 +129,11 @@ services:
       - USER_DAILY_BUDGET_USD=${USER_DAILY_BUDGET_USD:-0.50}
       - GLOBAL_DAILY_BUDGET_USD=${GLOBAL_DAILY_BUDGET_USD:-5.00}
     volumes:
-      - ./artifacts/recsys_models/data_menu:/app/artifacts/recsys_models/data_menu:ro
-      - ./artifacts/kb_index:/app/artifacts/kb_index
-      - ./model_cache/sentence_transformers:/app/model_cache/sentence_transformers
-      - ./model_cache/huggingface:/app/model_cache/huggingface
-      - ./kb-docs:/app/kb-docs:ro
+      - ../../artifacts/recsys_models/data_menu:/app/artifacts/recsys_models/data_menu:ro
+      - ../../artifacts/kb_index:/app/artifacts/kb_index
+      - ../../model_cache/sentence_transformers:/app/model_cache/sentence_transformers
+      - ../../model_cache/huggingface:/app/model_cache/huggingface
+      - ../../kb-docs:/app/kb-docs:ro
     depends_on:
       - recsys-api
       - nginx-vllm

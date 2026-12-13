@@ -3,7 +3,7 @@ x-airflow-common:
   # pull_policy mặc định "missing" — pull từ ECR nếu chưa có local, build tay
   # nếu muốn ép build lại (docker compose build airflow-init)
   build:
-    context: .
+    context: ../..
     dockerfile: pipelines/airflow/Dockerfile
     args:
       DOCKER_GID: 984
@@ -31,10 +31,10 @@ x-airflow-common:
     AIRFLOW_VAR_S3_ENDPOINT_URL: ${S3_ENDPOINT_URL-http://minio:9000}
     AIRFLOW_VAR_AWS_REGION: ${AWS_REGION:-ap-southeast-1}
   volumes:
-    - ${AIRFLOW_PROJ_DIR:-.}/airflow/dags:/opt/airflow/dags
-    - ${AIRFLOW_PROJ_DIR:-.}/airflow/logs:/opt/airflow/logs
-    - ${AIRFLOW_PROJ_DIR:-.}/airflow/config:/opt/airflow/config
-    - ${AIRFLOW_PROJ_DIR:-.}/airflow/plugins:/opt/airflow/plugins
+    - ${AIRFLOW_PROJ_DIR:-../..}/pipelines/airflow/dags:/opt/airflow/dags
+    - ${AIRFLOW_PROJ_DIR:-../..}/pipelines/airflow/logs:/opt/airflow/logs
+    - ${AIRFLOW_PROJ_DIR:-../..}/pipelines/airflow/config:/opt/airflow/config
+    - ${AIRFLOW_PROJ_DIR:-../..}/pipelines/airflow/plugins:/opt/airflow/plugins
     - /var/run/docker.sock:/var/run/docker.sock
   user: "50000:984"
 
@@ -61,7 +61,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_AIRFLOW_PASSWORD}
       POSTGRES_DB: ${POSTGRES_AIRFLOW_DB}
     volumes:
-      - ./data/airflow:/var/lib/postgresql/data
+      - ../../data/airflow:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "${POSTGRES_AIRFLOW_USER}"]
       interval: 10s
@@ -136,14 +136,14 @@ services:
 
   dbt:
     build:
-      context: .
+      context: ../..
       dockerfile: pipelines/dbt/Dockerfile
     image: ${ECR_REGISTRY:-ecommerce-local}/dbt:latest
     container_name: ecommerce_dbt
     networks:
       - data-network
     volumes:
-      - ./dbt_project:/opt/workspace/dbt_project
+      - ../../pipelines/dbt:/opt/workspace/dbt_project
     working_dir: /opt/workspace/dbt_project
     environment:
       - DBT_PROFILES_DIR=/root/.dbt
