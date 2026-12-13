@@ -246,7 +246,7 @@ python ml/recsys/src/recsys/train_model.py
 **MLflow `ConnectionRefused` khi log metrics**
 MLflow server chưa chạy. Train vẫn hoạt động bình thường (model save local), chỉ không log được. Kiểm tra:
 ```bash
-docker compose -f deploy/compose/infra.yml ps mlflow
+docker compose --env-file .env -f deploy/compose/compose.yml --profile '*' ps mlflow
 ```
 
 **`FAISS index not found` khi khởi động recsys_api**
