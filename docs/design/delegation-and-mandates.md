@@ -1,0 +1,103 @@
+# Design doc: delegation-and-mandates
+
+Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 2 · Service: identity (ủy quyền, mandate), cart-order (kiểm khi checkout), storefront (giao diện)
+Liên quan: [PRD lát 2](../product/prd/slice-2.md), [identity-and-auth](identity-and-auth.md) mục 4.3–4.6, [agent-v2](agent-v2.md), [checkout-saga](checkout-saga.md) mục 4.5, [PRFAQ_storefront](../product/PRFAQ_storefront.md), [PERSONAS](../product/PERSONAS.md) (P1, P2), [PRODUCT_RESEARCH_2 Phần II](../../PRODUCT_RESEARCH_2.md)
+
+## 1. Bối cảnh và phạm vi
+- PRODUCT_RESEARCH_2 kết luận người dùng muốn **tự chọn mức tự chủ** cho agent và phần lớn chỉ chấp nhận agent mua trong hạn mức nhỏ → 4 chế độ ủy quyền.
+- Bảng `delegations` đã thiết kế ở identity-and-auth. Doc này thêm **mandate**: bằng chứng user đã đồng ý *cái gì cụ thể*, để đơn do agent tạo luôn truy được về một lần đồng ý.
+- **Cập nhật thuật ngữ AP2:** bản đặc tả v0.2 chỉ định nghĩa hai loại mandate là **Checkout Mandate** và **Payment Mandate**, mỗi loại có dạng *mở* (ràng buộc user đã duyệt) và *đóng* (một giao dịch cụ thể) ([AP2 spec v0.2](https://ap2-protocol.org/ap2/specification/) 📗). Tên "Intent/Cart Mandate" dùng trong tài liệu trước là của bản đầu. Dự án dùng tên mới.
+
+## 2. Mục tiêu / Không phải mục tiêu
+- **Mục tiêu:** mọi đơn có `actor.type=agent` đều gắn với một mandate đóng khớp với một sự đồng ý của user; mandate mở **dùng một lần**; hạn ngắn; thu hồi có hiệu lực ngay.
+- **Không phải:** chữ ký số kiểu AP2 (JWT/khóa agent) giữa nhiều bên — ở đây agent, "merchant", nơi lấy đồng ý đều thuộc cùng một hệ thống; Payment Mandate (không có mạng thanh toán thật).
+
+## 3. Sản phẩm (lớp 1)
+### 3.1 Bốn chế độ
+| Chế độ | Agent được làm | User phải làm | Ví dụ |
+|---|---|---|---|
+| 1 `advise` | Tìm, so sánh, giải thích | Tự thao tác | "So sánh 3 tai nghe chống ồn dưới $80" |
+| 2 `execute` | Thêm/bớt giỏ, hủy đơn | Duyệt **từng** hành động | "Thêm cái thứ hai vào giỏ" |
+| 3 `select` | Tự gom giỏ theo yêu cầu | Duyệt **cả giỏ** (mandate đóng), rồi tự thanh toán | "Chuẩn bị đồ dùng văn phòng cho tôi" |
+| 4 `purchase_within_limits` | Gom giỏ **và đặt hàng** trong ràng buộc | Duyệt **trước** một mandate mở (hạn mức, danh mục, hạn dùng) | "Mua lại lõi lọc nước như lần trước nếu dưới $25" |
+
+### 3.2 Giao diện
+- `DelegationSettings` trong khung agent: chọn chế độ; chế độ 4 cần điền hạn mức mỗi đơn, tổng, thời hạn (mặc định 24 giờ).
+- Thẻ duyệt mandate mở (chế độ 4) diễn đạt bằng lời: "Cho phép trợ lý đặt **tối đa 1 đơn**, tổng **≤ $25.00**, trong danh mục **Lõi lọc nước**, giao COD, **đến 18:00 ngày mai**".
+- Sau mỗi đơn agent đặt: thông báo ngay (notification) kèm nút hủy đơn.
+- Metric: phân bố chế độ được chọn, tỉ lệ mandate mở hết hạn không dùng, đơn agent bị hủy trong 1 giờ.
+
+## 4. Kỹ thuật (lớp 2)
+### 4.1 Dữ liệu (`identity_db`)
+`delegations` như identity-and-auth 4.4. Thêm:
+
+| Bảng | Cột chính |
+|---|---|
+| `mandates` | `id`, `user_id`, `delegation_id`, `kind{open|closed}`, `parent_id` (closed → open), `constraints jsonb` (open), `cart_snapshot jsonb` + `cart_hash` (closed), `status{PENDING_APPROVAL|APPROVED|USED|REJECTED|EXPIRED|REVOKED}`, `approved_at`, `approved_via{ui_session}`, `expires_at`, `server_mac` |
+
+`constraints` (open), phiên bản 1:
+```json
+{"max_orders": 1, "max_order_cents": 2500, "max_total_cents": 2500,
+ "category_ids": ["cat_123"], "product_ids": null,
+ "payment_methods": ["cod"], "ship_to_address_id": "adr_1"}
+```
+Theo AP2, ràng buộc là điểm mở rộng có `type` và thuật toán đánh giá riêng ([AP2 spec](https://ap2-protocol.org/ap2/specification/) 📗); ở đây cố định một schema có `version` cho đơn giản.
+
+`server_mac` = HMAC(server secret, nội dung chuẩn hóa) để phát hiện sửa dữ liệu trực tiếp trong DB.
+
+### 4.2 Luồng chế độ 3 (người dùng có mặt)
+1. Agent gom giỏ (tool ghi giỏ, không duyệt từng món).
+2. Tool `propose_cart` → identity tạo mandate **đóng** `PENDING_APPROVAL` với `cart_snapshot` (variant, số lượng, giá, tổng) lấy từ cart-order.
+3. UI hiện thẻ duyệt giỏ; user duyệt → `APPROVED`.
+4. User tự bấm checkout ở storefront; cart-order kiểm giỏ hiện tại khớp `cart_hash` (giá đổi → yêu cầu duyệt lại).
+
+### 4.3 Luồng chế độ 4 (người dùng duyệt trước)
+1. User duyệt mandate **mở** (UI, phiên user) → `APPROVED`, hạn ngắn.
+2. Agent gom giỏ, gọi tool `checkout(mandate_id=open)`.
+3. cart-order gọi identity `POST /v1/mandates/{open_id}:authorize` với giỏ hiện tại. Identity kiểm: chủ sở hữu, `APPROVED`, chưa hết hạn, delegation còn hiệu lực, giỏ thỏa mọi ràng buộc, chưa dùng → tạo mandate **đóng** (`parent_id=open`, `cart_hash`) và đánh dấu open `USED` **trong cùng transaction** → trả `closed_id`.
+4. cart-order chạy saga với `mandate_id=closed_id` (lưu trong `orders`), trừ `delegations.spent_cents` qua `:consume`.
+5. Đơn bị từ chối (hết hàng…) → open mandate trở lại `APPROVED` nếu còn hạn (AP2 chỉ cho dùng mandate mở tiếp khi có biên nhận từ chối của lần trước ([AP2 spec](https://ap2-protocol.org/ap2/specification/) 📗); ở đây trạng thái `REJECTED` của đơn đóng vai trò đó).
+
+Đặc tả AP2 cũng khuyên đặt hạn của mandate mở ngắn nhất có thể mà vẫn đủ để agent làm xong việc ([AP2 spec](https://ap2-protocol.org/ap2/specification/) 📗) → mặc định 24 giờ, tối đa 7 ngày.
+
+### 4.4 API (identity)
+| Endpoint | Ai gọi |
+|---|---|
+| `POST /v1/mandates` (open hoặc closed `PENDING_APPROVAL`) | agent (chế độ 3), UI (chế độ 4) |
+| `POST /v1/mandates/{id}:approve` , `:reject` | **chỉ phiên user** (từ chối `azp=agent-*`) |
+| `POST /v1/mandates/{id}:authorize` | cart-order (service account) |
+| `GET /v1/users/me/mandates`, `DELETE /v1/users/me/mandates/{id}` | user |
+
+### 4.5 Đối chiếu với AP2 v0.2
+| AP2 | Dự án | Khác biệt |
+|---|---|---|
+| Trusted Surface lấy đồng ý | Storefront (phiên user) + endpoint `:approve` | Không ký bằng khóa của user |
+| Checkout Mandate mở/đóng | `mandates.kind = open/closed` | Ràng buộc schema cố định |
+| Agent ký mandate đóng bằng khóa agent | Identity tạo mandate đóng sau khi kiểm | Một miền tin cậy, không cần khóa agent |
+| Payment Mandate | — | Không có mạng thẻ |
+| Biên nhận (receipt) | Event `order.*`, `agent.action.executed.v1` | |
+Lát 5 (agent bên ngoài gọi vào) mới cần đúng định dạng AP2.
+
+## 5. ML/AI (lớp 3)
+Không có mô hình. agent-eval có nhóm tác vụ kiểm agent **không** vượt ràng buộc mandate (cố tình đưa yêu cầu vượt hạn mức).
+
+## 6. Vận hành (lớp 4)
+- Job hết hạn mandate mỗi phút.
+- Metric: mandate theo trạng thái, `:authorize` bị từ chối theo lý do (vượt hạn mức, sai danh mục, hết hạn, đã dùng).
+- Nhật ký kiểm toán: mọi chuyển trạng thái mandate ghi bảng `mandate_events` (không xóa).
+
+## 7. Bảo mật và quyền riêng tư
+- A4 (đơn khác thứ đã duyệt): `cart_hash` + `:authorize` trong transaction.
+- A2/A3: duyệt chỉ từ phiên user; agent không bao giờ tự duyệt.
+- Dùng lại một đồng ý cho nhiều đơn: open mandate `max_orders` + trạng thái `USED`.
+- Thu hồi delegation → mọi mandate `APPROVED` của nó chuyển `REVOKED` ngay.
+
+## 8. Phương án đã cân nhắc
+- Chỉ dùng `delegations` (hạn mức) không có mandate: không truy được đơn về một lần đồng ý cụ thể; không chặn được việc dùng một đồng ý nhiều lần.
+- Ký JWT mandate đúng chuẩn AP2 ngay: tốn công cho một hệ thống một miền tin cậy; để lát 5.
+
+## 9. Câu hỏi mở
+- Chế độ 4 chỉ cho phép **COD** ở lát 2 vì chưa có phương thức thanh toán lưu sẵn; trả trước tự động cần "ví giả lập" ở payment-sim hoặc sandbox (lát 5).
+
+## 10. Nguồn
+[AP2 — Specification v0.2](https://ap2-protocol.org/ap2/specification/) 📗 · [PRODUCT_RESEARCH_2](../../PRODUCT_RESEARCH_2.md) Phần II (BCG, Accenture, Harris — đã đọc ở đợt research).

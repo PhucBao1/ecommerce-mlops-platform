@@ -1,0 +1,53 @@
+# CLAUDE.md — hướng dẫn cho Claude Code trong repo này
+
+Dự án: sàn TMĐT mô phỏng (storefront / seller / ops) + nền tảng MLOps (recsys, search, agent, forecast, fraud). Mục tiêu: portfolio MLE/MLOps/AI Engineer, luận văn, sản phẩm chạy thật. Tài liệu viết bằng **tiếng Việt**; code, tên bảng, API, event bằng **tiếng Anh** theo `docs/architecture/GLOSSARY.md`.
+
+## Trạng thái hiện tại (12/12/2026)
+- Tài liệu thiết kế đã đủ cho lát cắt 0–5; **code vẫn là cấu trúc cũ** (`src/`, 5 file compose, Streamlit). Chưa bắt đầu refactor.
+- Việc đầu tiên: `REFACTOR_PLAN.md` GĐ0 → GĐ2, theo thứ tự trong `docs/design/repo-restructure.md` mục 4.3.
+
+## Đọc gì trước khi làm
+1. `docs/README.md` — mục lục.
+2. `docs/product/ROADMAP.md` — lát cắt nào, service nào, design doc nào.
+3. PRD của lát (`docs/product/prd/slice-<n>.md`) — user story `US-<n>.<k>` kèm tiêu chí Given/When/Then: **đây là định nghĩa "xong"**; viết test theo từng AC và ghi mã story (ví dụ `# US-1.8 AC1`) trong tên/docstring test.
+4. Design doc của việc đang làm trong `docs/design/` (mỗi doc có mục "Liên quan" trỏ tới PRD và doc phụ thuộc).
+5. Luôn tuân theo: `docs/architecture/API_GUIDELINES.md`, `docs/architecture/EVENT_GUIDELINES.md`, `docs/architecture/GLOSSARY.md`.
+6. Quyết định kiến trúc: `docs/architecture/adr/README.md`. ADR **Accepted** không sửa; muốn đổi thì viết ADR mới.
+
+## Quy tắc bắt buộc
+- **Không push thẳng `main`** — `main` tự build và deploy lên EC2 qua `.github/workflows/docker_build.yml`. Làm trên nhánh `slice-<n>/<việc>`, mở PR.
+- Mỗi PR một loại thay đổi (dời file ≠ đổi logic) — xem `REFACTOR_PLAN.md`.
+- Danh tính **chỉ** lấy từ JWT (`sub`, `azp`), không bao giờ nhận `user_id`/`customer_id` của người gọi trong body.
+- Mọi `POST` tạo/đổi tiền hoặc hàng: bắt buộc `Idempotency-Key`.
+- Service có DB nghiệp vụ phát event **qua outbox**; consumer phải idempotent (`docs/design/events-and-outbox.md`).
+- Hành động ghi của agent: duyệt lưu ở server (`pending_actions`) hoặc khớp mandate; không tin "đã duyệt" từ client (`docs/design/agent-v2.md`, `delegation-and-mandates.md`).
+- Mọi lời gọi LLM qua LLM gateway bằng alias (`chat-default`, `chat-cheap`, `judge`, `embed-default`), không gọi thẳng nhà cung cấp.
+- Không đưa PII (tên, email, SĐT, địa chỉ) vào event, log, prompt, bảng Gold.
+- **Nguồn dữ liệu (ADR-0012):** Amazon Reviews 2023 (3 danh mục, full cho ML; tập con 20.000 sản phẩm dịch tiếng Việt cho storefront), REES46 (hành vi phiên), ViSpamReviews (NLP tiếng Việt). **Không dùng Tiki** — crawler và model dbt Tiki sẽ gỡ. Văn bản tiếng Việt của sản phẩm là bản dịch máy: luôn hiện nhãn "Bản dịch máy".
+- **Dữ liệu trên AWS (ADR-0014):** dữ liệu đầy đủ ở S3, job nặng chạy trên EC2 spot cùng region; máy dev chạy mẫu nhỏ trên MinIO (`DATA_ENV=dev|aws`). Mỗi job Spark là script `spark-submit` độc lập, chạy lại được, để sau chuyển EMR Serverless không phải sửa logic.
+- **Checkout bắt buộc đăng nhập** ở lát 1; guest checkout nằm ở backlog.
+- Không commit `.env`, secret; pre-commit có gitleaks.
+- Python **3.10** (giữ theo REFACTOR_PLAN); tiền là số nguyên cent USD, trường `*_cents` (ADR-0013; chỉ provider VNPay quy đổi sang VND); thời gian ISO-8601 UTC.
+
+## Khi thay đổi thiết kế trong lúc code
+- Sửa design doc tương ứng **trong cùng PR**; đổi trạng thái doc `Draft → Implemented` khi xong.
+- Đổi hành vi so với tiêu chí chấp nhận trong PRD → sửa PRD trong cùng PR (không để code và PRD lệch nhau).
+- Thêm event/endpoint/thuật ngữ mới: cập nhật EVENT_GUIDELINES / OpenAPI (`docs/reference/openapi/`) / GLOSSARY trước.
+- Chạy `python scripts/check_docs.py --require-slices 0,1,2,3,4,5` — phải 0 lỗi (kiểm link, ADR, phủ service, tên event, thuật ngữ, khung design doc, runbook).
+
+## Kiểm tra trước khi coi là xong
+- `pytest` (unit + integration với Testcontainers theo `docs/quality/TEST_STRATEGY.md`); các ca bắt buộc của checkout ở mục 2.
+- Thay đổi agent/prompt/model: chạy bộ eval rút gọn (`docs/design/agent-eval.md` mục 4.6).
+- Service mới: `/health`, `/ready`, `/metrics`, trace OTel, theo `docs/operations/LAUNCH_CHECKLIST.md`.
+
+## Những chỗ thiết kế còn ghi "kiểm khi làm"
+Tìm cụm `kiểm khi làm` và `chưa research` trong `docs/design/` — đó là chỗ cần xác minh bằng tài liệu chính thức hoặc thử nghiệm trước khi cài đặt, rồi cập nhật lại doc.
+
+## Lệnh hữu ích (sau lát 0)
+```bash
+make up PROFILES="commerce frontend"     # compose theo profile (compose-and-gateway)
+uv run pytest -m "not e2e"
+uv run python scripts/check_docs.py --require-slices 0,1,2,3,4,5
+cd frontend && pnpm dev
+```
+Trước lát 0, chạy theo `README.md` gốc.

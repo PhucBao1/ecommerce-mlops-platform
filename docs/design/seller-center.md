@@ -1,0 +1,71 @@
+# Design doc: seller-center
+
+Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 3 · Service: seller (Next.js), catalog (API ghi), cart-order (tồn kho, đơn của người bán), agent (persona seller)
+Liên quan: [PRD lát 3](../product/prd/slice-3.md), [PRFAQ_seller](../product/PRFAQ_seller.md), [PERSONAS](../product/PERSONAS.md) (P3), [catalog](catalog.md), [catalog-enrichment](catalog-enrichment.md), [demand-forecast](demand-forecast.md), [promotion-uplift](promotion-uplift.md), [agent-v2](agent-v2.md), [PRODUCT_RESEARCH mục 8.2](../../PRODUCT_RESEARCH.md)
+
+## 1. Bối cảnh và phạm vi
+Người bán (P3) cần đăng sản phẩm, quản lý tồn kho, xem đơn, đặt giá/khuyến mãi. Lát 1–2 chỉ có API đọc cho catalog và tồn kho do hệ thống nạp. Lát 3 thêm mặt tiền `seller` và agent người bán.
+Bài học ngành dùng cho doc này (đã tóm trong PRODUCT_RESEARCH 8.2): trợ lý người bán của Amazon chủ động theo dõi và lập kế hoạch nhưng chỉ hành động sau khi người bán duyệt; Shopify Sidekick khuyên giữ số tool nhỏ (0–20 dễ debug), dùng chỉ dẫn đúng lúc thay vì system prompt phình to, và tránh multi-agent sớm.
+
+## 2. Mục tiêu / Không phải mục tiêu
+- **Mục tiêu:** người bán tự quản lý sản phẩm/tồn kho/đơn của mình; agent đề xuất (mô tả, nhập hàng, giảm giá, khuyến mãi) và **mọi thay đổi cần người bán duyệt**; mọi thay đổi có nhật ký.
+- **Không phải:** nhiều nhân viên trong một shop với phân quyền chi tiết; tài chính/đối soát doanh thu người bán.
+
+## 3. Sản phẩm (lớp 1)
+| Trang | Nội dung |
+|---|---|
+| Tổng quan | Doanh thu 7/30 ngày, đơn chờ xử lý, cảnh báo sắp hết hàng (từ forecast), sản phẩm chất lượng listing thấp |
+| Sản phẩm | Danh sách, tạo/sửa; khi tạo: gợi ý thuộc tính và mô tả (enrichment), người bán sửa rồi lưu |
+| Tồn kho | Số tồn, đã giữ, dự báo 14 ngày (khoảng p10–p90), đề xuất nhập hàng |
+| Đơn hàng | Đơn có sản phẩm của shop; xác nhận giao (giả lập vận chuyển) |
+| Khuyến mãi | Tạo mã giảm giá; đề xuất nhắm khách theo uplift (promotion-uplift) |
+| Trợ lý | Khung agent persona seller với thẻ duyệt |
+Metric (PRFAQ_seller): thời gian đăng một sản phẩm, tỉ lệ đề xuất được chấp nhận không sửa, tỉ lệ ngày hết hàng.
+
+## 4. Kỹ thuật (lớp 2)
+### 4.1 API ghi mới
+| Service | Endpoint | Ghi chú |
+|---|---|---|
+| catalog | `POST /v1/seller/products`, `PATCH /v1/seller/products/{id}`, `POST /v1/seller/products/{id}:archive` | `seller_id` từ token phải trùng; `version` cho khóa lạc quan; phát `catalog.product.upserted.v1` |
+| catalog | `PATCH /v1/seller/variants/{id}/price` | Giới hạn đổi giá mỗi lần ±50% (A11); ghi `price_history` |
+| cart-order | `GET /v1/seller/stock`, `POST /v1/seller/stock/{variant_id}:adjust` | Idempotency-Key; lý do (`restock`, `correction`); phát `inventory.stock.adjusted.v1` |
+| cart-order | `GET /v1/seller/orders`, `POST /v1/seller/orders/{id}:ship` | Chỉ đơn có sản phẩm của shop |
+| cart-order | `POST /v1/seller/coupons` | Xem promotion-uplift |
+Mọi endpoint `/v1/seller/*` yêu cầu vai trò `seller`; agent persona seller dùng token exchange với client `agent-seller`, scope `seller:catalog:write`, `seller:inventory:write`, `seller:price:write`, `seller:promotion:write`.
+
+### 4.2 Agent persona seller
+Cùng khung agent-v2 (đồ thị, duyệt phía server, stream). Bộ tool (≤ 15):
+
+| Tool | Nguồn | Loại |
+|---|---|---|
+| `sales_summary(period)`, `slow_movers()` | dbt Gold (qua data mirror, xem data-agent) | đọc |
+| `forecast_demand(product)`, `reorder_suggestion(product)` | demand-forecast | đọc |
+| `listing_quality(product)`, `suggest_attributes(product)` | catalog-enrichment | đọc |
+| `suggest_markdown(product)` | forecast + quy tắc giá | đọc |
+| `suggest_coupon_targeting(budget)` | promotion-uplift | đọc |
+| `review_insights(product)` | review (+ fraud lát 4) | đọc |
+| `update_product`, `adjust_stock`, `set_price`, `create_coupon` | API mục 4.1 | ghi — **luôn duyệt** |
+Người bán không có 4 chế độ như người mua: agent seller luôn ở chế độ "đề xuất + duyệt từng hành động" (tương đương chế độ 2). Chỉ dẫn chi tiết cho từng tool trả kèm kết quả tool (JIT), không nhồi vào system prompt.
+
+### 4.3 Nhật ký thay đổi
+Bảng `seller_audit_log` (catalog, cart-order): ai (`actor` user/agent), cái gì, trước/sau, `action_id` nếu do agent. Trang "Lịch sử thay đổi" cho người bán, có hoàn tác cho giá và thông tin sản phẩm.
+
+## 5. ML/AI (lớp 3)
+Dùng kết quả của 3 doc ML (enrichment, forecast, uplift); eval persona seller theo khung agent-eval với tác vụ người bán (đổi giá đúng món, không vượt giới hạn, không đổi khi chưa duyệt) và người bán mô phỏng.
+
+## 6. Vận hành (lớp 4)
+- App `seller` theo frontend-foundation; route `seller.localhost`.
+- Metric: đề xuất của agent theo loại và tỉ lệ duyệt; đổi giá bị chặn bởi giới hạn ±50%.
+
+## 7. Bảo mật và quyền riêng tư
+- C9 (buyer gọi API seller), A11 (agent đổi giá hàng loạt sai): vai trò + `seller_id` + giới hạn biên độ + duyệt + hoàn tác.
+- Người bán thấy tên người nhận và địa chỉ của đơn **chỉ** để giao hàng; không thấy email, lịch sử mua khác của khách.
+
+## 8. Phương án đã cân nhắc
+- Nhiều agent con (giá, tồn kho, nội dung) điều phối bởi một agent chính: loại ở lát 3 theo khuyến nghị tránh multi-agent sớm.
+
+## 9. Câu hỏi mở
+- Gán tài khoản Keycloak cho seller có sẵn từ trường `store` của Amazon: tạo tài khoản demo cho vài store lớn, còn lại không đăng nhập được.
+
+## 10. Nguồn
+[PRODUCT_RESEARCH mục 8.2](../../PRODUCT_RESEARCH.md) (Amazon Seller Assistant, Shopify Sidekick — đã đọc ở đợt research).
