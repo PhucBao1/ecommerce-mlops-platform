@@ -67,7 +67,7 @@ Không đổi mô hình. Kiểm: artifact recsys và PhoBERT vẫn được nạ
 ## 6. Vận hành (lớp 4)
 - Mỗi PR: `docker compose config` cho mọi file, pytest, `scripts/check_docs.py`.
 - Rollback: mỗi giai đoạn là một nhánh/PR riêng, revert được (REFACTOR_PLAN mục 9).
-- **Không push thẳng `main`** — `main` tự deploy lên EC2 qua `docker_build.yml`.
+- **Không push thẳng `main`** — `main` tự deploy lên EC2 qua `docker_build.yml`. PR từng việc vào `dev`; `dev` → `main` khi muốn deploy.
 
 ## 7. Bảo mật và quyền riêng tư
 Xóa `deploy_ec2.sh` loại bỏ việc copy `.env` qua SSH. Pre-commit đã có `gitleaks` và `detect-private-key` — giữ.

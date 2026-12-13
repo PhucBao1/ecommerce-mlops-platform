@@ -321,7 +321,7 @@ ecommerce-mlops-platform/
 **Mục tiêu:** có mốc so sánh, sửa bug sẵn có, dọn rác. Không di chuyển code.
 **Ước lượng:** 0.5–1 ngày · **Rủi ro:** thấp
 
-- [ ] Tạo nhánh `refactor/structure` từ `dev`.
+- [ ] Tạo nhánh `slice-0/<việc>` từ `dev` (mỗi giai đoạn một nhánh, PR vào `dev`).
 - [ ] Ghi baseline:
   - [ ] `pytest tests/ -v > baseline_tests.txt` (lưu danh sách pass/skip/fail)
   - [ ] `docker compose -f docker-compose.app.yml build` → ghi kích thước từng image (`docker images`)
@@ -587,7 +587,7 @@ grep -rnE "src/|src\.|docker-compose\.|dbt_project|airflow/dags|spark/|terraform
 
 | # | Rủi ro | Mức | Giảm thiểu |
 |---|---|---|---|
-| 1 | Push nhầm `main` → auto deploy bản hỏng lên EC2 | Cao | Làm trên `refactor/structure`; bật branch protection cho `main`; merge qua PR |
+| 1 | Push nhầm `main` → auto deploy bản hỏng lên EC2 | Cao | Làm trên nhánh `slice-0/<việc>` tách từ `dev`; bật branch protection cho `main`; chỉ merge `dev` → `main` qua PR |
 | 2 | Container lỗi lúc start dù test xanh (sai `CMD`, path volume, `envsubst` Feast) | Cao | Smoke test compose bắt buộc sau mỗi PR; thêm import smoke test vào CI |
 | 3 | Volume mount compose sai sau khi chuyển file compose vào `deploy/compose/` | Cao | Dùng `--project-directory` ở Makefile hoặc sửa toàn bộ `../..`; kiểm tra `docker compose config` |
 | 4 | Airflow DAG import lỗi / path trong container sai | Trung bình | Test DagBag; trigger thủ công |

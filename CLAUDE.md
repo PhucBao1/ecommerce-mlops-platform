@@ -15,7 +15,8 @@ Dự án: sàn TMĐT mô phỏng (storefront / seller / ops) + nền tảng MLOp
 6. Quyết định kiến trúc: `docs/architecture/adr/README.md`. ADR **Accepted** không sửa; muốn đổi thì viết ADR mới.
 
 ## Quy tắc bắt buộc
-- **Không push thẳng `main`** — `main` tự build và deploy lên EC2 qua `.github/workflows/docker_build.yml`. Làm trên nhánh `slice-<n>/<việc>`, mở PR.
+- **Không push thẳng `main`** — `main` tự build và deploy lên EC2 qua `.github/workflows/docker_build.yml`. Nhánh làm việc chung là `dev`: tách nhánh `slice-<n>/<việc>` từ `dev`, mở PR vào `dev`; chỉ mở PR `dev` → `main` khi muốn chạy CI/CD và deploy.
+- Commit **không** thêm dòng `Co-Authored-By`.
 - Mỗi PR một loại thay đổi (dời file ≠ đổi logic) — xem `REFACTOR_PLAN.md`.
 - Danh tính **chỉ** lấy từ JWT (`sub`, `azp`), không bao giờ nhận `user_id`/`customer_id` của người gọi trong body.
 - Mọi `POST` tạo/đổi tiền hoặc hàng: bắt buộc `Idempotency-Key`.
