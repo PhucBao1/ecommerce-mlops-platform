@@ -355,19 +355,21 @@ ecommerce-mlops-platform/
 **Mục tiêu:** loại bỏ code trùng lặp trước khi di chuyển (di chuyển ít file hơn, ít conflict hơn).
 **Ước lượng:** 1–2 ngày · **Rủi ro:** trung bình
 
-- [ ] Tạo `packages/ecom_common/` với `pyproject.toml` (dependencies: `pydantic-settings`, `python-json-logger`, `opentelemetry-*`, `prometheus-client`, `redis`, `confluent-kafka`).
-- [ ] `config.py`: class `CommonSettings(BaseSettings)` — Redis host/port/password, Kafka bootstrap, OTel endpoint, log level, env name.
-- [ ] `logging.py`: `setup_json_logging(service_name)` — lấy từ phần trùng trong 2 `main.py`.
-- [ ] `tracing.py`: `setup_tracing(app, service_name)` — gộp `agent_api/tracing.py` và đoạn inline trong `recsys_api/main.py`.
-- [ ] `redis_client.py`: `get_redis()` (sync + async), lớp cache 2 tầng.
-- [ ] `kafka.py`: producer có retry + Avro serializer; chuyển `.avsc` vào `schemas/`.
-- [ ] Viết unit test cho `ecom_common` (mục tiêu coverage ≥ 80% cho package này).
-- [ ] Thay thế dần trong `recsys_api`, `agent_api`, `stream_consumer`, `stream_producer` — **mỗi service 1 commit**.
-- [ ] So sánh log output (format JSON) và trace trên Jaeger trước/sau — phải giống nhau.
+- [x] Tạo `packages/ecom_common/` với `pyproject.toml` — dependency lõi `pydantic`, `pydantic-settings`; phần còn lại là extra (`logging`, `tracing`, `redis`, `kafka`). Image cài bằng `pip install --no-deps` để không lệch pin của service; service pin `pydantic-settings==2.1.0` (đã kiểm resolve với pin `pydantic` từng service).
+- [x] `config.py`: `CommonSettings` — Redis host/port/password, Kafka bootstrap, OTel endpoint, log level, env. Đọc lại env mỗi lần `get_settings()`; `REDIS_PASSWORD=""` → không mật khẩu.
+- [x] `logging.py`: `setup_json_logging(level=None)` — giữ nguyên format JSON cũ; level từ `LOG_LEVEL`.
+- [x] `tracing.py`: `setup_tracing(service_name, app=None)` + `shutdown_tracing()`. recsys_api trước đây không đặt `service.name` (span hiện `unknown_service` trên Jaeger) — giờ là `recsys-api`.
+- [x] `redis_client.py`: `get_redis()` / `get_async_redis()` (db, timeout). ~~Cache 2 tầng~~ — chưa có chỗ dùng chung, để khi cần.
+- [x] `kafka.py`: `build_producer`, `flush_producer`, `flush_on_exit`. ~~Avro serializer, chuyển `.avsc`~~ — dời file thuộc GĐ2; Avro chỉ producer dùng → xét lại khi làm `ecom_events` (events-and-outbox).
+- [x] `auth.py`: khung `Principal` + `current_principal`/`require_*` (raise `NotImplementedError` tới khi identity xong — repo-restructure 4.3).
+- [x] Unit test `ecom_common`: 21 test, coverage 100%.
+- [x] Thay trong `recsys_api`, `agent_api`, `stream_consumer`, `stream_producer` — mỗi service 1 commit. Bỏ mặc định `REDIS_PASSWORD="123"` của agent khi biến không đặt.
+- [ ] So sánh log và trace trước/sau: đã kiểm format log JSON và `service.name` khi import app; **chưa** chạy stack thật để xem trace trên Jaeger (làm cùng smoke `/ready` ở GĐ2).
+- Chưa đụng: `nlp_api` (Redis rate-limit riêng), logging của stream consumer/producer (format khác, đổi sẽ đổi log), DLQ producer trong `stream.py` — gom ở GĐ3 khi tách file.
 
 > Lưu ý: `agent_api/cache.py` là **semantic cache** (embedding) — khác bản chất cache key-value → giữ trong agent_api, chỉ dùng chung Redis client.
 
-**Điều kiện hoàn thành:** không còn đoạn setup OTel/logging/Redis bị lặp; test + golden output khớp.
+**Điều kiện hoàn thành:** không còn đoạn setup OTel/logging/Redis bị lặp trong 4 service; test khớp baseline (golden output đã thay bằng smoke `/ready` — xem GĐ0).
 
 ---
 
@@ -634,7 +636,7 @@ grep -rnE "src/|src\.|docker-compose\.|dbt_project|airflow/dags|spark/|terraform
 | Giai đoạn | Nội dung | Ước lượng | Rủi ro | Trạng thái |
 |---|---|---|---|---|
 | 0 | Baseline, sửa 2 bug path, dọn file rỗng, gitignore, Makefile | 0.5–1 ngày | Thấp | ☐ |
-| 1 | Package `ecom_common` (logging, tracing, redis, kafka, config) | 1–2 ngày | TB | ☐ |
+| 1 | Package `ecom_common` (logging, tracing, redis, kafka, config) | 1–2 ngày | TB | ☑ (trừ kiểm Jaeger) |
 | 2 | Di chuyển thư mục + sửa import + sửa mọi path | 2–3 ngày | Cao | ☐ |
 | 3 | Tách file lớn (main, graph, rag, reranker, crawler, streamlit) | 3–4 ngày | TB | ☐ |
 | 4 | uv workspace, pin deps, CI matrix + path filter, ruff | 1–2 ngày | TB | ☐ |
