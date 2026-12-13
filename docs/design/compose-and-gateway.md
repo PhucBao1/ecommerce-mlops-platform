@@ -83,7 +83,7 @@ Container `postgres-app` (image `pgvector/pgvector` cho `search_db`) + script `d
 `nginx-vllm` bị thay bằng LiteLLM load balancing (xem [llm-gateway](llm-gateway.md)) → xóa khỏi `ai.yml` khi llm-gateway chạy.
 
 ## 6. Vận hành (lớp 4)
-- Healthcheck compose cho mọi service dùng `/health`; `depends_on: condition: service_healthy` cho Postgres/Kafka/Keycloak. Đã có: traefik (`--ping`), postgres-app, redis, broker, schema-registry.
+- Healthcheck compose cho mọi service dùng `/health`; `depends_on: condition: service_healthy` cho Postgres/Kafka/Keycloak. Đã có: traefik (`--ping`), postgres-app, keycloak (`/health/ready` cổng 9000), redis, broker, schema-registry.
 - Kafka dùng named volume tại `/var/lib/kafka/data` (thư mục của image, chủ uid 1000). Bind `../../kafka-data` cũ do Docker tạo với chủ root → broker không ghi được trên máy mới clone (gặp khi chạy thử).
 - **Chuyển đổi một lần** (máy dev đang chạy stack cũ, và EC2 trước khi merge `dev → main`): dừng project cũ (`docker compose -p <tên cũ> down` — tên cũ là thư mục chứa file compose, ví dụ `compose`/`repo`; hoặc `docker rm` các container trùng tên như `recsys_redis`, `minio_b`); thêm `POSTGRES_APP_ADMIN_PASSWORD`, `TRAEFIK_ADMIN_*` vào `.env.aws`; `make traefik-users ENV_FILE=.env.aws`. Volume đổi tiền tố project (`ecom_redis-data`…) nên Redis/Qdrant bắt đầu trống — Feast cần `materialize` lại, Qdrant cần index lại.
 - Đo khi làm (13/12/2026, image có sẵn): `make up` (core) healthy sau 18 s.

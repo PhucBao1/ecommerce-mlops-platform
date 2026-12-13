@@ -12,7 +12,7 @@ Code hiện tại chạy được nhưng không có xác thực người dùng, 
 
 ## Giả định
 - Một người phát triển; máy dev ≥ 16 GB RAM cho profile `core,commerce`.
-- Keycloak làm được token cho agent bằng token exchange chuẩn (cần spike — US-0.5).
+- Keycloak làm được token cho agent bằng token exchange chuẩn — đã kiểm bằng spike US-0.5 (13/12/2026, ADR-0005 Accepted).
 
 ## User story
 

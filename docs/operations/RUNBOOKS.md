@@ -31,9 +31,13 @@
 - **Xử lý:** gateway tự đưa replica lỗi vào cooldown và chuyển sang deployment `order` kế tiếp hoặc fallback (ADR-0007, design doc `llm-gateway`); không còn sửa IP trong nginx. Bật lại bằng Terraform phase2, cập nhật biến `VLLM_A/VLLM_B` từ `terraform output`.
 
 ## RB-08 Đăng nhập lỗi / JWKS không lấy được
-- **Triệu chứng:** 401 hàng loạt; log `ecom_common.auth` báo không tải được JWKS hoặc `iss` không khớp.
-- **Kiểm tra:** Keycloak sống không (`auth.localhost`); issuer trong token có trùng `http://auth.localhost/realms/ecom` không (lỗi hostname khi chạy trong Docker); đồng hồ container lệch?
-- **Xử lý:** sửa hostname Keycloak / alias DNS; khởi động lại service để làm mới cache JWKS.
+- **Triệu chứng:** 401 `INVALID_TOKEN` hàng loạt (thường do `iss`/`aud` không khớp) hoặc 503 "Không lấy được JWKS" (`ecom_common.auth` không gọi được IdP).
+- **Kiểm tra:**
+  - Keycloak healthy: `docker compose ... ps keycloak`; `curl http://auth.localhost/realms/ecom/.well-known/openid-configuration`.
+  - Từ trong container, `auth.localhost` phải trỏ tới Traefik (alias trong `core.yml`). Kiểm bằng Python, **không** bằng curl (curl tự trỏ `*.localhost` về 127.0.0.1): `docker run --rm --network ecom python:3.10-slim python -c "import socket;print(socket.gethostbyname('auth.localhost'))"`.
+  - `iss` trong token (giải mã phần giữa JWT) trùng `OIDC_ISSUER` của service; `aud` chứa `OIDC_AUDIENCE` của service.
+  - Đồng hồ container lệch quá 30 s (`OIDC_LEEWAY_SECONDS`)?
+- **Xử lý:** sửa `KC_HOSTNAME` / alias DNS / `OIDC_ISSUER`; JWKS tự tải lại khi gặp `kid` lạ, nếu vẫn lỗi thì khởi động lại service. Secret client trong `.env` chỉ được đọc lúc import realm lần đầu: đổi secret thì đổi trong admin console (`auth.localhost/admin`).
 
 ## RB-07 Pipeline dbt trễ
 - **Kiểm tra:** Airflow DAG run; Great Expectations báo lỗi gì.
