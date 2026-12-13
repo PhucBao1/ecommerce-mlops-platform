@@ -13,6 +13,9 @@ eval_dataset.py docstring). They're covered by deepeval_eval.py instead.
 Usage:
     python -m agent_eval.ragas_eval --prompt-version 1
     RERANKER_BACKEND=neural python -m agent_eval.ragas_eval
+
+Judge: alias `judge` qua LLM gateway, key `eval` (agent_eval.gateway — env
+LLM_GATEWAY_URL, LITELLM_KEY_EVAL; từ host thêm LLM_GATEWAY_BASIC_AUTH).
 """
 
 import argparse
@@ -30,6 +33,7 @@ from ragas.metrics import answer_relevancy, context_precision, faithfulness
 from ragas.run_config import RunConfig
 
 from agent_eval.eval_dataset import POLICY_QUERIES, PRODUCT_QUERIES
+from agent_eval.gateway import GatewayUsage, gateway_settings, langchain_chat
 from agent_api.indexer import KBIndexer
 from agent_api.rag import RAGPipeline
 
@@ -143,42 +147,22 @@ def run_ragas(samples: list[dict], ragas_llm=None, ragas_embeddings=None) -> dic
     }
 
 
-def build_ragas_llm():
-    """Build LLM judge — Claude Haiku if ANTHROPIC_API_KEY set, otherwise fall
-    back to the local Ollama model (free, cùng model agent dùng ở graph.py)
-    thay vì để RAGAS rơi về default LLM (thường là OpenAI, cũng cần trả phí
-    và cần key khác không có sẵn) — không có judge nào coi như eval fail."""
-    api_key = os.getenv("ANTHROPIC_API_KEY")
-    if api_key:
-        try:
-            from langchain_community.chat_models import ChatAnthropic
-
-            llm = LangchainLLMWrapper(
-                ChatAnthropic(
-                    model="claude-haiku-4-5-20251001", anthropic_api_key=api_key
-                )
-            )
-            logger.info("RAGAS LLM judge: Claude Haiku")
-            return llm
-        except ImportError:
-            logger.warning("langchain-community not installed, falling back to Ollama")
-
-    logger.info(
-        "ANTHROPIC_API_KEY not set — RAGAS LLM judge: local Ollama (%s) thay vì "
-        "rơi về default LLM (thường cần OpenAI key, cũng phải trả phí)",
-        os.getenv("OLLAMA_MODEL", "qwen2.5:3b"),
-    )
-    from langchain_community.chat_models import ChatOllama
-
+def build_ragas_llm() -> tuple[LangchainLLMWrapper, GatewayUsage]:
+    """Judge RAGAS qua LLM gateway — alias `judge`, key `eval`, không fallback
+    (llm-gateway mục 5). Luôn truyền judge tường minh: để RAGAS tự chọn thì nó rơi về
+    OpenAI mặc định. Trả kèm GatewayUsage để log model thật vào MLflow."""
+    settings = gateway_settings()
+    usage = GatewayUsage(settings.alias)
     llm = LangchainLLMWrapper(
-        ChatOllama(
-            model=os.getenv("OLLAMA_MODEL", "qwen2.5:3b"),
-            base_url=os.getenv("OLLAMA_URL", "http://ollama:11434"),
+        langchain_chat(
+            settings,
+            usage,
             temperature=0.0,
-            num_predict=int(os.getenv("RAGAS_JUDGE_NUM_PREDICT", "256")),
+            max_tokens=int(os.getenv("RAGAS_JUDGE_MAX_TOKENS", "256")),
         )
     )
-    return llm
+    logger.info("RAGAS LLM judge: alias %s qua %s", settings.alias, settings.base_url)
+    return llm, usage
 
 
 def build_ragas_embeddings():
@@ -187,7 +171,9 @@ def build_ragas_embeddings():
     return HuggingfaceEmbeddings(model_name=model_name)
 
 
-def log_to_mlflow(scores: dict, prompt_version: str, reranker_backend: str) -> None:
+def log_to_mlflow(
+    scores: dict, prompt_version: str, reranker_backend: str, judge_usage: GatewayUsage
+) -> None:
     tracking_uri = os.getenv("MLFLOW_TRACKING_URI", "http://mlflow:5000")
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment("ragas_rag_eval")
@@ -198,9 +184,11 @@ def log_to_mlflow(scores: dict, prompt_version: str, reranker_backend: str) -> N
                 "prompt_version": prompt_version,
                 "reranker_backend": reranker_backend,
                 "n_queries": len(TEST_QUERIES),
+                **judge_usage.mlflow_params(),
             }
         )
         mlflow.log_metrics({f"ragas_{k}": v for k, v in scores.items()})
+        mlflow.log_metrics(judge_usage.mlflow_metrics())
 
     logger.info(
         f"Logged to MLflow: experiment=ragas_rag_eval run=ragas_v{prompt_version}"
@@ -243,7 +231,7 @@ if __name__ == "__main__":
     )
     samples = build_ragas_dataset(rag, kb_indexer=kb_indexer, top_k=args.top_k)
 
-    ragas_llm = build_ragas_llm()
+    ragas_llm, judge_usage = build_ragas_llm()
     ragas_embeddings = build_ragas_embeddings()
 
     logger.info("Running RAGAS evaluation...")
@@ -262,6 +250,8 @@ if __name__ == "__main__":
         print(f"  {metric}: {score:.4f}")
     print(f"  prompt_version: {args.prompt_version}")
     print(f"  reranker_backend: {reranker_backend}")
+    for k, v in judge_usage.mlflow_params().items():
+        print(f"  {k}: {v}")
 
     print("\n=== Breakdown theo category ===")
     for cat, cat_scores in breakdown.items():
@@ -270,4 +260,4 @@ if __name__ == "__main__":
             print(f"    {metric}: {score:.4f}")
 
     if not args.no_mlflow:
-        log_to_mlflow(scores, args.prompt_version, reranker_backend)
+        log_to_mlflow(scores, args.prompt_version, reranker_backend, judge_usage)

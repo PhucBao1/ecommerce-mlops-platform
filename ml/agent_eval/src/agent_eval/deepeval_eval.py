@@ -28,7 +28,9 @@ Usage:
     python -m agent_eval.deepeval_eval
     python -m agent_eval.deepeval_eval --prompt-version v2
 
-Logs scores to MLflow experiment 'agent_eval_deepeval'.
+Judge: alias `judge` qua LLM gateway, key `eval` (agent_eval.gateway — env
+LLM_GATEWAY_URL, LITELLM_KEY_EVAL). Logs scores + judge alias/model thật to MLflow
+experiment 'agent_eval_deepeval'.
 """
 
 import argparse
@@ -37,7 +39,6 @@ import json
 import logging
 import os
 
-import litellm
 import mlflow
 from deepeval import evaluate
 from deepeval.evaluate import AsyncConfig
@@ -54,6 +55,12 @@ from agent_eval.eval_dataset import (
     EDGE_CASE_QUERIES,
     POLICY_QUERIES,
     PRODUCT_QUERIES,
+)
+from agent_eval.gateway import (
+    GatewaySettings,
+    GatewayUsage,
+    gateway_settings,
+    openai_clients,
 )
 from agent_api.graph import build_graph, run_graph_stream
 from agent_api.guardrails import Guardrails
@@ -89,100 +96,63 @@ _DECLINE_MARKERS = (
 
 
 # ---------------------------------------------------------------------------
-# LiteLLM bridge for DeepEval (uses local Ollama or Claude)
+# Judge cho DeepEval: gọi LLM gateway bằng alias `judge` (key `eval`)
 # ---------------------------------------------------------------------------
 
 
-class LiteLLMJudge(DeepEvalBaseLLM):
-    """Wraps litellm.completion so DeepEval uses our existing LLM setup."""
+class GatewayJudge(DeepEvalBaseLLM):
+    """Judge của DeepEval qua LLM gateway — alias `judge`, không fallback (llm-gateway
+    mục 5). Model thật gom trong `self.usage` để log MLflow cùng alias."""
 
-    def __init__(self):
-        backend = os.getenv("AGENT_LLM_BACKEND", "ollama")
-        self._api_base = None
-        if backend == "claude":
-            model = os.getenv("CLAUDE_MODEL", "claude-haiku-4-5-20251001")
-            self._model_id = f"anthropic/{model}"
-        elif backend == "vllm":
-            model = os.getenv("VLLM_MODEL", "Qwen/Qwen2.5-7B-Instruct-AWQ")
-            self._api_base = os.getenv("VLLM_URL", "http://localhost:8000/v1")
-            self._model_id = f"openai/{model}"
-        else:
-            ollama_model = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
-            ollama_url = os.getenv("OLLAMA_URL", "http://ollama:11434")
-            os.environ["OLLAMA_API_BASE"] = ollama_url
-            self._model_id = f"ollama/{ollama_model}"
+    def __init__(self, settings: GatewaySettings | None = None):
+        self._settings = settings or gateway_settings()
+        self.usage = GatewayUsage(self._settings.alias)
+        self._client, self._aclient = openai_clients(self._settings, self.usage)
 
     def load_model(self):
-        return self._model_id
+        return self._client
 
-    def _build_kwargs(self, schema=None) -> dict:
-        kwargs = {}
-        if self._api_base:
-            kwargs["api_base"] = self._api_base
-            kwargs["api_key"] = os.getenv("VLLM_API_KEY", "not-needed")
-            # Bug that 19/7/2026 - 3 vong lien tiep:
-            # Vong 1: Qwen2.5-7B-AWQ (judge qua vLLM) thinh thoang sinh JSON
-            # khong hop le ve CU PHAP. Fix: response_format json_object - het
-            # loi cu phap, nhung...
-            # Vong 2: JSON hop le cu phap roi nhung SAI TEN FIELD (thieu key
-            # "claims") - vi base class DeepEvalBaseLLM.a_generate_with_schema()
-            # goi self.a_generate(prompt, schema=schema) nhung ham cu khong
-            # nhan schema, TypeError bi nuot, fallback goi khong kem schema.
-            # Fix: nhan schema (Pydantic model DeepEval dinh nghia rieng cho
-            # tung buoc - Claims/Truths/Verdicts/...), thu ep qua
-            # extra_body={"guided_json": ...} (cu phap guided-decoding CU cua
-            # vLLM), nhung...
-            # Vong 3: VAN loi y het - vi vllm 0.25.1 (ban moi, khong pin
-            # version) da chuyen sang chuan OpenAI Structured Outputs
-            # (response_format type=json_schema) thay vi truong extra_body
-            # guided_json rieng cua vLLM cu - extra_body khong con duoc
-            # nhan dien nua. Fix dung: dung response_format json_schema
-            # chuan OpenAI (litellm forward chac chan hon qua provider
-            # "openai/", khong phu thuoc extra_body co song sot qua cac
-            # lop transform hay khong).
-            if schema is not None:
-                kwargs["response_format"] = {
-                    "type": "json_schema",
-                    "json_schema": {
-                        "name": schema.__name__,
-                        "schema": schema.model_json_schema(),
-                        "strict": False,
-                    },
-                }
-            else:
-                kwargs["response_format"] = {"type": "json_object"}
+    def _build_kwargs(self, prompt: str, schema=None) -> dict:
+        kwargs = {
+            "model": self._settings.alias,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.0,
+            "max_tokens": 512,
+        }
+        # Bug that 19/7/2026 (judge Qwen2.5-7B-AWQ qua vLLM): JSON sai cu phap, roi
+        # dung cu phap nhung SAI TEN FIELD vi base class DeepEvalBaseLLM goi
+        # a_generate(prompt, schema=schema) ma ham cu khong nhan schema (TypeError bi
+        # nuot). extra_body guided_json cua vLLM cu cung khong con duoc nhan. Fix dung:
+        # response_format json_schema chuan OpenAI — gateway (LiteLLM) dich sang dang
+        # rieng cua tung provider (vLLM, Ollama format, Anthropic tool-use).
+        if schema is not None:
+            kwargs["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": schema.__name__,
+                    "schema": schema.model_json_schema(),
+                    "strict": False,
+                },
+            }
+        else:
+            kwargs["response_format"] = {"type": "json_object"}
         return kwargs
 
     def generate(self, prompt: str, schema=None) -> str:
-        resp = litellm.completion(
-            model=self._model_id,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.0,
-            max_tokens=512,
-            **self._build_kwargs(schema=schema),
-        )
+        resp = self._client.chat.completions.create(**self._build_kwargs(prompt, schema))
         return resp.choices[0].message.content or ""
 
     async def a_generate(self, prompt: str, schema=None) -> str:
-        # Bug that 19/7/2026: ban cu goi thang self.generate() (sync, blocking)
-        # tu trong 1 coroutine async - chan nguyen event loop moi lan judge
-        # cham diem, pha han tinh dong thoi that cua AsyncConfig(max_concurrent)
-        # va gop phan vao cascade loi "Task was destroyed"/"ContextVar created
-        # in a different Context" khi 1 task loi giua chung lam hong luon cac
-        # task khac dang bi chan chung event loop. Dung litellm.acompletion()
-        # (that su async, non-blocking) de nhieu test case chay dong thoi dung
-        # nghia, khong xep hang an sau lung 1 thread.
-        resp = await litellm.acompletion(
-            model=self._model_id,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.0,
-            max_tokens=512,
-            **self._build_kwargs(schema=schema),
+        # Bug that 19/7/2026: ban cu goi self.generate() (sync, blocking) trong
+        # coroutine - chan event loop, pha AsyncConfig(max_concurrent) va gay cascade
+        # "Task was destroyed". Dung client async that su.
+        resp = await self._aclient.chat.completions.create(
+            **self._build_kwargs(prompt, schema)
         )
         return resp.choices[0].message.content or ""
 
     def get_model_name(self) -> str:
-        return self._model_id
+        return self._settings.alias
 
 
 # ---------------------------------------------------------------------------
@@ -259,7 +229,7 @@ def _build_test_cases(
     # Chạy TOÀN BỘ query trong 1 event loop duy nhất (asyncio.run() gọi 1 lần
     # cho cả batch), thay vì asyncio.run() riêng cho từng query trong vòng lặp
     # — cách cũ tạo loop mới mỗi query, nhưng graph/model dùng chung giữ một
-    # tài nguyên async (client nội bộ của ChatOllama/langgraph) gắn với loop
+    # tài nguyên async (client HTTP của model agent/langgraph) gắn với loop
     # của lần gọi ĐẦU TIÊN, nên mọi query sau đó lỗi "Event loop is closed"
     # ngay khi loop đầu đóng lại.
     return asyncio.run(_build_test_cases_async(rag_pipeline, graph, limit=limit))
@@ -378,8 +348,12 @@ def run_eval(prompt_version: str = "v1", limit: int | None = None) -> dict:
         kb_indexer = KBIndexer()
     set_kb_indexer(kb_indexer)
 
+    # Agent được chấm cũng gọi gateway (graph.py, alias AGENT_LLM_MODEL); mặc định tính
+    # chi phí vào key `eval` thay vì key `agent-buyer` của production.
+    gw = gateway_settings()
+    os.environ.setdefault("LLM_GATEWAY_KEY", gw.api_key)
     graph = build_graph(rag_pipeline=rag)
-    judge = LiteLLMJudge()
+    judge = GatewayJudge(gw)
 
     metrics = [
         AnswerRelevancyMetric(threshold=0.7, model=judge),
@@ -429,6 +403,7 @@ def run_eval(prompt_version: str = "v1", limit: int | None = None) -> dict:
     )
     adversarial_result = check_adversarial_robustness()
     avg_scores["adversarial_block_rate"] = adversarial_result["adversarial_block_rate"]
+    avg_scores.update(judge.usage.mlflow_params())
 
     with mlflow.start_run(run_name=f"deepeval_{prompt_version}"):
         mlflow.log_params(
@@ -437,8 +412,12 @@ def run_eval(prompt_version: str = "v1", limit: int | None = None) -> dict:
                 "n_cases": len(test_cases),
                 "n_edge_cases": decline_result["n_edge_cases"],
                 "n_adversarial": adversarial_result["n_adversarial"],
+                # Agent chỉ biết alias; model thật của agent xem ở metric gateway
+                "agent_alias": os.getenv("AGENT_LLM_MODEL", "chat-default"),
+                **judge.usage.mlflow_params(),
             }
         )
+        mlflow.log_metrics(judge.usage.mlflow_metrics())
         for metric_name, score in avg_scores.items():
             if isinstance(score, (int, float)):
                 mlflow.log_metric(metric_name, score)
@@ -456,7 +435,7 @@ if __name__ == "__main__":
         default=None,
         help="Chỉ chạy N câu đầu (product+policy) — dùng để smoke-test bundle/kết nối "
         "trước khi commit chạy full 75 câu (mất 30-60+ phút), tránh lãng phí GPU quota "
-        "nếu bundle/Ollama có lỗi cấu hình.",
+        "nếu bundle/gateway có lỗi cấu hình.",
     )
     parser.add_argument(
         "--output-json",
