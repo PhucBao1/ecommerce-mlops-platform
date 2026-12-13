@@ -305,9 +305,10 @@ Mỗi turn lưu:
 
 | Var | Default | Mô tả |
 |---|---|---|
-| `AGENT_LLM_BACKEND` | `ollama` | `"ollama"` (local) hoặc `"claude"` (Anthropic API) |
-| `OLLAMA_HOST` | `http://ollama:11434` | Ollama service |
-| `ANTHROPIC_API_KEY` | — | Dùng khi `AGENT_LLM_BACKEND=claude` |
+| `LLM_GATEWAY_URL` | `http://llm-gateway:4000` | LLM gateway (LiteLLM) — mọi lời gọi LLM qua đây (US-0.6) |
+| `LLM_GATEWAY_KEY` | — | Virtual key `agent-buyer` (= `LITELLM_KEY_AGENT_BUYER` trong .env), có ngân sách |
+| `AGENT_LLM_MODEL` | `chat-default` | Alias model; model thật chọn ở `deploy/llm-gateway/config*.yaml` |
+| `LLM_VIA_GATEWAY` | `true` | `false` = rollback về backend cũ (`AGENT_LLM_BACKEND`, `OLLAMA_URL`, `VLLM_URL`, `ANTHROPIC_API_KEY`) — xoá ở lát 1 |
 | `VECTOR_STORE_BACKEND` | `faiss` | `"faiss"` hoặc `"qdrant"` — cho RAG index |
 | `RAG_QDRANT_COLLECTION` | `rag_items` | Qdrant collection cho RAG (tách khỏi recsys collection) |
 | `RERANKER_BACKEND` | `rule` | `"rule"` (default) hoặc `"neural"` (CrossEncoder) |
@@ -318,13 +319,15 @@ Mỗi turn lưu:
 ## Chạy
 
 ```bash
-# Ollama backend (local, miễn phí)
-docker compose --env-file .env -f deploy/compose/compose.yml --profile ai --profile agent up agent-api
+# Local: gateway trỏ Ollama (deploy/llm-gateway/config.yaml), cần model trong Ollama
+make up PROFILES="ai agent llm-local"
+docker exec ollama ollama pull qwen2.5:3b
 
-# Claude backend (cần API key)
-AGENT_LLM_BACKEND=claude ANTHROPIC_API_KEY=sk-... \
-  docker compose --env-file .env -f deploy/compose/compose.yml --profile ai --profile agent up agent-api
+# API Anthropic → vLLM → Ollama: đổi config của gateway, không đổi agent
+#   .env: LLM_GATEWAY_CONFIG=config.aws.yaml, ANTHROPIC_API_KEY=..., VLLM_A_URL/VLLM_B_URL=...
+docker compose --env-file .env -f deploy/compose/compose.yml up -d llm-gateway
 ```
+Key hết ngân sách → gateway trả 422 `budget_exceeded` → agent trả "Hệ thống đang bận…" và tăng `llm_budget_exceeded_total`.
 
 Swagger UI: `http://localhost:8003/docs`
 

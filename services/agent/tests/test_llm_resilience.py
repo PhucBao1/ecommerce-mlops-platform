@@ -18,6 +18,14 @@ from unittest.mock import MagicMock
 
 import pytest
 
+
+@pytest.fixture
+def legacy_backend(monkeypatch):
+    """Nhánh backend cũ (rollback, LLM_VIA_GATEWAY=false) — đường mặc định là gateway,
+    xem test_llm_gateway.py."""
+    monkeypatch.setenv("LLM_VIA_GATEWAY", "false")
+
+
 # ---------------------------------------------------------------------------
 # Timeout: model treo không được làm request treo vô hạn
 # ---------------------------------------------------------------------------
@@ -30,7 +38,7 @@ import pytest
         ("claude", "default_request_timeout"),
     ],
 )
-def test_backend_has_timeout_configured(monkeypatch, backend, timeout_field):
+def test_backend_has_timeout_configured(legacy_backend, monkeypatch, backend, timeout_field):
     """Mỗi backend gọi tên tham số timeout một kiểu — dễ set nhầm chỗ mà không ai biết."""
     monkeypatch.setenv("AGENT_LLM_BACKEND", backend)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")  # ChatAnthropic đòi key
@@ -42,7 +50,7 @@ def test_backend_has_timeout_configured(monkeypatch, backend, timeout_field):
     assert getattr(model, timeout_field) is not None, f"{backend} thiếu timeout"
 
 
-def test_ollama_timeout_goes_through_client_kwargs(monkeypatch):
+def test_ollama_timeout_goes_through_client_kwargs(legacy_backend, monkeypatch):
     """ChatOllama KHÔNG có field timeout — phải nhét qua client_kwargs."""
     monkeypatch.setenv("AGENT_LLM_BACKEND", "ollama")
 
@@ -52,7 +60,7 @@ def test_ollama_timeout_goes_through_client_kwargs(monkeypatch):
     assert model.client_kwargs.get("timeout") is not None
 
 
-def test_retries_configured_for_remote_backends(monkeypatch):
+def test_retries_configured_for_remote_backends(legacy_backend, monkeypatch):
     """
     vLLM chạy sau nginx trên GPU Spot: AWS thu hồi replica giữa chừng thì retry
     cho phép rơi sang replica còn sống mà user không thấy gì.

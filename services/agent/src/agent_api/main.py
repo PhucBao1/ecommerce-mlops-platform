@@ -130,7 +130,12 @@ async def lifespan(app: FastAPI):
         mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://mlflow:5000"))
         with mlflow.start_run(run_name="agent-api-startup"):
             mlflow.log_param("prompt_version", version)
-            mlflow.log_param("llm_backend", os.getenv("AGENT_LLM_BACKEND", "ollama"))
+            # Qua gateway: alias (model thật nằm ở config của gateway, EVAL_PLAN mục 1)
+            if os.getenv("LLM_VIA_GATEWAY", "true").lower() != "false":
+                mlflow.log_param("llm_backend", "gateway")
+                mlflow.log_param("llm_model_alias", os.getenv("AGENT_LLM_MODEL", "chat-default"))
+            else:
+                mlflow.log_param("llm_backend", os.getenv("AGENT_LLM_BACKEND", "ollama"))
     except Exception as exc:
         logger.warning("mlflow_prompt_log_failed", extra={"error": str(exc)})
 

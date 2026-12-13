@@ -1,0 +1,45 @@
+# LLM gateway — LiteLLM Proxy (design doc llm-gateway, ADR-0007).
+# Service gọi bằng alias (chat-default, chat-cheap, judge), không biết model thật:
+# đổi model = sửa file này + restart gateway, không sửa code service (US-0.6).
+#
+# Bản LOCAL (mặc định): mọi alias trỏ Ollama (profile llm-local).
+# API + vLLM trên EC2: LLM_GATEWAY_CONFIG=config.aws.yaml (xem file đó).
+
+model_list:
+  - model_name: chat-default
+    litellm_params:
+      model: ollama_chat/qwen2.5:3b
+      api_base: os.environ/OLLAMA_API_BASE
+      order: 1
+
+  # Việc rẻ: user mô phỏng, phân loại ý định
+  - model_name: chat-cheap
+    litellm_params:
+      model: ollama_chat/qwen2.5:3b
+      api_base: os.environ/OLLAMA_API_BASE
+
+  # LLM-as-judge cho eval. Local chỉ để chạy thử pipeline — số đo thật dùng config.aws.yaml
+  - model_name: judge
+    litellm_params:
+      model: ollama_chat/qwen2.5:3b
+      api_base: os.environ/OLLAMA_API_BASE
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 2
+  allowed_fails: 3
+  cooldown_time: 60
+
+litellm_settings:
+  request_timeout: 60
+  # Không đưa nội dung prompt/response vào log/callback, chỉ metadata (DATA_PRIVACY mục 4)
+  turn_off_message_logging: true
+  # Metric theo key/model/deployment (độ trễ, số request, chi phí) — không thuộc Enterprise
+  # ở v1.110.4 (đã kiểm). Không đòi auth: gateway không publish cổng, Prometheus scrape nội bộ.
+  callbacks: ["prometheus"]
+  require_auth_for_metrics_endpoint: false
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # DATABASE_URL lấy từ env (litellm_db trên postgres-app, ADR-0008)
+  store_prompts_in_spend_logs: false
