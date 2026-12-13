@@ -60,7 +60,6 @@ Live demo recordings: recommendations + product search in [§V](#v-deploy-servin
 
 ```txt
 ├── src/
-│   ├── crawler/                   # Scrapy spider — crawls Tiki products & reviews
 │   ├── data_pipeline/
 │   │   ├── jobs/                  # Spark ETL — bronze_to_silver.py (clean, dedup, GE quality gate)
 │   │   ├── quality/                # Great Expectations validation suites
