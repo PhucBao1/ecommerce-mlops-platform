@@ -225,6 +225,9 @@ def apply_moves(dry: bool) -> None:
                 git("rm", "-q", old)
             continue
         print(f"  git mv {old} -> {new}")
+        if not dry and (ROOT / new).exists():
+            # git mv vào thư mục có sẵn sẽ lồng vào trong (vd còn __pycache__ từ lần chạy trước)
+            sys.exit(f"Đích đã tồn tại: {new} — xoá trước rồi chạy lại.")
         if not dry:
             (ROOT / new).parent.mkdir(parents=True, exist_ok=True)
             git("mv", old, new)
