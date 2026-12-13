@@ -1,0 +1,9 @@
+# Chuẩn hoá xuống dòng: luôn lưu LF trong repo
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.pt binary
+*.onnx binary
+*.parquet binary
