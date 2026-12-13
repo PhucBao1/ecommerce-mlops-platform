@@ -15,7 +15,7 @@ Hiện trạng (đọc `docker-compose.app.yml` và các file compose khác):
 - **Không phải:** TLS trên EC2 (làm khi deploy lát 1); k8s (lát 5).
 
 ## 3. Sản phẩm (lớp 1)
-Người phát triển mở `http://shop.localhost` thay vì nhớ cổng. Trình duyệt hiện đại phân giải `*.localhost` về 127.0.0.1 nên không cần sửa `/etc/hosts` (*chưa research — kiểm khi làm; nếu không, thêm dòng hosts vào getting-started*).
+Người phát triển mở `http://shop.localhost` thay vì nhớ cổng. Không cần sửa `/etc/hosts` với Chrome/Edge, Firefox và curl ≥ 7.85: các công cụ này tự phân giải `*.localhost` về loopback theo RFC 6761. Đã thử 13/12/2026 trên Ubuntu (systemd-resolved, curl 8.16): `shop.localhost` → 127.0.0.1/::1. **Safari trên macOS không làm vậy** → getting-started ghi thêm dòng `/etc/hosts` cho người dùng Safari.
 
 ## 4. Kỹ thuật (lớp 2)
 
@@ -91,4 +91,4 @@ Container `postgres-app` + script `deploy/compose/initdb/01-databases.sql` tạo
 - Trên EC2 dùng domain nào cho TLS (cần domain thật cho ACME)? Đề xuất: subdomain miễn phí hoặc chỉ HTTP + truy cập qua SSM port forwarding khi demo.
 
 ## 10. Nguồn
-[Traefik — Docker provider (routing configuration)](https://doc.traefik.io/traefik/reference/routing-configuration/other-providers/docker/) 📘 · Code: `docker-compose.app.yml`, `nginx/recsys.conf`, `nginx/vllm.conf`.
+[Traefik — Docker provider (routing configuration)](https://doc.traefik.io/traefik/reference/routing-configuration/other-providers/docker/) 📘 · [Microsoft — Localhost TLD](https://learn.microsoft.com/aspnet/core/test/localhost-tld) 📘 · [curl #9192 — `*.localhost`](https://curl.se/bug/?i=9192) 📘 · Code: `docker-compose.app.yml`, `nginx/recsys.conf`, `nginx/vllm.conf`.

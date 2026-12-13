@@ -31,10 +31,10 @@ frontend/
 ### 4.2 Mô hình BFF
 - Trình duyệt **không bao giờ** giữ access token. Server component và route handler đọc token từ session (cookie mã hóa, HTTP-only) qua `packages/auth`, rồi gọi service nội bộ (`http://catalog:8000`).
 - Client component cần dữ liệu → gọi route handler cùng origin (`/api/...`), không gọi thẳng `api.localhost`. → Không cần CORS cho service; CSRF xử lý bằng cookie `SameSite=Lax` + kiểm `Origin` ở route handler ghi dữ liệu.
-- Next.js bản mới đổi `middleware.ts` thành `proxy.ts` (theo [LogRocket, 2026](https://blog.logrocket.com/best-auth-library-nextjs-2026/) 📙); chặn route theo vai trò đặt ở đó. *Kiểm theo phiên bản Next.js thực tế khi khởi tạo.*
+- Next.js 16 đổi `middleware.ts` thành `proxy.ts` (hàm export tên `proxy`, chạy Node.js runtime; `middleware.ts` vẫn chạy nhưng deprecated; codemod `npx @next/codemod@canary middleware-to-proxy .`) — đã kiểm trên tài liệu Next.js 13/12/2026. Chặn route theo vai trò đặt ở `proxy.ts`.
 
 ### 4.3 API client
-- `pnpm gen:api` đọc `docs/reference/openapi/*.json` → sinh type + hàm gọi (công cụ: `openapi-typescript` + `openapi-fetch`, *chưa research so sánh*).
+- `pnpm gen:api` đọc `docs/reference/openapi/*.json` → sinh type + hàm gọi (công cụ: `openapi-typescript` + `openapi-fetch`). So sánh 13/12/2026: cặp này nhỏ nhất (một file `.d.ts`, runtime ~3 KB), hợp với BFF vì lời gọi nằm trong route handler viết tay. Hey API (`@hey-api/openapi-ts`) sinh SDK đầy đủ nhưng còn 0.x (dễ vỡ giữa bản minor); Orval hợp khi cần hook TanStack Query (output rất lớn) — chưa cần ở lát 0.
 - CI fail nếu OpenAPI đổi mà client chưa sinh lại.
 
 ### 4.4 Tracking SDK (`packages/tracking`)
@@ -67,4 +67,4 @@ Không. Khối gợi ý trên trang chủ (recsys) thuộc lát 1.
 - Phiên bản Next.js cụ thể và React Server Components cho trang có tìm kiếm — chốt khi khởi tạo.
 
 ## 10. Nguồn
-[AI SDK — Stream protocols](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol) 📗 · [LogRocket — Best auth library for Next.js 2026](https://blog.logrocket.com/best-auth-library-nextjs-2026/) 📙 · [Phase Two — Next.js với Keycloak](https://phasetwo.io/docs/securing-applications/next/) 📘 · Code: `src/serving/streamlit_app/app.py`.
+[AI SDK — Stream protocols](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol) 📗 · [LogRocket — Best auth library for Next.js 2026](https://blog.logrocket.com/best-auth-library-nextjs-2026/) 📙 · [Next.js — proxy.ts](https://nextjs.org/docs/app/api-reference/file-conventions/proxy) 📘 · [Next.js — middleware to proxy](https://nextjs.org/docs/messages/middleware-to-proxy) 📘 · [openapi-typescript vs Hey API vs Orval vs Kubb (dev.to)](https://dev.to/nyaomaru/which-openapi-codegen-should-you-choose-openapi-typescript-vs-hey-api-vs-orval-vs-kubb-100p) 📙 · [Phase Two — Next.js với Keycloak](https://phasetwo.io/docs/securing-applications/next/) 📘 · Code: `src/serving/streamlit_app/app.py`.

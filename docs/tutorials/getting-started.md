@@ -23,7 +23,7 @@ uv run python tools/seed.py --sample   # 20 sản phẩm, 5 user mẫu
 ```bash
 cd frontend && pnpm install && pnpm dev
 ```
-Mở `http://shop.localhost`, `http://seller.localhost`, `http://ops.localhost`. Tài khoản mẫu trong `deploy/idp/README.md`.
+Mở `http://shop.localhost`, `http://seller.localhost`, `http://ops.localhost` (Chrome/Firefox tự phân giải `*.localhost`; **Safari trên macOS** cần thêm vào `/etc/hosts`: `127.0.0.1 shop.localhost seller.localhost ops.localhost api.localhost auth.localhost`). Tài khoản mẫu trong `deploy/idp/README.md`.
 
 ## 4. Bật AI và dữ liệu (tùy chọn)
 ```bash

@@ -62,7 +62,12 @@ Thứ tự (API trước, local sau) phản ánh chính sách hiện tại "gọ
 ### 4.2 Virtual key và ngân sách
 Theo ADR-0007 và COST.md: mỗi service một virtual key (`agent-buyer`, `agent-seller`, `data-agent`, `enrichment-jobs`, `eval`) với `max_budget` + `budget_duration`. Key tạo bằng script `deploy/llm-gateway/bootstrap_keys.py` (gọi `/key/generate` bằng master key) và ghi vào `.env` của từng service.
 
-**Ngân sách mỗi người dùng** (thay `USER_DAILY_BUDGET_USD`): agent gửi trường `user` = `user_id` (định danh giả) cùng request; giới hạn theo end-user cấu hình ở gateway. *Cần kiểm khi làm: cú pháp đặt ngân sách mặc định cho end-user và mã lỗi trả về.* Trong lúc chưa kiểm xong, **giữ `cost_guard.py` cho phần theo user**, chỉ bỏ phần ngân sách toàn cục (gateway lo).
+**Ngân sách mỗi người dùng** (thay `USER_DAILY_BUDGET_USD`): agent gửi trường `user` = `user_id` (định danh giả) cùng request; giới hạn theo end-user cấu hình ở gateway. Đã kiểm tài liệu LiteLLM (13/12/2026):
+- Ngân sách mặc định: tạo budget bằng `POST /budget/new` (`max_budget`, …) rồi đặt `litellm_settings.max_end_user_budget_id: <budget_id>`; áp cả cho user chưa có trong DB. `max_end_user_budget` (số tiền) **không được thực thi** — đừng dùng.
+- Trường `user` trong body là customer id (header `x-litellm-end-user-id` được ưu tiên hơn). Agent đặt `user` từ token, không lấy từ client.
+- Vượt ngân sách: mặc định **HTTP 422**, `error.type = "budget_exceeded"` (đổi được bằng `budget_exceeded_status_code`) — khớp 4.3.
+- **Chưa chắc phần reset theo ngày:** tài liệu không cho ví dụ `budget_duration` cho budget mặc định, và có issue báo `max_end_user_budget_id` không reset (so với tổng chi tích lũy, v1.81.12). → **Giữ `cost_guard.py` cho phần theo user** tới khi thử thật (budget `1d`, chờ qua mốc reset) cho thấy reset đúng; chỉ bỏ phần ngân sách toàn cục (gateway lo).
+- Không bật `validate_end_user_id_in_db` (id lạ bị bỏ qua lặng lẽ → mất giới hạn).
 
 ### 4.3 Thay đổi ở agent
 - Mọi backend LangChain → một client tương thích OpenAI: `base_url=http://llm-gateway:4000`, `api_key=<virtual key>`, `model=chat-default`.
@@ -71,8 +76,9 @@ Theo ADR-0007 và COST.md: mỗi service một virtual key (`agent-buyer`, `agen
 - Embedding RAG (`dangvantuan/vietnamese-embedding` đang chạy trong process agent): **giữ nguyên ở lát 0** — chuyển qua `embed-default` chỉ khi có phục vụ embedding riêng (quyết định ở `agent-v2`).
 
 ### 4.4 Quan sát
-- Bật callback Prometheus/OTel của LiteLLM (*kiểm tên cấu hình chính xác khi làm*); dashboard: chi phí theo key, tỉ lệ fallback, độ trễ theo deployment.
-- Tắt lưu nội dung prompt/response, chỉ giữ metadata (DATA_PRIVACY mục 4).
+- `litellm_settings.callbacks: ["prometheus", "otel"]`. Metric ở `/metrics` (từ v1.85 cần key; Prometheus scrape bằng key riêng, hoặc cổng `--prometheus_metrics_port`). OTel đọc `OTEL_EXPORTER_OTLP_ENDPOINT`/`OTEL_EXPORTER_OTLP_PROTOCOL=grpc` (cần `litellm[grpc]`), `OTEL_SERVICE_NAME=llm-gateway`.
+- Dashboard: chi phí theo key `litellm_spend_metric`; fallback `litellm_deployment_successful_fallbacks` / `litellm_deployment_failed_fallbacks`; độ trễ theo deployment `litellm_llm_api_latency_metric` (nhãn `model_id`); lỗi `litellm_proxy_failed_requests_metric`.
+- Tắt lưu nội dung prompt/response, chỉ giữ metadata: `litellm_settings.turn_off_message_logging: true` (DATA_PRIVACY mục 4).
 
 ## 5. ML/AI (lớp 3)
 - Alias giúp eval so sánh model chỉ bằng cách đổi `model_name` (EVAL_PLAN mục 1): log alias + model thật vào MLflow.
@@ -96,4 +102,4 @@ Theo ADR-0007 và COST.md: mỗi service một virtual key (`agent-buyer`, `agen
 - Model API cụ thể cho `chat-default` và `judge`: chọn khi chạy eval đầu tiên, dựa trên giá tại thời điểm đó.
 
 ## 10. Nguồn
-[LiteLLM — Proxy load balancing](https://docs.litellm.ai/docs/proxy/load_balancing) 📗 · [LiteLLM — Reliability](https://docs.litellm.ai/docs/proxy/reliability) 📘 · [LiteLLM — Budgets](https://docs.litellm.ai/docs/proxy/budgets) 📘 · Code: `docker-compose.app.yml`, `nginx/vllm.conf`, `agent_api/graph.py`, `cost_guard.py`.
+[LiteLLM — Proxy load balancing](https://docs.litellm.ai/docs/proxy/load_balancing) 📗 · [LiteLLM — Reliability](https://docs.litellm.ai/docs/proxy/reliability) 📘 · [LiteLLM — Budgets](https://docs.litellm.ai/docs/proxy/budgets) 📗 · [LiteLLM — Legacy end users](https://docs.litellm.ai/docs/proxy/legacy_end_users) 📗 · [LiteLLM — Budget exceeded errors](https://docs.litellm.ai/docs/proxy/budget_exceeded_errors) 📗 · [LiteLLM — Prometheus](https://docs.litellm.ai/docs/proxy/prometheus) 📘 · [LiteLLM — OpenTelemetry](https://docs.litellm.ai/docs/observability/opentelemetry_integration) 📗 · [LiteLLM issue #24675](https://github.com/BerriAI/litellm/issues/24675) 📘 · Code: `docker-compose.app.yml`, `nginx/vllm.conf`, `agent_api/graph.py`, `cost_guard.py`.
