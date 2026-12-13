@@ -16,7 +16,7 @@ train_model.py
   │     ├── models/user_tower.py    — UserTower: embedding + MLP
   │     └── models/item_tower.py    — ItemTower: embedding + category + MLP
   ├── training/trainer.py           — train_one_epoch_infonce(), validate()
-  ├── training/evalute.py           — Recall@K, NDCG@K, MAP
+  ├── evaluation/logit_metrics.py   — AUC, Recall@K, NDCG@K trên logits
   └── training/mlflow_logger.py     — log metrics, artifacts, model registry
 
 retrieval/
@@ -90,7 +90,7 @@ recsys/
 │   ├── build_dataset.py / feature_engineering.py / preprocessing.py
 ├── datasets/recsys_dataset.py
 ├── training/
-│   ├── trainer.py / evalute.py / mlflow_logger.py
+│   ├── trainer.py / mlflow_logger.py
 │   ├── train_sasrec.py / train_lightgcn.py / train_ltr.py
 │   └── tune_optuna.py
 ├── retrieval/

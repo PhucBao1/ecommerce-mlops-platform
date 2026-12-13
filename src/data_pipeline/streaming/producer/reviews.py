@@ -1,7 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, status
 from fastapi.responses import JSONResponse
 
-from src.data_pipeline.streaming.producer.CommentRequest import CustomerReviewEvent
+from src.data_pipeline.streaming.producer.comment_request import CustomerReviewEvent
 from src.data_pipeline.streaming.producer.review_service import ReviewService
 
 router = APIRouter(prefix="/api/v1/reviews", tags=["reviews"])

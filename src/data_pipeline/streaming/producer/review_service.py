@@ -1,4 +1,4 @@
-from src.data_pipeline.streaming.producer.CommentRequest import CustomerReviewEvent
+from src.data_pipeline.streaming.producer.comment_request import CustomerReviewEvent
 from src.data_pipeline.streaming.producer.config import settings
 from src.data_pipeline.streaming.producer.producer import kafka_producer
 
