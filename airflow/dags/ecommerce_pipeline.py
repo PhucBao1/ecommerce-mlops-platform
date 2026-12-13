@@ -56,23 +56,6 @@ with DAG(
 ) as dag:
 
     # ==========================================
-    # TASK 1: CHẠY CRAWLER (Data Ingestion)
-    # ==========================================
-    """crawl_tiki_task = DockerOperator(
-        task_id='crawl_tiki_data',
-        image='ecommerce-crawler:latest', # Thay bằng tên image crawler của bạn
-        command='python /opt/workspace/src/crawler/spiders/tiki_crawl.py --date {{ ds }}',
-
-        environment={
-            'AWS_ACCESS_KEY_ID': 'admin',
-            'AWS_SECRET_ACCESS_KEY': 'password',
-            'AWS_DEFAULT_REGION': 'us-east-1',
-            'AWS_ENDPOINT_URL': 'http://minio:9000' # CHỈ CẦN DÒNG NÀY ĐỂ PYTHON BOTO3 TÌM THẤY MINIO
-        },
-        **docker_common_args
-    )"""
-
-    # ==========================================
     # STEP 1: BRONZE → SILVER
     # ==========================================
 

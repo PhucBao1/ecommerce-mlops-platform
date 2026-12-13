@@ -16,8 +16,8 @@
 
 An end-to-end MLOps platform for e-commerce, built solo around a real dataset
 crawled from Tiki: a product/review crawler feeds Kafka, Spark + Iceberg build a
-lakehouse, dbt models the Gold layer, PhoBERT scores sentiment, a Two-Tower/SASRec/
-LTR ensemble ranks recommendations, FastAPI serves everything, and a hand-built
+lakehouse, dbt models the Gold layer, PhoBERT scores sentiment, a Two-Tower/SASRec
+weighted ensemble ranks recommendations, FastAPI serves everything, and a hand-built
 **LangGraph shopping agent (RAG + tool calling)**, served through **vLLM on a
 real AWS GPU instance**, answers customer questions — all provisioned with
 Terraform and shipped through GitHub Actions CI/CD.
@@ -46,7 +46,7 @@ Live demo recordings: recommendations + product search in [§V](#v-deploy-servin
 * Sentiment: [PhoBERT](https://huggingface.co/vinai/phobert-base) fine-tuned on real Vietnamese Tiki reviews, exported to ONNX
 * Retrieval: Two-Tower (PyTorch, InfoNCE loss + in-batch negatives)
 * Session-based: SASRec (self-attention transformer over purchase sequences)
-* Reranking: XGBoost LambdaMART (LTR) + an explicit weighted multi-signal ensemble blend
+* Reranking: explicit weighted multi-signal ensemble blend (an XGBoost LambdaMART LTR model was trained and evaluated, but is not used in serving — see §IV)
 * RAG embedding: [Vietnamese Embedding Model](https://huggingface.co/dangvantuan/vietnamese-embedding) + cross-encoder reranker
 * Agent LLM: Qwen2.5-7B-Instruct-AWQ served via vLLM on GPU
 

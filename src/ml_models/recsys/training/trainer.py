@@ -3,7 +3,7 @@ import torch
 import torch.nn.functional as F
 from sklearn.metrics import roc_auc_score
 
-from src.ml_models.recsys.training.evalute import compute_ndcg_at_k, compute_recall_at_k
+from src.ml_models.recsys.evaluation.logit_metrics import compute_ndcg_at_k, compute_recall_at_k
 
 
 def train_one_epoch(model, loader, optimizer, criterion, device):

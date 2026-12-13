@@ -353,7 +353,8 @@ def _get_ltr_model():
         booster = xgb.Booster()
         booster.load_model(_LTR_MODEL_PATH)
         logger.info("ltr_model_loaded path=%s", _LTR_MODEL_PATH)
-        return booster
+        _ltr_model = booster
+        return _ltr_model
     except Exception as exc:
         logger.warning("ltr_model_load_failed, dùng rule-based rerank: %s", exc)
         return None

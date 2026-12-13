@@ -321,21 +321,20 @@ ecommerce-mlops-platform/
 **Mục tiêu:** có mốc so sánh, sửa bug sẵn có, dọn rác. Không di chuyển code.
 **Ước lượng:** 0.5–1 ngày · **Rủi ro:** thấp
 
-- [ ] Tạo nhánh `slice-0/<việc>` từ `dev` (mỗi giai đoạn một nhánh, PR vào `dev`).
-- [ ] Ghi baseline:
-  - [ ] `pytest tests/ -v > baseline_tests.txt` (lưu danh sách pass/skip/fail)
-  - [ ] `docker compose -f docker-compose.app.yml build` → ghi kích thước từng image (`docker images`)
-  - [ ] `docker compose ... up` → gọi thử `/health`, `/recommend`, `/chat/stream`, `/predict`; lưu response mẫu làm "golden output"
-  - [ ] Ghi thời gian chạy CI hiện tại
-- [ ] Sửa bug: `Dockerfile.airflow` path trong `docker-compose.batch_prod.yml` (và kiểm tra `batch_dev.yml`).
-- [ ] Sửa bug: `tiki_crawl.py` trong DAG `ecommerce_pipeline.py` → trỏ đúng file / lệnh `scrapy crawl`.
-- [ ] Xóa các file rỗng (mục 2.4).
-- [ ] Gộp `training/evalute.py` vào `evaluation/evaluate.py` (hoặc xóa nếu trùng hẳn).
-- [ ] Đổi tên `CommentRequest.py` → `comment_request.py`.
-- [ ] Thêm `__init__.py` còn thiếu.
-- [ ] `.gitignore`: thêm `artifacts/loadtest/`, `monitoring/evidently/reports/`, `*.html` trong các thư mục report; `git rm --cached` các file đó.
-- [ ] Quyết định về GIF/ảnh lớn (xem mục 10).
-- [ ] Viết `Makefile` tối thiểu (dùng đường dẫn hiện tại; sẽ cập nhật ở GĐ 2):
+- [x] Tạo nhánh `slice-0/<việc>` từ `dev` (mỗi giai đoạn một nhánh, PR vào `dev`).
+- [ ] Ghi baseline (một phần):
+  - [x] `pytest tests/ -v > baseline_tests.txt` (lưu danh sách pass/skip/fail) — 13/12/2026: **62 passed, 5 skipped** (5 test Iceberg skip khi thiếu `ICEBERG_JAR`). Chạy local cần `JAVA_HOME` Java 17, Redis Stack, và `PYSPARK_PYTHON` trỏ vào venv 3.10 (Spark 3.4 worker lỗi với Python 3.13).
+  - [x] ~~Build image + golden output `/health`, `/recommend`, `/chat/stream`, `/predict`~~ — bỏ (13/12/2026): cần model qua DVC (MinIO local) và cả stack compose, còn hành vi recsys/agent sẽ đổi ở lát 1–2. Thay bằng smoke test `/ready` sau mỗi bước GĐ2 (`docs/design/repo-restructure.md` mục 5) + 62 test baseline.
+  - [x] Ghi thời gian chạy CI hiện tại — run trên `dev` 13/12/2026 đỏ ở bước flake8 (F824 `reranker.py`) sau ~3m38s, pytest chưa chạy; đã sửa trong PR GĐ0.
+- [x] Sửa bug: `Dockerfile.airflow` path trong `docker-compose.batch_prod.yml` (và kiểm tra `batch_dev.yml`).
+- [x] Sửa bug: `tiki_crawl.py` trong DAG `ecommerce_pipeline.py` — khối này nằm trong chuỗi (không chạy) và Tiki đã bỏ theo ADR-0012 → gỡ hẳn.
+- [x] Xóa các file rỗng (mục 2.4).
+- [x] ~~Gộp `training/evalute.py` vào `evaluation/evaluate.py`~~ — không trùng (metric trên logits vs script offline) → dời thành `evaluation/logit_metrics.py`.
+- [x] Đổi tên `CommentRequest.py` → `comment_request.py`.
+- [x] Thêm `__init__.py` còn thiếu (trừ `feature_store/feature_repo`, `streamlit_app`).
+- [x] `.gitignore`: thêm `artifacts/loadtest/`, `monitoring/evidently/reports/`, `*.html` trong các thư mục report; `git rm --cached` các file đó.
+- [ ] Quyết định về GIF/ảnh lớn (xem mục 10) — **hoãn**, chưa chốt.
+- [x] Viết `Makefile` tối thiểu (dùng đường dẫn hiện tại; sẽ cập nhật ở GĐ 2):
   ```make
   test:        ## chạy unit test
   lint:        ## ruff check
@@ -346,7 +345,7 @@ ecommerce-mlops-platform/
   build:       ## build 1 service: make build SERVICE=recsys-api
   down:
   ```
-- [ ] Thêm `ruff` vào `.pre-commit-config.yaml` (chỉ ở chế độ báo, chưa chặn).
+- [x] Thêm `ruff` vào `.pre-commit-config.yaml` (chỉ ở chế độ báo, chưa chặn).
 
 **Điều kiện hoàn thành:** test giống baseline, compose build OK, 2 bug đã sửa.
 
@@ -643,6 +642,8 @@ grep -rnE "src/|src\.|docker-compose\.|dbt_project|airflow/dags|spark/|terraform
 | **Tổng** | | **~9–14 ngày công** | | |
 
 ### Bug phát hiện trong quá trình làm (ghi vào đây, sửa ở PR riêng)
-- [ ] `docker-compose.batch_prod.yml` → sai path `Dockerfile.airflow`
-- [ ] `airflow/dags/ecommerce_pipeline.py` → gọi `tiki_crawl.py` không tồn tại
+- [x] `docker-compose.batch_prod.yml` → sai path `Dockerfile.airflow`
+- [x] `airflow/dags/ecommerce_pipeline.py` → gọi `tiki_crawl.py` không tồn tại
+- [x] `recsys_api/reranker.py` → `_get_ltr_model()` không gán `_ltr_model` (flake8 F824, CI đỏ)
+- [x] `recsys_api/reranker.py` → booster LTR được load nhưng **không dùng** — blend là chủ ý (README mục IV), chỉ README phần tổng quan ghi lệch → đã sửa README. Gỡ lời gọi thừa và so LTR vs blend: `docs/design/recsys-v2.md` (lát 1).
 - [ ] …
