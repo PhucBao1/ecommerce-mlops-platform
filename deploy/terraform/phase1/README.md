@@ -282,8 +282,8 @@ done
 **Gotcha đã gặp thật:** `sentiment-api`/`recsys-consumer` ban đầu build ra
 **10.7GB/10.8GB** vì `requirements.txt` thiếu `--extra-index-url
 https://download.pytorch.org/whl/cpu` (tải nhầm bản `torch` full-CUDA dù máy
-không GPU) — đã sửa trong code (`services/nlp/src/nlp_api/requirements.txt`,
-`services/stream_consumer/src/stream_consumer/requirements.txt`), sau khi sửa còn
+không GPU) — đã sửa trong code (`services/nlp/requirements.txt`,
+`services/stream_consumer/requirements.txt`), sau khi sửa còn
 ~4-5GB. Nếu tự thêm service mới có `torch`, nhớ luôn dùng bản `+cpu` cho service
 chạy trên EC2 không GPU.
 

@@ -14,7 +14,7 @@ WORKDIR /app
 
 
 # Copy file requirements và cài đặt
-COPY services/stream_consumer/src/stream_consumer/requirements.txt .
+COPY services/stream_consumer/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY packages/ecom_common /tmp/ecom_common
 RUN pip install --no-cache-dir --no-deps /tmp/ecom_common

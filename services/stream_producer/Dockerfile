@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 
-COPY services/stream_producer/src/stream_producer/requirements.txt .
+COPY services/stream_producer/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY packages/ecom_common /tmp/ecom_common
 RUN pip install --no-cache-dir --no-deps /tmp/ecom_common

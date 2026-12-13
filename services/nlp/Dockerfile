@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Copy file requirements và cài đặt
-COPY services/nlp/src/nlp_api/requirements.txt .
+COPY services/nlp/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 #4. Copy thư mục model đã train vào Docker

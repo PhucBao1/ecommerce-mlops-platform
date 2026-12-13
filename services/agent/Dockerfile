@@ -18,7 +18,7 @@ RUN useradd --no-create-home --system --uid 1001 app
 WORKDIR /app
 
 # Requirements cached as separate layer — only rebuild when requirements.txt changes
-COPY services/agent/src/agent_api/requirements.txt .
+COPY services/agent/requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt
 COPY packages/ecom_common /tmp/ecom_common
