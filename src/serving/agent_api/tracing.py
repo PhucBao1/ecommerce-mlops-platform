@@ -1,13 +1,10 @@
 import logging
-import os
 import time
 
 from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from prometheus_client import Counter, Histogram
+
+from ecom_common import tracing as common_tracing
 
 logger = logging.getLogger(__name__)
 
@@ -101,14 +98,7 @@ chat_cache_hit_total = Counter(
 
 
 def setup_tracing() -> trace.Tracer:
-    endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://jaeger:4317")
-    resource = Resource.create({"service.name": "agent-api"})
-    provider = TracerProvider(resource=resource)
-    exporter = OTLPSpanExporter(endpoint=endpoint, insecure=True)
-    provider.add_span_processor(BatchSpanProcessor(exporter))
-    trace.set_tracer_provider(provider)
-    logger.info("otel_tracing_configured", extra={"endpoint": endpoint})
-    return trace.get_tracer("agent-api")
+    return common_tracing.setup_tracing("agent-api")
 
 
 _tracer: trace.Tracer | None = None

@@ -9,3 +9,4 @@ redis==5.0.7
 prometheus-client==0.20.0
 python-dotenv==1.0.1
 scikit-learn==1.5.1
+pydantic-settings==2.1.0  # ecom_common.config

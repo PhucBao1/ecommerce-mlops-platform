@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 import redis
 
+from ecom_common.redis_client import get_redis
+
 logger = logging.getLogger(__name__)
 
 _INJECTION_PATTERNS = [
@@ -48,13 +50,7 @@ def _get_redis() -> redis.Redis:
     # db=3 — dành cho rate-limit trên toàn platform (cùng concern với
     # recsys_api/nlp_api rate-limit), tách khỏi cache (db=0),
     # Feast (db=1), agent memory (db=2) theo P2-7.
-    return redis.Redis(
-        host=os.getenv("REDIS_HOST", "redis"),
-        port=int(os.getenv("REDIS_PORT", 6379)),
-        password=os.getenv("REDIS_PASSWORD", "123"),
-        db=3,
-        decode_responses=True,
-    )
+    return get_redis(db=3)
 
 
 @dataclass

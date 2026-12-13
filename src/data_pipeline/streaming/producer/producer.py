@@ -1,7 +1,7 @@
 import json
 import logging
 
-from confluent_kafka import Producer
+from ecom_common.kafka import build_producer, flush_producer
 
 from src.data_pipeline.streaming.producer.config import settings
 from src.data_pipeline.streaming.producer.metrics import (
@@ -14,7 +14,8 @@ logger = logging.getLogger(__name__)
 
 class KafkaProducerManager:
     def __init__(self):
-        self.producer = Producer(
+        # bootstrap lấy từ settings riêng của producer (đọc được cả file .env)
+        self.producer = build_producer(
             {
                 "bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS,
                 "acks": "all",
@@ -56,10 +57,7 @@ class KafkaProducerManager:
             raise
 
     def flush(self, timeout=10):
-        remaining = self.producer.flush(timeout)
-
-        if remaining > 0:
-            logger.warning("%s messages were not delivered before shutdown", remaining)
+        flush_producer(self.producer, "review_producer", timeout)
 
 
 kafka_producer = KafkaProducerManager()

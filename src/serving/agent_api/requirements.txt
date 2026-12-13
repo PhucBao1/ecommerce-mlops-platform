@@ -34,3 +34,4 @@ langchain-openai>=0.2.0
 langgraph==1.2.9
 langgraph-checkpoint-redis==0.5.1
 mlflow==2.19.0
+pydantic-settings==2.1.0  # ecom_common.config

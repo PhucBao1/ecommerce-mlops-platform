@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ecom-common"
+version = "0.1.0"
+description = "Thư viện nội bộ dùng chung: config, logging, tracing, Redis, Kafka, auth"
+requires-python = ">=3.10"
+# Ràng buộc lỏng: mỗi service pin phiên bản trong requirements.txt của nó.
+# Docker cài package này bằng `pip install --no-deps` để không kéo lệch pin của service.
+dependencies = [
+    "pydantic>=2.3",
+    "pydantic-settings>=2.1",
+]
+
+[project.optional-dependencies]
+logging = ["python-json-logger>=2.0"]
+tracing = [
+    "opentelemetry-sdk>=1.21",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.21",
+    "opentelemetry-instrumentation-fastapi>=0.42b0",
+]
+redis = ["redis>=5.0"]
+kafka = ["confluent-kafka>=2.3"]
+all = ["ecom-common[logging,tracing,redis,kafka]"]
+test = ["ecom-common[all]", "pytest", "pytest-asyncio", "fastapi", "httpx"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

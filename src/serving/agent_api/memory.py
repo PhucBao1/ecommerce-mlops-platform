@@ -1,8 +1,9 @@
 import json
 import logging
-import os
 
 import redis
+
+from ecom_common.redis_client import get_redis
 
 logger = logging.getLogger(__name__)
 
@@ -13,13 +14,7 @@ _PREF_TTL = 604_800  # 7 days
 
 def _get_redis() -> redis.Redis:
     # db=2 — tách riêng khỏi recsys cache (db=0) và Feast online store (db=1)
-    return redis.Redis(
-        host=os.getenv("REDIS_HOST", "redis"),
-        port=int(os.getenv("REDIS_PORT", 6379)),
-        password=os.getenv("REDIS_PASSWORD", "123"),
-        db=2,
-        decode_responses=True,
-    )
+    return get_redis(db=2)
 
 
 class MemoryStore:

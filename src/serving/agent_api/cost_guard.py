@@ -27,6 +27,8 @@ import os
 
 import redis
 
+from ecom_common.redis_client import get_redis
+
 logger = logging.getLogger(__name__)
 
 # Trần chi phí — đơn vị USD
@@ -37,13 +39,8 @@ _KEY_TTL = 60 * 60 * 36  # 36h — đủ qua ngày, tự dọn, không cần cro
 
 
 def _get_redis() -> redis.Redis:
-    return redis.Redis(
-        host=os.getenv("REDIS_HOST", "redis"),
-        port=int(os.getenv("REDIS_PORT", 6379)),
-        password=os.getenv("REDIS_PASSWORD", "123"),
-        db=3,  # dùng chung db với rate-limit (cùng concern: chống lạm dụng)
-        decode_responses=True,
-    )
+    # db=3 — dùng chung với rate-limit (cùng concern: chống lạm dụng)
+    return get_redis(db=3)
 
 
 _client: redis.Redis | None = None
