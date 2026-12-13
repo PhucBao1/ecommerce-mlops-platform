@@ -26,7 +26,7 @@ RUN pip install --no-cache-dir "dbt-spark[PyHive]" thrift_sasl sasl
 #COPY ./dbt_project/.dbt/profiles.yml /root/.dbt/profiles.yml
 #COPY ./dbt_project/.dbt/profiles.yml /opt/workspace/dbt_project/profiles.yml
 COPY pipelines/dbt /opt/workspace/dbt_project
-COPY ./dbt_project/.dbt/profiles.yml /root/.dbt/profiles.yml
+COPY pipelines/dbt/.dbt/profiles.yml /root/.dbt/profiles.yml
 
 
 WORKDIR /opt/workspace/dbt_project

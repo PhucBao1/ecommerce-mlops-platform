@@ -65,7 +65,7 @@ with DAG(
         image=SPARK_IMAGE,
         # entrypoint=["/bin/bash", "-c"],
         # Sức mạnh của Airflow nằm ở đây: {{ ds }} sẽ tự động thay bằng ngày chạy (YYYY-MM-DD)
-        command="spark-submit /opt/workspace/src/data_pipeline/jobs/bronze_to_silver.py --date {{ ds }}",
+        command="spark-submit /opt/workspace/src/spark_jobs/jobs/bronze_to_silver.py --date {{ ds }}",
         environment={
             **aws_env,
             **spark_catalog_env,
@@ -79,7 +79,7 @@ with DAG(
     inference_task = DockerOperator(
         task_id="spark_ml_inference",
         image=SPARK_IMAGE,
-        command="spark-submit /opt/workspace/src/data_pipeline/jobs/inference_job.py --date {{ ds }}",
+        command="spark-submit /opt/workspace/src/spark_jobs/jobs/inference_job.py --date {{ ds }}",
         environment={
             **aws_env,
             **spark_catalog_env,
@@ -94,7 +94,7 @@ with DAG(
         task_id="iceberg_maintenance",
         image=SPARK_IMAGE,
         command=(
-            "spark-submit /opt/workspace/src/data_pipeline/jobs/iceberg_maintenance.py "
+            "spark-submit /opt/workspace/src/spark_jobs/jobs/iceberg_maintenance.py "
             "--date {{ ds }}"
         ),
         environment={

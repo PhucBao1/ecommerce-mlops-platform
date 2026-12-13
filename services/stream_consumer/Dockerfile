@@ -24,13 +24,13 @@ RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
 # =========================================================
 COPY artifacts/nlp_models /app/artifacts/nlp_models
 
-# Copy source code
-COPY src /app/src
+# Copy source code + feature repo Feast (code mở bằng đường dẫn tương đối, cwd /app)
+COPY services/stream_consumer/src /app/src
+COPY ml/feature_store/feature_repo /app/ml/feature_store/feature_repo
 
-# 🔥 QUAN TRỌNG
-ENV PYTHONPATH=/app
+ENV PYTHONPATH=/app/src
 
 #EXPOSE 8010
 
 # Sinh feature_store.yaml thật từ template (envsubst REDIS_PASSWORD) trước khi chạy
-CMD ["sh", "-c", "envsubst < /app/src/feature_store/feature_repo/feature_store.yaml > /tmp/fs.yaml && mv /tmp/fs.yaml /app/src/feature_store/feature_repo/feature_store.yaml && exec python services/stream_consumer/src/stream_consumer/stream.py"]
+CMD ["sh", "-c", "envsubst < /app/ml/feature_store/feature_repo/feature_store.yaml > /tmp/fs.yaml && mv /tmp/fs.yaml /app/ml/feature_store/feature_repo/feature_store.yaml && exec python -m stream_consumer.stream"]

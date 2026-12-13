@@ -12,10 +12,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY packages/ecom_common /tmp/ecom_common
 RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
 
-COPY services/stream_producer/src/stream_producer /app/src/data_pipeline/streaming/producer
+COPY services/stream_producer/src /app/src
 
-# Set PYTHONPATH để Python tìm 'src'
-ENV PYTHONPATH=/app
+ENV PYTHONPATH=/app/src
 
 EXPOSE 8002
 

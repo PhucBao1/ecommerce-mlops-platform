@@ -39,7 +39,8 @@ ENV SPARK_CONF_DIR=/opt/spark/conf
 COPY pipelines/spark_jobs/conf/spark-defaults.conf /opt/spark/conf/spark-defaults.conf
 
 # 3. [QUAN TRỌNG] Đóng gói toàn bộ code vào trong Image
-COPY ./src /opt/workspace/src
+COPY pipelines/spark_jobs/src /opt/workspace/src
+ENV PYTHONPATH=/opt/workspace/src
 COPY ./artifacts/nlp_models /opt/workspace/artifacts/nlp_models
 
 # Copy entrypoint của bạn

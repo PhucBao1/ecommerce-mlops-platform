@@ -24,9 +24,12 @@ RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
 # =========================================================
 COPY artifacts/recsys_models /app/artifacts/recsys_models
 
-# Copy source code API vào container
-#COPY services/recsys/src/recsys_api /app/src/serving/recsys_api
-COPY src /app/src
+# Mã nguồn: recsys_api + gói recsys (SASRec) + feature repo Feast.
+# Code mở Feast bằng đường dẫn tương đối "ml/feature_store/feature_repo" (cwd /app).
+COPY services/recsys/src /app/src
+COPY ml/recsys/src /app/src
+COPY ml/feature_store/feature_repo /app/ml/feature_store/feature_repo
+ENV PYTHONPATH=/app/src
 
 
 RUN useradd --no-create-home --system --uid 1001 app \
@@ -36,4 +39,4 @@ USER app
 EXPOSE 8001
 
 # Sinh feature_store.yaml thật từ template (envsubst REDIS_PASSWORD) trước khi chạy
-CMD ["sh", "-c", "envsubst < /app/src/feature_store/feature_repo/feature_store.yaml > /tmp/fs.yaml && mv /tmp/fs.yaml /app/src/feature_store/feature_repo/feature_store.yaml && exec uvicorn recsys_api.main:app --host 0.0.0.0 --port 8001"]
+CMD ["sh", "-c", "envsubst < /app/ml/feature_store/feature_repo/feature_store.yaml > /tmp/fs.yaml && mv /tmp/fs.yaml /app/ml/feature_store/feature_repo/feature_store.yaml && exec uvicorn recsys_api.main:app --host 0.0.0.0 --port 8001"]

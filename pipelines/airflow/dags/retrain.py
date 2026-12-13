@@ -65,7 +65,7 @@ with DAG(
     train_model = DockerOperator(
         task_id="train_model",
         image="recsys-training:latest",
-        command="python ml/recsys/src/recsys/train_model.py",
+        command="python -m recsys.train_model",
         docker_url="unix://var/run/docker.sock",
         network_mode="bridge",
         auto_remove=True,
@@ -74,7 +74,7 @@ with DAG(
     evaluate_model = DockerOperator(
         task_id="evaluate_model",
         image="recsys-training:latest",
-        command="python ml/recsys/src/recsys/evaluation/evaluate.py",
+        command="python -m recsys.evaluation.evaluate",
         docker_url="unix://var/run/docker.sock",
         network_mode="bridge",
         auto_remove=True,
@@ -103,7 +103,7 @@ with DAG(
     export_embeddings = DockerOperator(
         task_id="export_embeddings",
         image="recsys-training:latest",
-        command="python ml/recsys/src/recsys/retrieval/export_embeddings.py",
+        command="python -m recsys.retrieval.export_embeddings",
         docker_url="unix://var/run/docker.sock",
         network_mode="bridge",
         auto_remove=True,
@@ -112,7 +112,7 @@ with DAG(
     build_faiss = DockerOperator(
         task_id="build_faiss",
         image="recsys-training:latest",
-        command="python ml/recsys/src/recsys/retrieval/build_faiss.py",
+        command="python -m recsys.retrieval.build_faiss_index",
         docker_url="unix://var/run/docker.sock",
         network_mode="bridge",
         auto_remove=True,

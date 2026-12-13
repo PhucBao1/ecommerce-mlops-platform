@@ -19,7 +19,12 @@ COPY packages/ecom_common /tmp/ecom_common
 RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
 
 COPY artifacts/recsys_models /app/artifacts/recsys_models
-COPY src /app/src
+# Mã nguồn: recsys_api + gói recsys (SASRec) + feature repo Feast.
+# Code mở Feast bằng đường dẫn tương đối "ml/feature_store/feature_repo" (cwd /app).
+COPY services/recsys/src /app/src
+COPY ml/recsys/src /app/src
+COPY ml/feature_store/feature_repo /app/ml/feature_store/feature_repo
+ENV PYTHONPATH=/app/src
 
 RUN useradd --no-create-home --system --uid 1001 app \
     && chown -R app:app /app
@@ -35,4 +40,4 @@ EXPOSE 8001
 # 4 worker = 4 process riêng, mỗi process tự load model lên GPU (model 8MB, tốn
 # thêm VRAM không đáng kể so với 16GB của T4) — đổi lấy 4 event loop độc lập
 # xử lý song song thật, không còn nghẽn ở tầng ASGI.
-CMD ["sh", "-c", "envsubst < /app/src/feature_store/feature_repo/feature_store.yaml > /tmp/fs.yaml && mv /tmp/fs.yaml /app/src/feature_store/feature_repo/feature_store.yaml && exec uvicorn recsys_api.main:app --host 0.0.0.0 --port 8001 --workers 4"]
+CMD ["sh", "-c", "envsubst < /app/ml/feature_store/feature_repo/feature_store.yaml > /tmp/fs.yaml && mv /tmp/fs.yaml /app/ml/feature_store/feature_repo/feature_store.yaml && exec uvicorn recsys_api.main:app --host 0.0.0.0 --port 8001 --workers 4"]

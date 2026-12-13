@@ -40,7 +40,7 @@ def _load_item_tower():
     """Load item tower from saved checkpoint."""
     import sys
 
-    sys.path.insert(0, str(Path(__file__).parents[2]))  # ensure src/ is in path
+    sys.path.insert(0, str(Path(__file__).parents[4] / "services/recsys/src"))  # recsys_api
     import joblib
 
     from recsys_api.model import TwoTowerModel

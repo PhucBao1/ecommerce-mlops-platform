@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_POLICY_PATH = os.getenv(
     "POLICY_RULES_PATH",
-    str(Path(__file__).parents[3] / "config" / "policies" / "input_rules.yaml"),
+    str(Path(__file__).parents[4] / "configs" / "policies" / "input_rules.yaml"),
 )
 
 

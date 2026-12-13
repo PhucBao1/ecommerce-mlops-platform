@@ -17,11 +17,13 @@ import logging
 import os
 from pathlib import Path
 
+import ecom_common
+
 logger = logging.getLogger(__name__)
 
 _SCHEMA_REGISTRY_URL = os.getenv("SCHEMA_REGISTRY_URL", "http://schema-registry:8081")
 _BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "broker:29092")
-_SCHEMAS_DIR = Path(__file__).parents[1] / "schemas"
+_SCHEMAS_DIR = Path(ecom_common.__file__).parent / "schemas"
 
 _TOPIC_SCHEMA_MAP: dict[str, str] = {
     "new_reviews": "new_reviews",

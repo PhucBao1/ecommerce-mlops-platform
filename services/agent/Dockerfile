@@ -24,7 +24,11 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 COPY packages/ecom_common /tmp/ecom_common
 RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
 
-COPY src/ src/
+# agent_api dùng recsys_api.vector_store/reranker (import chéo, xử lý ở GĐ3)
+COPY services/agent/src /app/src
+COPY services/recsys/src /app/src
+COPY ml/recsys/src /app/src
+ENV PYTHONPATH=/app/src
 
 # item_lookup.parquet is mounted at runtime via docker-compose volume
 # (excluded from build context by .dockerignore *.parquet rule)

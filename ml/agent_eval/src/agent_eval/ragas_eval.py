@@ -228,7 +228,7 @@ if __name__ == "__main__":
     )
 
     logger.info(f"Initializing RAGPipeline from {data_path}")
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../.."))
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../services/agent/src"))
     rag = RAGPipeline(data_path=data_path)
     try:
         kb_indexer = KBIndexer.load()

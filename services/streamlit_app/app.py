@@ -21,7 +21,7 @@ SAMPLE = json.loads(
 
 _ROOT = Path(__file__).resolve().parent
 for _candidate in [
-    _ROOT.parents[3] / "artifacts/recsys_models/data_menu/item_lookup.parquet",
+    _ROOT.parents[1] / "artifacts/recsys_models/data_menu/item_lookup.parquet",
     Path("artifacts/recsys_models/data_menu/item_lookup.parquet"),
 ]:
     if _candidate.exists():
