@@ -21,6 +21,8 @@ WORKDIR /app
 COPY src/serving/agent_api/requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt
+COPY packages/ecom_common /tmp/ecom_common
+RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
 
 COPY src/ src/
 

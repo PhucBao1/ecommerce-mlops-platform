@@ -9,6 +9,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY src/data_pipeline/streaming/producer/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+COPY packages/ecom_common /tmp/ecom_common
+RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
 
 COPY src/data_pipeline/streaming/producer /app/src/data_pipeline/streaming/producer
 

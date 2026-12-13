@@ -17,7 +17,7 @@ help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
 test:  ## chạy unit test
-	$(PYTHON) -m pytest tests/
+	$(PYTHON) -m pytest tests/ packages/ecom_common/tests
 
 lint:  ## ruff check (chỉ báo)
 	ruff check src/ airflow/dags/ tests/ --exit-zero

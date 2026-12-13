@@ -16,6 +16,8 @@ WORKDIR /app
 # Copy file requirements và cài đặt
 COPY src/serving/recsys_api/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+COPY packages/ecom_common /tmp/ecom_common
+RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
 
 # =========================================================
 # COPY PROJECT
