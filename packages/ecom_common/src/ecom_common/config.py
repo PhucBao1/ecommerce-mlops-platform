@@ -20,6 +20,7 @@ class CommonSettings(BaseSettings):
 
     # Local: "broker:29092" | EC2 cluster: "kafka-1:9092,kafka-2:9092,kafka-3:9092"
     kafka_bootstrap_servers: str = "broker:29092"
+    schema_registry_url: str = "http://schema-registry:8081"
 
     otel_exporter_otlp_endpoint: str = "http://jaeger:4317"
 

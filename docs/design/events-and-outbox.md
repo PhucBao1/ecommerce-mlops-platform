@@ -30,27 +30,29 @@ Gián tiếp: thông báo đơn hàng, dashboard, gợi ý cập nhật theo eve
 ### 4.1 Gói `packages/ecom_events`
 ```
 ecom_events/
-  envelope.py        # Pydantic model Envelope + build_envelope(actor, trace_id từ OTel context)
-  registry.py        # map event_type -> file .avsc; subject = "<topic>-value"
-  schemas/<domain>/<event>.v<n>.avsc
-  outbox.py          # add_event(session, topic, key, payload) — gọi trong transaction SQLAlchemy
-  relay.py           # vòng lặp polling publisher
-  producer.py        # gửi thẳng (service AI, tracking-ingest) — KHÔNG fallback JSON
-  consumer.py        # @handler(topic) + khử trùng + DLQ + commit sau xử lý
-  testing.py         # fixture Testcontainers Kafka/Postgres
+  envelope.py        # Pydantic model Envelope + build_envelope(topic, payload, producer=, actor=; trace_id từ OTel context)
+  registry.py        # topic -> schema Avro đầy đủ (envelope + payload), encode/decode; subject = "<topic>-value"
+  schemas/envelope.avsc
+  schemas/<domain>/<entity>.<event>.v<n>.avsc   # chỉ record payload, ví dụ track/page.viewed.v1.avsc
+  outbox.py          # bảng outbox + add_event(session, envelope, key) — gọi trong transaction SQLAlchemy
+  relay.py           # OutboxRelay: run_once / run_forever / cleanup
+  producer.py        # SchemaIds (lookup/đăng ký id), wire format Confluent, EventProducer gửi thẳng — KHÔNG fallback JSON
+  consumer.py        # @handler(topic, group) + EventProcessor (khử trùng, retry, DLQ) + run() commit sau xử lý
+  testing.py         # Schema Registry trong bộ nhớ, Kafka producer giả
 ```
+Đã cài đặt (lát 0, US-0.7). `payload_avro` trong outbox là Avro nhị phân **chưa** gắn schema id: `add_event` kiểm payload đúng schema ngay khi ghi; relay gắn id lúc gửi, nên Registry lỗi thì event nằm lại outbox (AC3). Relay và consumer hiện **đồng bộ** (`Session`); service FastAPI vẫn gọi `add_event` với `AsyncSession` được vì hàm chỉ `session.add`. Handler `async` làm khi cart-order cần (lát 1).
 
 ### 4.2 Outbox (service có DB nghiệp vụ)
-Bảng `outbox` (EVENT_GUIDELINES mục 5) + chỉ mục `(published_at) WHERE published_at IS NULL`.
+Bảng `outbox` (EVENT_GUIDELINES mục 5) + chỉ mục từng phần `(id) WHERE published_at IS NULL` (khớp truy vấn `ORDER BY id` của relay).
 ```python
 async with session.begin():
     order = Order(...); session.add(order)
-    add_event(session, topic="order.order.placed.v1", key=order.id, payload={...})
+    add_event(session, build_envelope("order.order.placed.v1", {...}, producer="cart-order", actor=actor), key=order.id)
 # event chỉ tồn tại nếu transaction commit
 ```
 **Relay** (một tiến trình mỗi service, chạy cùng image với lệnh khác):
 1. `SELECT ... FROM outbox WHERE published_at IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`
-2. Serialize Avro, gửi Kafka, chờ delivery report.
+2. Gắn schema id (wire format Confluent), gửi Kafka, chờ delivery report. Dừng lô ở event lỗi đầu tiên để event sau không vượt event trước.
 3. Đánh dấu `published_at`, tăng `attempts` nếu lỗi. Chu kỳ 200 ms khi có việc, 1 s khi rảnh.
 4. Dọn dòng đã gửi sau 7 ngày.
 `SKIP LOCKED` cho phép chạy 2 relay mà không gửi trùng cùng lúc (vẫn có thể trùng khi relay chết sau gửi trước đánh dấu → consumer phải idempotent).
@@ -70,7 +72,7 @@ async def on_payment_succeeded(evt: Envelope, session): ...
 
 ### 4.4 Schema Registry
 - Tương thích **BACKWARD** đặt theo subject khi đăng ký lần đầu.
-- CI: script `tools/check_schemas.py` gọi endpoint kiểm tương thích của Schema Registry (container trong CI) cho mọi `.avsc` thay đổi → fail nếu phá tương thích. *Tên endpoint/thư viện kiểm khi làm.*
+- CI: `tools/check_schemas.py --base origin/<nhánh gốc>` ghép envelope + payload ở nhánh gốc và ở PR, kiểm **cục bộ** bằng `avro.compatibility.ReaderWriterCompatibilityChecker` (thư viện Apache Avro, reader = schema mới, writer = schema cũ) — không cần dựng Kafka + Schema Registry trong CI. Đã kiểm khi làm (13/12/2026): Avro BACKWARD **cho phép xoá trường** (reader bỏ qua trường thừa của writer), nên script kiểm thêm luật "không xoá trường" (EVENT_GUIDELINES mục 4) và "không xoá file schema đã có". Test: `packages/ecom_events/tests/test_check_schemas.py` (US-0.7 AC4).
 - Không còn đăng ký tự động khi chạy production — schema đăng ký ở bước deploy.
 
 ### 4.5 Chuyển 3 topic cũ
@@ -100,6 +102,8 @@ Event là nguồn cho Iceberg Bronze: job Spark streaming đọc `*.v1` → bả
 - Giữ fallback JSON: loại (mục 1).
 
 ## 9. Câu hỏi mở
+- Schema Registry đặt BACKWARD vẫn nhận schema xoá trường; luật cấm xoá chỉ gác ở CI. Có chuyển sang `FULL` trên Registry để gác cả lúc deploy? (đổi chuẩn ở EVENT_GUIDELINES mục 4 → cần ADR)
+- Chưa làm ở lát 0: metric mục 6 (`outbox_pending`, …), `tools/replay_dlq.py`, Testcontainers Kafka cho test relay ↔ Kafka thật — làm cùng service đầu tiên dùng outbox (cart-order, lát 1).
 - Số partition mặc định cho topic mới (đề xuất 3 ở dev).
 - Có giữ JSON cho `track.*` để tracking-ingest nhẹ hơn? Đề xuất: không, thống nhất Avro.
 

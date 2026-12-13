@@ -1,0 +1,10 @@
+{
+  "type": "record",
+  "name": "PageViewedPayload",
+  "namespace": "ecom.events.track",
+  "doc": "track.page.viewed.v1 — mở trang (TRACKING_PLAN)",
+  "fields": [
+    {"name": "page", "type": "string", "doc": "Đường dẫn trang, không kèm query chứa PII"},
+    {"name": "referrer", "type": ["null", "string"], "default": null}
+  ]
+}
