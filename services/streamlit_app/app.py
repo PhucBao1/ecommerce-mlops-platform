@@ -743,7 +743,7 @@ with tab_agent:
                                 )
                                 placeholder.markdown(response_text)
                 except requests.exceptions.ConnectionError:
-                    response_text = "❌ Agent API chưa khởi động. Chạy: `docker compose --profile agent up agent-api`"
+                    response_text = "❌ Agent API chưa khởi động. Chạy: `make up PROFILES='ai agent llm-local'`"
                     placeholder.markdown(response_text)
                 except Exception as e:
                     response_text = f"❌ Lỗi: {e}"

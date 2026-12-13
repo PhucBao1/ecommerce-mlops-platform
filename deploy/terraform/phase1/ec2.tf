@@ -244,9 +244,8 @@ resource "aws_instance" "mlops_server" {
     aws ecr get-login-password --region ${var.aws_region} | \
       docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
-    # 6. Network dùng chung cho toàn bộ docker-compose (tất cả file compose của
-    # project đều tham chiếu network external này)
-    docker network create my_shared_network || true
+    # 6. Network: không tạo tay nữa — deploy/compose/core.yml để compose tự tạo
+    # network "ecom" (tạo trước bằng `docker network create` thì compose báo lỗi nhãn).
 
     touch /home/ubuntu/bootstrap_done
   EOF

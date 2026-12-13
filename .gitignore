@@ -184,3 +184,6 @@ mlruns_local/
 artifacts/loadtest/
 monitoring/evidently/reports/*
 !monitoring/evidently/reports/.gitkeep
+
+# Traefik basicauth (sinh bằng make traefik-users)
+deploy/traefik/users.htpasswd

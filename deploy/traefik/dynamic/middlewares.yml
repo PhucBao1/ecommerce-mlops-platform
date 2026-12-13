@@ -1,0 +1,21 @@
+# Middleware dùng chung, tham chiếu bằng <tên>@file trong label.
+http:
+  middlewares:
+    # Công cụ quản trị (Grafana, Prometheus, Jaeger, MLflow, Metabase, Qdrant, dashboard).
+    # File sinh bằng `make traefik-users` — không đặt mật khẩu trong label (khuyến cáo của Traefik).
+    admin-auth:
+      basicAuth:
+        usersFile: /etc/traefik/users.htpasswd
+
+    # api.localhost/<service>/... → /... trước khi tới service
+    strip-api-prefix:
+      stripPrefixRegex:
+        regex:
+          - "^/[^/]+"
+
+    # Rate limit mặc định theo IP cho api.localhost (THREAT_MODEL_checkout C7)
+    ratelimit-default:
+      rateLimit:
+        average: 20
+        period: 1s
+        burst: 40

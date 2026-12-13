@@ -8,7 +8,7 @@ Switch via VECTOR_STORE_BACKEND env var:
   VECTOR_STORE_BACKEND=faiss   → FAISSVectorStore (default, dev)
   VECTOR_STORE_BACKEND=qdrant  → QdrantVectorStore (production)
 
-Qdrant service added to deploy/compose/infra.yml:
+Qdrant service added to deploy/compose/ai.yml:
   qdrant:
     image: qdrant/qdrant:v1.12.4
     ports: ["6333:6333", "6334:6334"]

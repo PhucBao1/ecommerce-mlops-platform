@@ -1,0 +1,28 @@
+# Override tuỳ chọn: publish cổng hạ tầng ra 127.0.0.1 cho công cụ chạy trên host
+# (DVC → MinIO, script Kafka, psql, Spark UI, OTLP từ process local).
+#   make up PROFILES="data" HOST_PORTS=1
+# Chỉ bind 127.0.0.1 — không mở ra mạng LAN. Service không chạy (profile tắt) thì bỏ qua.
+
+services:
+  broker:
+    ports: ["127.0.0.1:9092:9092"]
+  schema-registry:
+    ports: ["127.0.0.1:8081:8081"]
+  redis:
+    ports: ["127.0.0.1:6379:6379"]
+  postgres-app:
+    ports: ["127.0.0.1:5433:5432"]
+  postgres-catalog:
+    ports: ["127.0.0.1:5432:5432"]
+  minio:
+    ports: ["127.0.0.1:9000:9000"]   # .dvc/config: endpointurl = http://localhost:9000
+  spark-iceberg:
+    ports: ["127.0.0.1:8082:8080"]   # Spark UI
+  spark-thrift:
+    ports: ["127.0.0.1:10000:10000"]
+  qdrant:
+    ports: ["127.0.0.1:6333:6333"]
+  jaeger:
+    ports: ["127.0.0.1:4317:4317"]
+  ollama:
+    ports: ["127.0.0.1:11434:11434"]

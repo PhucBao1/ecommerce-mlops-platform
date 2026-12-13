@@ -14,9 +14,9 @@ default_args = {
     "retry_delay": timedelta(minutes=5),
 }
 
-# ECR_REGISTRY được set trong environment của container Airflow (deploy/compose/batch.dev.yml)
+# ECR_REGISTRY được set trong environment của container Airflow (deploy/compose/data.yml)
 # — nếu trống (local dev), fallback về tag local "ecommerce-local", khớp đúng
-# pattern trong deploy/compose/infra.yml/batch_dev.yml (${ECR_REGISTRY:-ecommerce-local}/...)
+# pattern trong deploy/compose/data.yml (${ECR_REGISTRY:-ecommerce-local}/...)
 _ECR_REGISTRY = os.getenv("ECR_REGISTRY", "ecommerce-local")
 SPARK_IMAGE = f"{_ECR_REGISTRY}/spark:latest"
 DBT_IMAGE = f"{_ECR_REGISTRY}/dbt:latest"
@@ -40,7 +40,7 @@ spark_catalog_env = {
 docker_common_args = {
     "api_version": "auto",
     "docker_url": "unix://var/run/docker.sock",
-    "network_mode": "my_shared_network",  # Đồng nhất 1 mạng duy nhất
+    "network_mode": os.getenv("DOCKER_NETWORK", "ecom"),  # network "ecom" do compose tạo
     "auto_remove": "success",
     "mount_tmp_dir": False,
 }

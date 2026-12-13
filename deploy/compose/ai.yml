@@ -1,0 +1,170 @@
+# Profile ai — recsys, nlp (sentiment), luồng review streaming, Qdrant.
+# agent-api ở profile riêng "agent" (như trước): EC2 Phase 1 không chạy agent, chờ vLLM Phase 2.
+#   make up PROFILES="ai agent llm-local"
+# Gọi từ ngoài qua Traefik: http://api.localhost/<service>/... (prefix bị cắt).
+# Gọi nội bộ giữa service: DNS compose (http://recsys-api:8001), không qua Traefik.
+# Middleware dùng chung (strip-api-prefix, ratelimit-default, admin-auth) ở deploy/traefik/dynamic/.
+
+services:
+  sentiment-api:
+    build:
+      context: ../..
+      dockerfile: services/nlp/Dockerfile
+    # image: chỉ thật sự trỏ ECR khi ECR_REGISTRY được set trong .env (deploy AWS,
+    # CI/CD `docker compose pull` dùng field này) — local dev không set biến này
+    # thì fallback về tag cục bộ vô hại, `up --build` vẫn build từ context như cũ.
+    image: ${ECR_REGISTRY:-ecommerce-local}/sentiment-api:latest
+    container_name: sentiment-api
+    profiles: [ai]
+    environment:
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - NLP_API_KEY=${NLP_API_KEY:-}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.nlp.rule=Host(`api.${DOMAIN:-localhost}`) && PathPrefix(`/nlp`)
+      - traefik.http.routers.nlp.middlewares=strip-api-prefix@file,ratelimit-default@file
+      - traefik.http.services.nlp.loadbalancer.server.port=8000
+    restart: always
+
+  recsys-api:
+    build:
+      context: ../..
+      dockerfile: services/recsys/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/recsys-api:latest
+    container_name: recsys-api
+    profiles: [ai]
+    environment:
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      # Sau Traefik: lấy IP client từ X-Forwarded-For. Traefik không tin header
+      # này từ client (forwardedHeaders mặc định) nên ghi lại bằng IP thật.
+      # ports.aws.yml đặt lại false vì ở đó recsys còn publish thẳng cổng 8001.
+      - TRUST_PROXY_HEADERS=${TRUST_PROXY_HEADERS:-true}
+      - RECSYS_RATE_LIMIT_PER_MIN=${RECSYS_RATE_LIMIT_PER_MIN:-60}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.recsys.rule=Host(`api.${DOMAIN:-localhost}`) && PathPrefix(`/recsys`)
+      - traefik.http.routers.recsys.middlewares=strip-api-prefix@file,ratelimit-default@file
+      - traefik.http.services.recsys.loadbalancer.server.port=8001
+    restart: always
+
+  recsys-consumer:
+    build:
+      context: ../..
+      dockerfile: services/stream_consumer/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/recsys-consumer:latest
+    container_name: recsys-consumer
+    profiles: [ai]
+    environment:
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    depends_on:
+      broker:
+        condition: service_healthy
+
+  recsys-producer:
+    build:
+      context: ../..
+      dockerfile: services/stream_producer/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/recsys-producer:latest
+    container_name: recsys-producer
+    profiles: [ai]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.stream-producer.rule=Host(`api.${DOMAIN:-localhost}`) && PathPrefix(`/stream-producer`)
+      - traefik.http.routers.stream-producer.middlewares=strip-api-prefix@file,ratelimit-default@file
+      - traefik.http.services.stream-producer.loadbalancer.server.port=8002
+    depends_on:
+      broker:
+        condition: service_healthy
+
+  agent-api:
+    build:
+      context: ../..
+      dockerfile: services/agent/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/agent-api:latest
+    container_name: agent-api
+    profiles: [agent]
+    environment:
+      - OLLAMA_URL=http://ollama:11434
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:3b}
+      # ollama cần profile llm-local; vllm cần profile vllm (nginx-vllm)
+      - AGENT_LLM_BACKEND=${AGENT_LLM_BACKEND:-ollama}
+      - VLLM_URL=http://nginx-vllm:8080/v1
+      - VLLM_MODEL=${VLLM_MODEL:-Qwen/Qwen2.5-7B-Instruct-AWQ}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-dangvantuan/vietnamese-embedding}
+      - KB_LOCAL_PATH=${KB_LOCAL_PATH-/app/kb-docs}
+      - KB_BUCKET=${KB_BUCKET:-warehouse}
+      - KB_QDRANT_COLLECTION=kb_docs
+      - HF_HOME=/tmp/hf_cache
+      - SENTENCE_TRANSFORMERS_HOME=/app/model_cache/sentence_transformers
+      - MLFLOW_TRACKING_URI=file:///tmp/mlruns
+      - GIT_PYTHON_REFRESH=quiet
+      - RECSYS_API_URL=http://recsys-api:8001
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-123}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4317
+      - ITEM_LOOKUP_PATH=/app/artifacts/recsys_models/data_menu/item_lookup.parquet
+      - VECTOR_STORE_BACKEND=${VECTOR_STORE_BACKEND:-qdrant}
+      - QDRANT_URL=http://qdrant:6333
+      - RAG_QDRANT_COLLECTION=rag_items
+      - LLM_TIMEOUT_SECONDS=${LLM_TIMEOUT_SECONDS:-60}
+      - LLM_MAX_RETRIES=${LLM_MAX_RETRIES:-2}
+      - AGENT_SUMMARIZE_AFTER=${AGENT_SUMMARIZE_AFTER:-12}
+      - AGENT_KEEP_RECENT=${AGENT_KEEP_RECENT:-6}
+      # Bắt buộc — /admin/* fail-CLOSED nếu thiếu
+      - ADMIN_API_KEY=${ADMIN_API_KEY:?ADMIN_API_KEY chưa được set trong .env}
+      - IP_RATE_LIMIT_PER_MIN=${IP_RATE_LIMIT_PER_MIN:-60}
+      # Trần chi phí LLM/ngày — rate limit chặn số request, cái này chặn tiền.
+      - USER_DAILY_BUDGET_USD=${USER_DAILY_BUDGET_USD:-0.50}
+      - GLOBAL_DAILY_BUDGET_USD=${GLOBAL_DAILY_BUDGET_USD:-5.00}
+    volumes:
+      - ../../artifacts/recsys_models/data_menu:/app/artifacts/recsys_models/data_menu:ro
+      - ../../artifacts/kb_index:/app/artifacts/kb_index
+      - ../../model_cache/sentence_transformers:/app/model_cache/sentence_transformers
+      - ../../model_cache/huggingface:/app/model_cache/huggingface
+      - ../../kb-docs:/app/kb-docs:ro
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.agent.rule=Host(`api.${DOMAIN:-localhost}`) && PathPrefix(`/agent`)
+      - traefik.http.routers.agent.middlewares=strip-api-prefix@file,ratelimit-default@file
+      - traefik.http.services.agent.loadbalancer.server.port=8003
+    depends_on:
+      - recsys-api
+    restart: on-failure
+
+  # nginx-vllm — round-robin trước 2 replica GPU Spot (terraform/phase2/vllm.tf).
+  # Profile riêng "vllm" vì cần IP replica thật; bị thay bằng llm-gateway (LiteLLM).
+  nginx-vllm:
+    image: nginx:1.27-alpine
+    container_name: nginx-vllm
+    profiles: [vllm]
+    volumes:
+      - ../../deploy/nginx/vllm.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped
+
+  # QDRANT - vector DB (Switch: VECTOR_STORE_BACKEND=qdrant | faiss)
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    container_name: recsys_qdrant
+    profiles: [ai]
+    volumes:
+      - qdrant_data:/qdrant/storage
+    environment:
+      QDRANT__SERVICE__HTTP_PORT: 6333
+      QDRANT__SERVICE__GRPC_PORT: 6334
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.qdrant.rule=Host(`qdrant.${DOMAIN:-localhost}`)
+      - traefik.http.routers.qdrant.middlewares=admin-auth@file
+      - traefik.http.services.qdrant.loadbalancer.server.port=6333
+    restart: unless-stopped
+
+volumes:
+  qdrant_data:
