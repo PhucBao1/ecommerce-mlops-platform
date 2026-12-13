@@ -434,6 +434,41 @@ CMD ["sh", "-c", "envsubst < /app/feature_repo/feature_store.yaml > /tmp/fs.yaml
 
 **Điều kiện hoàn thành:** thư mục `src/` cũ không còn; test + golden output khớp; image mỗi service **nhỏ hơn hoặc bằng** baseline.
 
+#### Đối chiếu và chạy thử (13/12/2026, trên nhánh GĐ1)
+Script `scripts/big_move.py` (ánh xạ ở dạng dữ liệu; `--apply` dời bằng `git mv` + sửa import/đường dẫn; `--check` liệt kê chỗ còn sót). Chạy thử trên nhánh nháp: dời toàn bộ, sửa 95 file, **83 test pass / 5 skip — khớp baseline**; `recsys_api.main`, `agent_api.main`, `stream_producer.main` import được bằng tên mới.
+
+**Bảng ánh xạ mục 4 đã lệch so với code — script dùng bản sửa sau:**
+| Mục 4 ghi | Thực tế / script làm |
+|---|---|
+| `services/recsys_api/`, `agent_api/`, `nlp_api/` | `services/recsys/`, `agent/`, `nlp/` theo repo-restructure 4.1 + GLOSSARY; **package Python giữ** `recsys_api`, `agent_api`, `nlp_api` (tránh trùng package `recsys` ở `ml/`, import đổi ít nhất) |
+| Chia `retrieval/`, `ranking/`, `features/`, `safety/`, `rag/` ngay | Dời **phẳng**; chia thư mục con làm ở GĐ3 cùng lúc tách file (mỗi PR một loại thay đổi) |
+| `recsys_api/cache.py` → `ecom_common` | Giữ trong `recsys_api` (đã gọi `ecom_common.redis_client` từ GĐ1) |
+| `agent_api/tracing.py` → `ecom_common` | Giữ trong `agent_api` — còn metric Prometheus + `LLMSpan` của agent; setup OTel đã ở `ecom_common` |
+| `training/evalute.py` → gộp | Đã thành `evaluation/logit_metrics.py` ở GĐ0 |
+| `src/crawler/` → `pipelines/crawler/` | **Không dời — gỡ ở PR riêng trước GĐ2** cùng `Dockerfile.crawler`, `crawl_tiki_policies.py`, `extract_policy_links.py`, `deploy_ec2.sh` (repo-restructure 4.2 #3, #7) |
+| `scripts/` → `tools/scripts/` | `scripts/check_docs.py` (và `big_move.py` tới khi xong) ở lại `scripts/` theo repo-restructure 4.1 |
+| `test_reranker.py` → `services/agent_api/tests/` | Test reranker **của recsys** → `services/recsys/tests/` |
+| `docs/architecture.md`, `docs/adr/` | Bỏ — docs đã theo cấu trúc v2 |
+| Thiếu | `feedback_processor.py`, `prediction_consumer.py` → `stream_consumer`; `eval/requirements-eval.txt` → `ml/agent_eval/requirements.txt`; `src/data_pipeline/streaming/__init__.py` xoá |
+
+**Script không sửa được — làm tay trong PR GĐ2:**
+1. **Compose dời vào `deploy/compose/`** → mọi đường dẫn tương đối (`context: .`, `./src`, `./dbt_project`, `./monitoring`…) tính từ thư mục mới: đổi thành `../../`, hoặc chạy `docker compose --project-directory .` trong Makefile (đề xuất: sửa `../../` để `docker compose -f` chạy được trực tiếp).
+2. **Dockerfile**: vẫn `COPY src /app/src` và đường dẫn trong container `/app/src/feature_store/...`; CMD đã đổi sang `recsys_api.main:app` nên cần `COPY services/recsys/src` + `ENV PYTHONPATH`. Viết lại 6 Dockerfile theo mẫu ở trên.
+3. **Đường dẫn trong container của Airflow/Spark** (`/opt/workspace/src/data_pipeline/jobs/...` trong DAG, mount `./src:/opt/workspace/src` ở `infra.yml`) — đổi cùng nhau, script cố ý không đụng đường dẫn tuyệt đối.
+4. **`PYTHONPATH`**: script đặt `pythonpath` của pytest gồm 9 thư mục `src/`; CI và Docker cần tương đương tới khi có uv workspace (GĐ4).
+5. README các thư mục (sơ đồ cây cũ) — sửa tay hoặc để GĐ5 (tài liệu).
+
+**Import chéo ranh giới (vi phạm nguyên tắc #2, #3) — vẫn chạy nhờ `PYTHONPATH` chung, cần quyết định trước GĐ3:**
+| Nơi import | Import gì | Hướng xử lý đề xuất |
+|---|---|---|
+| `agent_api/rag.py` | `recsys_api.vector_store`, hằng danh mục trong `recsys_api.reranker` | Đưa `vector_store` (client FAISS/Qdrant) vào `ecom_common` hoặc package riêng; hằng danh mục → config |
+| `recsys/` (ml): `evaluate.py`, `retrieve.py`, `batch_infer.py`, `export_onnx.py`, `train_ltr.py` | `recsys_api.loaders/model/reranker/inference` | Chuyển `model.py` (kiến trúc Two-Tower) + feature dùng chung sang `ml/recsys`, serving phụ thuộc ngược lại (nguyên tắc #3) |
+| `recsys_api/main.py`, `reranker.py` | `SASRec` trong `recsys/models/sasrec.py` | Như trên — serving phụ thuộc `ml/recsys` (chỉ `models/`) |
+| `spark_jobs/jobs/build_*_local.py` | `recsys.data.*` | Đây là job chuẩn bị dữ liệu train → dời sang `ml/recsys` |
+| DAG `prompt_eval_gate.py` | `agent_eval`, `agent_api.prompt_registry` | Image Airflow cần cả hai package |
+
+**Bug có sẵn phát hiện khi chạy thử** (sửa ở PR riêng): `jobs/ab_significance.py` import `proportions_ztest` từ `scipy.stats` (hàm này ở `statsmodels`) → job không chạy được; không DAG nào gọi.
+
 ---
 
 ### Giai đoạn 3 — Tách file lớn
