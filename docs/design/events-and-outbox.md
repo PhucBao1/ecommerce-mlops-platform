@@ -70,7 +70,7 @@ async def on_payment_succeeded(evt: Envelope, session): ...
 
 ### 4.4 Schema Registry
 - Tương thích **BACKWARD** đặt theo subject khi đăng ký lần đầu.
-- CI: script `tools/check_schemas.py` gọi endpoint kiểm tương thích của Schema Registry (container trong CI) cho mọi `.avsc` thay đổi → fail nếu phá tương thích. *Tên endpoint/thư viện kiểm khi làm.*
+- CI: script `tools/check_schemas.py` gọi endpoint kiểm tương thích của Schema Registry (container trong CI) cho mọi `.avsc` thay đổi → fail nếu phá tương thích. Endpoint: `POST /compatibility/subjects/{subject}/versions/latest` (body `{"schema": "<avsc dạng chuỗi>"}`, trả `is_compatible`); kiểm theo mức tương thích của subject, không đặt thì dùng mức global. Subject chưa tồn tại → bỏ qua (schema mới). Không cần thư viện riêng — gọi bằng `requests`.
 - Không còn đăng ký tự động khi chạy production — schema đăng ký ở bước deploy.
 
 ### 4.5 Chuyển 3 topic cũ
@@ -104,4 +104,4 @@ Event là nguồn cho Iceberg Bronze: job Spark streaming đọc `*.v1` → bả
 - Có giữ JSON cho `track.*` để tracking-ingest nhẹ hơn? Đề xuất: không, thống nhất Avro.
 
 ## 10. Nguồn
-[microservices.io — Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html) 📗 · [microservices.io — Saga](https://microservices.io/patterns/data/saga.html) 📗 · Code: `streaming/producer/avro_producer.py`, `streaming/consumer/stream.py`, `streaming/feedback_processor.py`, `streaming/schemas/new_reviews.avsc`.
+[microservices.io — Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html) 📗 · [microservices.io — Saga](https://microservices.io/patterns/data/saga.html) 📗 · [Confluent — Schema Registry API](https://docs.confluent.io/platform/current/schema-registry/develop/api.html) 📘 · Code: `streaming/producer/avro_producer.py`, `streaming/consumer/stream.py`, `streaming/feedback_processor.py`, `streaming/schemas/new_reviews.avsc`.
