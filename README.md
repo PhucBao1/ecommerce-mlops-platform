@@ -228,16 +228,16 @@ injected via `InjectedState` so the LLM never has to guess/transcribe an ID.
 Responses stream token-by-token via `astream_events(version="v2")`.
 
 The agent is served by **vLLM** (Qwen2.5-7B-Instruct-AWQ) running on a real AWS
-GPU instance — OpenAI-compatible API, PagedAttention + continuous batching,
-behind Nginx load-balancing.
+GPU instance — OpenAI-compatible API, PagedAttention + continuous batching.
+The agent reaches every model through the **LLM gateway** (LiteLLM Proxy, alias
+`chat-default`): API → 2 vLLM replicas → Ollama with retry, cooldown and fallback,
+per-service budgets. Switching models is a gateway config change, not a code change.
 
 ```bash
-AGENT_LLM_BACKEND=vllm VLLM_URL=http://<vllm-host>:8000/v1 \
-  make up PROFILES="ai agent llm-local"
-curl -X POST http://localhost:8003/admin/kb/reindex     # build RAG index
-curl -X POST http://localhost:8003/chat/stream \
-  -H "Content-Type: application/json" \
-  -d '{"customer_id": "2083331", "message": "Tôi mún hoàn trả thì làm sao"}'
+# .env: LLM_GATEWAY_CONFIG=config.aws.yaml, VLLM_A_URL / VLLM_B_URL = http://<vllm-host>:8000/v1
+make up PROFILES="ai agent llm-local"
+curl -X POST http://api.localhost/agent/admin/kb/reindex -H "X-API-Key: $ADMIN_API_KEY"  # build RAG index
+# /chat/stream needs a Keycloak token (services/agent/README.md)
 ```
 
 | Tool | Purpose |

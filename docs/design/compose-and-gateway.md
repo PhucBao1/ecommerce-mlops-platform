@@ -25,7 +25,7 @@ deploy/compose/
   compose.yml              # name: ecom; include các file dưới
   core.yml                 # traefik, postgres-app, redis, kafka, schema-registry (+ keycloak, identity, llm-gateway ở PR của chúng); network "ecom"
   commerce.yml             # (lát 1) catalog, search, cart-order, payment-sim, review, notification, experiment, tracking-ingest
-  ai.yml                   # recsys, nlp, stream producer/consumer, qdrant; agent-api (profile agent); nginx-vllm (profile vllm)
+  ai.yml                   # recsys, nlp, stream producer/consumer, qdrant; agent-api (profile agent)
   data.yml                 # spark, airflow, dbt, minio, iceberg catalog, mlflow, metabase, kafka connect
   obs.yml                  # prometheus, grafana, alertmanager, jaeger, exporter
   llm-local.yml            # ollama

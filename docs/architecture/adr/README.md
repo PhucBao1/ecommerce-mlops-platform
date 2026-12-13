@@ -10,7 +10,7 @@
 | [0004](0004-payment-simulated-first.md) | Thanh toán giả lập trước, sandbox VNPay/MoMo sau | Accepted | 12/12/2026 |
 | [0005](0005-identity-provider-keycloak.md) | Identity provider: Keycloak | Accepted | 12/12/2026 |
 | [0006](0006-reverse-proxy-traefik.md) | Reverse proxy: Traefik | Proposed | 12/12/2026 |
-| [0007](0007-llm-gateway-litellm.md) | LLM gateway: LiteLLM Proxy | Proposed | 12/12/2026 |
+| [0007](0007-llm-gateway-litellm.md) | LLM gateway: LiteLLM Proxy | Accepted | 12/12/2026 |
 | [0008](0008-postgres-single-instance-db-per-service.md) | Một Postgres instance, mỗi service một database | Proposed | 12/12/2026 |
 | [0009](0009-checkout-saga-orchestration-outbox.md) | Checkout: saga điều phối + transactional outbox | Proposed | 12/12/2026 |
 | [0010](0010-frontend-monorepo-pnpm-turborepo.md) | Frontend monorepo: pnpm workspace + Turborepo | Proposed | 12/12/2026 |

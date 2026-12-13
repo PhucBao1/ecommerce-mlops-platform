@@ -20,15 +20,15 @@
 
 ## RB-04 Chi phí LLM vượt ngân sách
 - **Triệu chứng:** LiteLLM trả 422 `budget_exceeded`; agent báo bận.
-- **Kiểm tra:** chi tiêu theo virtual key trên LiteLLM UI.
-- **Xử lý:** chuyển alias `chat-default` sang model local/rẻ; không nâng ngân sách nếu chưa rõ nguyên nhân (vòng lặp tool?).
+- **Kiểm tra:** chi tiêu theo virtual key trên LiteLLM UI (`http://llm.localhost/ui`) hoặc metric `litellm_*` trên Prometheus; agent: metric `llm_budget_exceeded_total`. Thông điệp lỗi gateway nói rõ key nào (`Budget has been exceeded! Key=agent-buyer ...`).
+- **Xử lý:** chuyển alias `chat-default` sang model local/rẻ (`order` trong `deploy/llm-gateway/config*.yaml`, restart `llm-gateway`); không nâng ngân sách nếu chưa rõ nguyên nhân (vòng lặp tool?). Nâng ngân sách: sửa `LLM_BUDGET_AGENT_BUYER_USD` rồi chạy lại `llm-gateway-init` (idempotent). Ngân sách theo từng user vẫn do `cost_guard.py` của agent giữ (Redis), dùng chi phí do gateway tính.
 
 ## RB-05 Search chậm
 - **Kiểm tra:** độ trễ phần BM25 vs vector; kích thước index; cache hit.
 - **Xử lý:** giảm `k` ứng viên vector; làm ấm cache; scale replica.
 
 ## RB-06 GPU spot vLLM bị thu hồi
-- **Xử lý:** gateway tự đưa replica lỗi vào cooldown và chuyển sang deployment `order` kế tiếp hoặc fallback (ADR-0007, design doc `llm-gateway`); không còn sửa IP trong nginx. Bật lại bằng Terraform phase2, cập nhật biến `VLLM_A/VLLM_B` từ `terraform output`.
+- **Xử lý:** gateway tự đưa replica lỗi vào cooldown và chuyển sang deployment `order` kế tiếp hoặc fallback (ADR-0007, design doc `llm-gateway`); không còn sửa IP trong nginx. Bật lại bằng Terraform phase2, cập nhật biến `VLLM_A_URL`/`VLLM_B_URL` từ `terraform output` rồi restart `llm-gateway`.
 
 ## RB-08 Đăng nhập lỗi / JWKS không lấy được
 - **Triệu chứng:** 401 `INVALID_TOKEN` hàng loạt (thường do `iss`/`aud` không khớp) hoặc 503 "Không lấy được JWKS" (`ecom_common.auth` không gọi được IdP).

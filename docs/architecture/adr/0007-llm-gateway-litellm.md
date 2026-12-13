@@ -1,6 +1,6 @@
 # ADR-0007: LLM gateway — LiteLLM Proxy
 
-Trạng thái: **Proposed** · Ngày: 12/12/2026
+Trạng thái: **Accepted** · Ngày: 12/12/2026 · Chấp nhận: 14/12/2026 (sau khi cài và kiểm US-0.6)
 Liên quan: ARCHITECTURE_V2 mục 9; `docs/operations/COST.md`
 
 ## Bối cảnh
@@ -22,7 +22,7 @@ Liên quan: ARCHITECTURE_V2 mục 9; `docs/operations/COST.md`
 | Ngân sách theo organization, project, **theo từng model** | **Enterprise** ([budgets](https://docs.litellm.ai/docs/proxy/budgets)) |
 | Hành vi khi hết ngân sách | Từ chối trước khi gọi nhà cung cấp, mặc định HTTP 422 `budget_exceeded` |
 
-## Quyết định (đề xuất)
+## Quyết định
 Dùng **LiteLLM Proxy**, chỉ dùng tính năng không thuộc Enterprise:
 - Virtual key theo service: `agent-buyer`, `agent-seller`, `data-agent`, `enrichment-jobs`, `eval`; ngân sách theo key (thay cho ngân sách theo model).
 - Bí danh model: `chat-default`, `chat-cheap`, `judge`, `embed-default`; fallback `chat-default`: API → vLLM local → Ollama.
@@ -31,3 +31,8 @@ Dùng **LiteLLM Proxy**, chỉ dùng tính năng không thuộc Enterprise:
 ## Hệ quả
 - Bỏ dần `cost_guard.py`; agent xử lý lỗi 422 từ gateway thành thông báo thân thiện.
 - Ngân sách theo người dùng cuối (giới hạn mỗi người mua) vẫn làm ở agent/identity nếu không dùng tính năng "customer budget" của gateway — xác định trong design doc `llm-gateway`.
+
+## Kết quả cài đặt (14/12/2026, LiteLLM v1.110.4)
+Chi tiết ở [llm-gateway](../../design/llm-gateway.md) mục 4.5.
+- Thứ tự `order`, chuyển deployment khi 429, ngân sách theo key (422 `budget_exceeded`), giới hạn alias theo key, metric Prometheus: chạy đúng ở bản miễn phí.
+- **Khác dự kiến:** ngân sách mặc định theo end-user (`max_end_user_budget`) không chặn request → ngân sách theo người dùng cuối vẫn ở agent (`cost_guard.py`), dùng chi phí do gateway tính (`usage.cost` trong stream). Trần toàn cục của `cost_guard.py` (`GLOBAL_DAILY_BUDGET_USD`) giờ trùng vai với ngân sách key — giữ làm lớp phụ, bỏ ở lát 1.
