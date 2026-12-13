@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Copy file requirements và cài đặt
-COPY src/serving/nlp_api/requirements.txt .
+COPY services/nlp/src/nlp_api/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 #4. Copy thư mục model đã train vào Docker
@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY ./artifacts/nlp_models/phobert/version_001 /app/artifacts/nlp_models/phobert/version_001
 
 # Copy source code API vào container
-COPY src/serving/nlp_api/phobert_api.py /app/phobert_api.py
+COPY services/nlp/src/nlp_api/phobert_api.py /app/phobert_api.py
 
 # 6. Set biến môi trường để code api.py biết đường dẫn model nằm ở đâu trong Docker
 ENV MODEL_PATH="/app/artifacts/nlp_models/phobert/version_001"

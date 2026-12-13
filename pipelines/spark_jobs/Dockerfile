@@ -24,26 +24,26 @@ ENV PYSPARK_PYTHON=python3
 ENV PYSPARK_DRIVER_PYTHON=python3
 
 # 👇 2. Cài đặt Python requirements bằng python3 -m pip (thay vì pip không)
-COPY spark/requirements.txt /tmp/
+COPY pipelines/spark_jobs/requirements.txt /tmp/
 RUN python3 -m pip install --upgrade pip
 RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt
 
 # =========================
 # SPARK CONFIG (QUAN TRỌNG)
 # =========================
-#COPY spark/conf/spark-defaults.conf /opt/spark/conf/spark-defaults.conf
-#COPY spark/conf/hive-site.xml /opt/spark/conf/hive-site.xml
+#COPY pipelines/spark_jobs/conf/spark-defaults.conf /opt/spark/conf/spark-defaults.conf
+#COPY pipelines/spark_jobs/conf/hive-site.xml /opt/spark/conf/hive-site.xml
 #ENV SPARK_CONF_DIR=/opt/spark/conf
 # Thư mục config Spark
 ENV SPARK_CONF_DIR=/opt/spark/conf
-COPY spark/conf/spark-defaults.conf /opt/spark/conf/spark-defaults.conf
+COPY pipelines/spark_jobs/conf/spark-defaults.conf /opt/spark/conf/spark-defaults.conf
 
 # 3. [QUAN TRỌNG] Đóng gói toàn bộ code vào trong Image
 COPY ./src /opt/workspace/src
 COPY ./artifacts/nlp_models /opt/workspace/artifacts/nlp_models
 
 # Copy entrypoint của bạn
-COPY spark/entrypoint.sh /entrypoint.sh
+COPY pipelines/spark_jobs/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 # Đặt thư mục làm việc mặc định

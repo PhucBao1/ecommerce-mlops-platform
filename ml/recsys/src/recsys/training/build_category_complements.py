@@ -3,7 +3,7 @@ bổ sung cho CATEGORY_COMPLEMENTS hard-code trong reranker.py (chỉ phủ 2 ng
 hàng phone/laptop, 4/741 category — bug thật 19/7/2026, xem BENCHMARK_RESULTS.md
 mục 26).
 
-Chạy local (`python -m src.ml_models.recsys.training.build_category_complements`
+Chạy local (`python -m recsys.training.build_category_complements`
 từ root repo), output JSON được reranker.py load lúc startup, merge với mapping
 tay (mapping tay ưu tiên nếu trùng category).
 """

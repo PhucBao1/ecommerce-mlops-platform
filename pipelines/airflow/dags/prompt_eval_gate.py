@@ -32,7 +32,7 @@ default_args = {
 
 def _eval_version(version: str, **context) -> float:
     """Run DeepEval for a prompt version and push score via XCom."""
-    from src.serving.agent_api.eval.deepeval_eval import run_eval
+    from agent_eval.deepeval_eval import run_eval
 
     scores = run_eval(prompt_version=version)
     composite = (
@@ -47,7 +47,7 @@ def _eval_version(version: str, **context) -> float:
 
 
 def _eval_current(**context) -> None:
-    from src.serving.agent_api.prompt_registry import PromptRegistry
+    from agent_api.prompt_registry import PromptRegistry
 
     version = PromptRegistry().get_active()
     context["ti"].xcom_push(key="current_version", value=version)
@@ -55,7 +55,7 @@ def _eval_current(**context) -> None:
 
 
 def _eval_previous(**context) -> None:
-    from src.serving.agent_api.prompt_registry import PromptRegistry
+    from agent_api.prompt_registry import PromptRegistry
 
     registry = PromptRegistry()
     history = registry.history()
@@ -88,7 +88,7 @@ def _compare_and_gate(**context) -> None:
         mlflow.log_metric("threshold", _ROLLBACK_THRESHOLD)
 
         if previous_score > 0 and current_score < previous_score * _ROLLBACK_THRESHOLD:
-            from src.serving.agent_api.prompt_registry import PromptRegistry
+            from agent_api.prompt_registry import PromptRegistry
 
             rolled_back_to = PromptRegistry().rollback()
             mlflow.log_param("action", "rollback")

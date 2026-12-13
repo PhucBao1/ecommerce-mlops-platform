@@ -33,8 +33,8 @@ Pipeline:
   3. Export model + item encoder to artifacts, log NDCG@10 to MLflow.
 
 Usage:
-    python -m src.ml_models.recsys.training.train_sasrec
-    python -m src.ml_models.recsys.training.train_sasrec --epochs 20 --dim 64
+    python -m recsys.training.train_sasrec
+    python -m recsys.training.train_sasrec --epochs 20 --dim 64
 """
 
 import argparse
@@ -49,9 +49,9 @@ import torch
 import torch.optim as optim
 from torch.utils.data import DataLoader, Dataset
 
-from src.ml_models.recsys.evaluation.metrics import ndcg_at_k
-from src.ml_models.recsys.models.sasrec import SASRec
-from src.ml_models.recsys.training.mlflow_logger import setup_mlflow
+from recsys.evaluation.metrics import ndcg_at_k
+from recsys.models.sasrec import SASRec
+from recsys.training.mlflow_logger import setup_mlflow
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(

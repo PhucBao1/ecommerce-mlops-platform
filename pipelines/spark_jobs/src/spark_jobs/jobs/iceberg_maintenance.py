@@ -19,7 +19,7 @@ lần job ghi, Iceberg lại đẻ thêm file nhỏ + snapshot mới, dẫn tớ
 Ba thao tác này là thủ tục vận hành CHUẨN của lakehouse, không phải tối ưu hoá
 màu mè: bỏ qua thì bảng cứ chậm và đắt dần cho tới lúc phải làm lại từ đầu.
 
-Chạy hàng ngày SAU khi bronze_to_silver xong (xem airflow/dags/ecommerce_pipeline.py).
+Chạy hàng ngày SAU khi bronze_to_silver xong (xem pipelines/airflow/dags/ecommerce_pipeline.py).
 """
 
 import logging
@@ -136,7 +136,7 @@ _TABLES = (
 if __name__ == "__main__":
     import argparse
 
-    from src.data_pipeline.spark.session import create_spark_session
+    from spark_jobs.spark.session import create_spark_session
 
     logging.basicConfig(
         level=logging.INFO,

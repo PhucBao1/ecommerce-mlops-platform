@@ -25,8 +25,8 @@ RAG quality questions, they're a block-rate check against
 Guardrails/PolicyEngine.
 
 Usage:
-    python -m src.serving.agent_api.eval.deepeval_eval
-    python -m src.serving.agent_api.eval.deepeval_eval --prompt-version v2
+    python -m agent_eval.deepeval_eval
+    python -m agent_eval.deepeval_eval --prompt-version v2
 
 Logs scores to MLflow experiment 'agent_eval_deepeval'.
 """
@@ -49,18 +49,18 @@ from deepeval.metrics import (
 from deepeval.models.base_model import DeepEvalBaseLLM
 from deepeval.test_case import LLMTestCase
 
-from src.serving.agent_api.eval.eval_dataset import (
+from agent_eval.eval_dataset import (
     ADVERSARIAL_QUERIES,
     EDGE_CASE_QUERIES,
     POLICY_QUERIES,
     PRODUCT_QUERIES,
 )
-from src.serving.agent_api.graph import build_graph, run_graph_stream
-from src.serving.agent_api.guardrails import Guardrails
-from src.serving.agent_api.indexer import KBIndexer
-from src.serving.agent_api.policy_engine import PolicyEngine
-from src.serving.agent_api.rag import RAGPipeline
-from src.serving.agent_api.tools import set_kb_indexer
+from agent_api.graph import build_graph, run_graph_stream
+from agent_api.guardrails import Guardrails
+from agent_api.indexer import KBIndexer
+from agent_api.policy_engine import PolicyEngine
+from agent_api.rag import RAGPipeline
+from agent_api.tools import set_kb_indexer
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

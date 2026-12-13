@@ -61,7 +61,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "LLM Latency Percentiles",
-      "description": "Bucket đã sửa lại (0.5s-120s) để khớp thực tế Ollama CPU-only (~57-89s/câu đo được qua loadtest_agent.py).",
+      "description": "Bucket đã sửa lại (0.5s-120s) để khớp thực tế Ollama CPU-only (~57-89s/câu đo được qua tools/loadtest/agent.py).",
       "gridPos": {
         "x": 12,
         "y": 0,

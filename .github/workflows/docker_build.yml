@@ -48,21 +48,21 @@ jobs:
         run: aws s3 sync s3://ecommerce-mlops-lakehouse/model_artifacts/ artifacts/
 
       # ─── Build tất cả 5 image tự build (bản gốc chỉ có 3, thiếu recsys-consumer/
-      # recsys-producer dù docker-compose.app.yml có 2 service này) ──────────────
+      # recsys-producer dù deploy/compose/app.yml có 2 service này) ──────────────
       - name: Build RecSys API
-        run: docker build -f src/serving/recsys_api/Dockerfile -t recsys-api:${{ github.sha }} .
+        run: docker build -f services/recsys/Dockerfile -t recsys-api:${{ github.sha }} .
 
       - name: Build Sentiment API (PhoBERT)
-        run: docker build -f src/serving/nlp_api/Dockerfile -t sentiment-api:${{ github.sha }} .
+        run: docker build -f services/nlp/Dockerfile -t sentiment-api:${{ github.sha }} .
 
       - name: Build Agent API
-        run: docker build -f docker/Dockerfile.agent_api -t agent-api:${{ github.sha }} .
+        run: docker build -f services/agent/Dockerfile -t agent-api:${{ github.sha }} .
 
       - name: Build RecSys Consumer
-        run: docker build -f src/data_pipeline/streaming/consumer/Dockerfile -t recsys-consumer:${{ github.sha }} .
+        run: docker build -f services/stream_consumer/Dockerfile -t recsys-consumer:${{ github.sha }} .
 
       - name: Build RecSys Producer
-        run: docker build -f src/data_pipeline/streaming/producer/Dockerfile -t recsys-producer:${{ github.sha }} .
+        run: docker build -f services/stream_producer/Dockerfile -t recsys-producer:${{ github.sha }} .
 
       # ─── Security scan (Trivy) — runs on both PR and push ───────────────────
       - name: Scan IaC + Dockerfiles misconfig (Trivy)
@@ -168,8 +168,8 @@ jobs:
               "git pull --ff-only",
               "aws ecr get-login-password --region '"$REGION"' | docker login --username AWS --password-stdin '"$REGISTRY"'",
               "export ECR_REGISTRY='"$REGISTRY"'",
-              "docker compose --env-file .env.aws -f docker-compose.app.yml pull",
-              "docker compose --env-file .env.aws -f docker-compose.app.yml up -d --remove-orphans"
+              "docker compose --env-file .env.aws -f deploy/compose/app.yml pull",
+              "docker compose --env-file .env.aws -f deploy/compose/app.yml up -d --remove-orphans"
             ]' \
             --output text --query 'Command.CommandId')
 

@@ -6,8 +6,8 @@ from typing import Any
 import requests
 from pydantic import BaseModel, Field, ValidationError
 
-from src.serving.agent_api.guardrails import sanitize_retrieved_content
-from src.serving.agent_api.tracing import (
+from agent_api.guardrails import sanitize_retrieved_content
+from agent_api.tracing import (
     kb_injection_blocked_total,
     tool_arg_invalid_total,
 )
@@ -284,7 +284,7 @@ def _get_recommendations(args: dict) -> str:
 
         import pandas as pd
 
-        from src.serving.agent_api.rag import _DEFAULT_DATA_PATH
+        from agent_api.rag import _DEFAULT_DATA_PATH
 
         try:
             df = pd.read_parquet(os.getenv("ITEM_LOOKUP_PATH", _DEFAULT_DATA_PATH))

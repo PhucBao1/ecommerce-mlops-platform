@@ -10,11 +10,11 @@ import pandas as pd
 import torch
 from prometheus_client import Histogram
 
-from src.serving.recsys_api.candidate_cache import (
+from recsys_api.candidate_cache import (
     cache_candidates,
     get_cached_candidates,
 )
-from src.serving.recsys_api.loaders import (
+from recsys_api.loaders import (
     ALL_ITEM_IDS,
     ALL_ITEM_VECTORS,
     CAT_MAPPING,
@@ -28,8 +28,8 @@ from src.serving.recsys_api.loaders import (
     model,
     scaler,
 )
-from src.serving.recsys_api.reranker import rerank_candidates
-from src.serving.recsys_api.retrieval import retrieve_candidates
+from recsys_api.reranker import rerank_candidates
+from recsys_api.retrieval import retrieve_candidates
 
 logger = logging.getLogger(__name__)
 

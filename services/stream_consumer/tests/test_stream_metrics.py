@@ -11,11 +11,11 @@ from unittest.mock import MagicMock
 
 from confluent_kafka import TopicPartition
 
-from src.data_pipeline.streaming.consumer.metrics import (
+from stream_consumer.metrics import (
     CONSUMER_LAG_GAUGE,
     E2E_FRESHNESS,
 )
-from src.data_pipeline.streaming.consumer.stream import StreamProcessor
+from stream_consumer.stream import StreamProcessor
 
 
 def _make_processor():

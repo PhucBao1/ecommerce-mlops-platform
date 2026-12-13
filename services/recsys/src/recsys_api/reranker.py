@@ -231,7 +231,7 @@ def _get_sasrec():
 
         import torch
 
-        from src.ml_models.recsys.models.sasrec import SASRec
+        from recsys.models.sasrec import SASRec
 
         item_enc = json.loads(open(_SASREC_ENC_PATH).read())
         model = SASRec(n_items=len(item_enc), max_seq_len=_SASREC_MAX_SEQ)
@@ -343,7 +343,7 @@ def _get_ltr_model():
     if not os.path.exists(_LTR_MODEL_PATH):
         logger.warning(
             "LTR model không tìm thấy tại %s — dùng rule-based rerank (chạy "
-            "`python -m src.ml_models.recsys.training.train_ltr` để train)",
+            "`python -m recsys.training.train_ltr` để train)",
             _LTR_MODEL_PATH,
         )
         return None

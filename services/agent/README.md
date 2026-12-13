@@ -295,11 +295,11 @@ Mỗi turn lưu:
 
 ```bash
 # Ollama backend (local, miễn phí)
-docker compose -f docker-compose.app.yml --profile agent up agent-api
+docker compose -f deploy/compose/app.yml --profile agent up agent-api
 
 # Claude backend (cần API key)
 AGENT_LLM_BACKEND=claude ANTHROPIC_API_KEY=sk-... \
-  docker compose -f docker-compose.app.yml --profile agent up agent-api
+  docker compose -f deploy/compose/app.yml --profile agent up agent-api
 ```
 
 Swagger UI: `http://localhost:8003/docs`
@@ -310,9 +310,9 @@ Tách biệt với product FAISS index trong `rag.py`. Dùng cho policy/FAQ/warr
 
 ```bash
 # Thêm KB từ PDF
-from src.serving.agent_api.ingestion.pdf_loader import PDFLoader
-from src.serving.agent_api.chunker import chunk_documents
-from src.serving.agent_api.indexer import KBIndexer
+from agent_api.ingestion.pdf_loader import PDFLoader
+from agent_api.chunker import chunk_documents
+from agent_api.indexer import KBIndexer
 
 docs = PDFLoader().load("docs/tiki_policy.pdf")
 chunks = chunk_documents(docs)          # chunk_size=1500, overlap=200
@@ -340,14 +340,14 @@ indexer.save("/app/artifacts/kb_index/")
 ```bash
 # Dùng Claude Haiku làm LLM judge
 ANTHROPIC_API_KEY=sk-ant-... \
-  python -m src.serving.agent_api.eval.ragas_eval --prompt-version 1
+  python -m agent_eval.ragas_eval --prompt-version 1
 
 # Neural reranker
 RERANKER_BACKEND=neural ANTHROPIC_API_KEY=sk-ant-... \
-  python -m src.serving.agent_api.eval.ragas_eval
+  python -m agent_eval.ragas_eval
 
 # Không log MLflow
-python -m src.serving.agent_api.eval.ragas_eval --no-mlflow
+python -m agent_eval.ragas_eval --no-mlflow
 ```
 
 Kết quả log vào MLflow experiment `ragas_rag_eval`:
@@ -369,11 +369,11 @@ ragas_context_precision:  0.74
 
 ```bash
 # Dùng Ollama local (cần ollama đang chạy)
-python -m src.serving.agent_api.eval.deepeval_eval --prompt-version v1
+python -m agent_eval.deepeval_eval --prompt-version v1
 
 # Dùng Claude judge
 AGENT_LLM_BACKEND=claude ANTHROPIC_API_KEY=sk-ant-... \
-  python -m src.serving.agent_api.eval.deepeval_eval --prompt-version v2
+  python -m agent_eval.deepeval_eval --prompt-version v2
 ```
 
 Kết quả log vào MLflow experiment `agent_eval_deepeval`.

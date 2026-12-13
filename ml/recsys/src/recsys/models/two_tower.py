@@ -1,8 +1,8 @@
 import torch
 import torch.nn as nn
 
-from src.ml_models.recsys.models.item_tower import ItemTower
-from src.ml_models.recsys.models.user_tower import UserTower
+from recsys.models.item_tower import ItemTower
+from recsys.models.user_tower import UserTower
 
 
 # =====================================================

@@ -9,7 +9,7 @@ dưới đây là thứ duy nhất gác nó.
 
 import pandas as pd
 
-from src.serving.recsys_api.reranker import rerank_candidates
+from recsys_api.reranker import rerank_candidates
 
 _USER = {"avg_price_preference": 100.0, "positive_review_ratio": 0.6}
 

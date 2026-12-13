@@ -9,7 +9,7 @@ args.get("top_k", 5), nên top_k=9999 đi thẳng vào FAISS/recsys-api.
 
 import pytest
 
-from src.serving.agent_api.tools import _validate_args, execute_tool
+from agent_api.tools import _validate_args, execute_tool
 
 
 def test_valid_args_pass_through():

@@ -1,16 +1,16 @@
-# src/ml_models/recsys/data/build_dataset.py
+# ml/recsys/src/recsys/data/build_dataset.py
 
-from src.ml_models.recsys.data.feature_engineering import (
+from recsys.data.feature_engineering import (
     build_item_features,
     build_user_features,
 )
-from src.ml_models.recsys.data.negative_sampling import (
+from recsys.data.negative_sampling import (
     build_item_lookup,
     build_training_dataframe,
     generate_negative_samples,
 )
-from src.ml_models.recsys.data.preprocessing import load_and_merge_data
-from src.ml_models.recsys.data.split import temporal_split
+from recsys.data.preprocessing import load_and_merge_data
+from recsys.data.split import temporal_split
 
 
 def build_dataset():

@@ -66,9 +66,9 @@ SAMPLE_ITEM_IDS = [str(i) for i in range(1, 500)]
 
 class RecSysUser(HttpUser):
     """
-    Load test for the Recommendation API (src/serving/recsys_api), port 8001.
+    Load test for the Recommendation API (services/recsys/src/recsys_api), port 8001.
 
-    Run: locust -f loadtest_recsys.py --host http://localhost:8001
+    Run: locust -f tools/loadtest/recsys.py --host http://localhost:8001
 
     Mỗi Locust user giả lập 1 client thật riêng biệt bằng cách gửi kèm
     X-Forwarded-For với IP giả khác nhau — khớp với cách production thật

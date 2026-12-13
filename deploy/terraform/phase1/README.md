@@ -206,7 +206,7 @@ rsync -avz --progress -e "ssh -i your-key.pem" \
 
 ### 6. Migrate raw bronze data lên S3 (BẮT BUỘC — DAG không tự crawl lại)
 
-`airflow/dags/ecommerce_pipeline.py` (dag_id thật bên trong là
+`pipelines/airflow/dags/ecommerce_pipeline.py` (dag_id thật bên trong là
 **`daily_bronze_to_silver_job_2`** — KHÁC tên file, dùng đúng ID này khi
 trigger) có task crawl **bị comment out** (dòng 44-56) — DAG này giả định
 bronze ĐÃ CÓ SẴN, không tự crawl fresh từ Tiki. Nếu bỏ qua bước này, trigger DAG
@@ -265,14 +265,14 @@ cd ~/BaoBao/Ecommerce
 ECR_REGISTRY=$(cd terraform/phase1 && terraform output -raw ecr_registry)
 aws ecr get-login-password --region ap-southeast-1 | docker login --username AWS --password-stdin $ECR_REGISTRY
 
-docker build --platform linux/amd64 -f src/serving/recsys_api/Dockerfile -t $ECR_REGISTRY/recsys-api:latest .
-docker build --platform linux/amd64 -f src/serving/nlp_api/Dockerfile -t $ECR_REGISTRY/sentiment-api:latest .
-docker build --platform linux/amd64 -f src/data_pipeline/streaming/consumer/Dockerfile -t $ECR_REGISTRY/recsys-consumer:latest .
-docker build --platform linux/amd64 -f src/data_pipeline/streaming/producer/Dockerfile -t $ECR_REGISTRY/recsys-producer:latest .
-docker build --platform linux/amd64 -f docker/Dockerfile.agent_api -t $ECR_REGISTRY/agent-api:latest .
-docker build --platform linux/amd64 -f spark/Dockerfile.spark -t $ECR_REGISTRY/spark:latest .
-docker build --platform linux/amd64 -f docker/Dockerfile.airflow --build-arg DOCKER_GID=984 -t $ECR_REGISTRY/airflow:latest .
-docker build --platform linux/amd64 -f docker/Dockerfile.dbt -t $ECR_REGISTRY/dbt:latest .
+docker build --platform linux/amd64 -f services/recsys/Dockerfile -t $ECR_REGISTRY/recsys-api:latest .
+docker build --platform linux/amd64 -f services/nlp/Dockerfile -t $ECR_REGISTRY/sentiment-api:latest .
+docker build --platform linux/amd64 -f services/stream_consumer/Dockerfile -t $ECR_REGISTRY/recsys-consumer:latest .
+docker build --platform linux/amd64 -f services/stream_producer/Dockerfile -t $ECR_REGISTRY/recsys-producer:latest .
+docker build --platform linux/amd64 -f services/agent/Dockerfile -t $ECR_REGISTRY/agent-api:latest .
+docker build --platform linux/amd64 -f pipelines/spark_jobs/Dockerfile -t $ECR_REGISTRY/spark:latest .
+docker build --platform linux/amd64 -f pipelines/airflow/Dockerfile --build-arg DOCKER_GID=984 -t $ECR_REGISTRY/airflow:latest .
+docker build --platform linux/amd64 -f pipelines/dbt/Dockerfile -t $ECR_REGISTRY/dbt:latest .
 
 for img in recsys-api sentiment-api recsys-consumer recsys-producer agent-api spark airflow dbt; do
   docker push $ECR_REGISTRY/$img:latest
@@ -282,8 +282,8 @@ done
 **Gotcha đã gặp thật:** `sentiment-api`/`recsys-consumer` ban đầu build ra
 **10.7GB/10.8GB** vì `requirements.txt` thiếu `--extra-index-url
 https://download.pytorch.org/whl/cpu` (tải nhầm bản `torch` full-CUDA dù máy
-không GPU) — đã sửa trong code (`src/serving/nlp_api/requirements.txt`,
-`src/data_pipeline/streaming/consumer/requirements.txt`), sau khi sửa còn
+không GPU) — đã sửa trong code (`services/nlp/src/nlp_api/requirements.txt`,
+`services/stream_consumer/src/stream_consumer/requirements.txt`), sau khi sửa còn
 ~4-5GB. Nếu tự thêm service mới có `torch`, nhớ luôn dùng bản `+cpu` cho service
 chạy trên EC2 không GPU.
 
@@ -297,23 +297,23 @@ aws ecr get-login-password --region ap-southeast-1 | docker login --username AWS
 
 # CHỈ pull đúng service cần cho AWS — bỏ minio/mc/postgres-catalog/pgadmin/
 # metabase (đã thay bằng S3/RDS thật, còn khai báo trong file nhưng không cần chạy)
-docker compose --env-file .env.aws -f docker-compose.infra.yml pull broker schema-registry redis qdrant spark-thrift
-docker compose --env-file .env.aws -f docker-compose.infra.yml up -d broker schema-registry redis qdrant spark-thrift
+docker compose --env-file .env.aws -f deploy/compose/infra.yml pull broker schema-registry redis qdrant spark-thrift
+docker compose --env-file .env.aws -f deploy/compose/infra.yml up -d broker schema-registry redis qdrant spark-thrift
 
-docker compose --env-file .env.aws -f docker-compose.app.yml pull
-docker compose --env-file .env.aws -f docker-compose.app.yml up -d
+docker compose --env-file .env.aws -f deploy/compose/app.yml pull
+docker compose --env-file .env.aws -f deploy/compose/app.yml up -d
 
-docker compose --env-file .env.aws -f docker-compose.batch_dev.yml pull
-docker compose --env-file .env.aws -f docker-compose.batch_dev.yml up -d
+docker compose --env-file .env.aws -f deploy/compose/batch.dev.yml pull
+docker compose --env-file .env.aws -f deploy/compose/batch.dev.yml up -d
 
-docker compose --env-file .env.aws -f docker-compose.monitor.yml up -d
+docker compose --env-file .env.aws -f deploy/compose/monitor.yml up -d
 ```
 
 **Lưu ý:** `ollama` + `agent-api` có `profiles: [agent]` trong
-`docker-compose.app.yml` → lệnh `up` ở trên **KHÔNG khởi động 2 service này**
+`deploy/compose/app.yml` → lệnh `up` ở trên **KHÔNG khởi động 2 service này**
 (chủ đích — Ollama CPU không chạy ở Phase 1, đợi Phase 2 trỏ thẳng vLLM). Nếu
 sau này muốn bật `agent-api` sớm hơn (khi chưa có Phase 2), thêm
-`--profile agent` vào lệnh `up` của `docker-compose.app.yml` (image `agent-api`
+`--profile agent` vào lệnh `up` của `deploy/compose/app.yml` (image `agent-api`
 đã build+push sẵn ở bước 8 dù chưa dùng ngay).
 
 ### 10. Verify deploy
@@ -323,11 +323,11 @@ curl http://$EC2_IP:8001/health   # RecSys API
 curl http://$EC2_IP:8000/health   # Sentiment API (PhoBERT)
 # agent-api KHÔNG chạy ở Phase 1 (profile "agent", đợi Phase 2 trỏ vLLM) — bỏ qua
 # Airflow: http://$EC2_IP:8080 — trigger dag_id "daily_bronze_to_silver_job_2"
-#   (file airflow/dags/ecommerce_pipeline.py — DAG "thật" duy nhất được mount,
+#   (file pipelines/airflow/dags/ecommerce_pipeline.py — DAG "thật" duy nhất được mount,
 #   airflow/dags_staging/ và root dags/ KHÔNG mount, ngoài phạm vi Phase 1) —
 #   NHỚ set Logical date = 2026-05-29 (khớp bước 6), không dùng ngày mặc định.
 #   DAG dùng image SPARK_IMAGE/DBT_IMAGE tự dựng từ biến ECR_REGISTRY (đã set
-#   trong docker-compose.batch_dev.yml's environment) — không cần sửa gì thêm.
+#   trong deploy/compose/batch.dev.yml's environment) — không cần sửa gì thêm.
 # Grafana: http://$EC2_IP:3000
 # MLflow:  http://$EC2_IP:5000
 ```
@@ -384,8 +384,8 @@ GitHub Actions (.github/workflows/docker_build.yml)
     └─ SSM Run Command → EC2:
          git pull --ff-only
          export ECR_REGISTRY=...
-         docker compose --env-file .env.aws -f docker-compose.app.yml pull
-         docker compose --env-file .env.aws -f docker-compose.app.yml up -d --remove-orphans
+         docker compose --env-file .env.aws -f deploy/compose/app.yml pull
+         docker compose --env-file .env.aws -f deploy/compose/app.yml up -d --remove-orphans
          (wait + check status)
 ```
 

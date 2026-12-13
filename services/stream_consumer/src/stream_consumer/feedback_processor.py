@@ -25,7 +25,7 @@ conf = {
 consumer = Consumer(conf)
 consumer.subscribe(["user_actions"])
 
-fs = FeatureStore(repo_path="src/feature_store/feature_repo")
+fs = FeatureStore(repo_path="ml/feature_store/feature_repo")
 
 BUFFER_SIZE = 50
 buffer: list = []

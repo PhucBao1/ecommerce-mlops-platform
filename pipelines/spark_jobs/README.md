@@ -17,7 +17,7 @@ inference_job.py
   ├── spark/session.py            — same SparkSession factory
   └── gọi PhoBERT (HTTP) hoặc load model trực tiếp
 
-dbt_project/                      — chạy sau spark jobs (Gold layer)
+pipelines/dbt/                      — chạy sau spark jobs (Gold layer)
   └── đọc Silver tables → tạo dim/fact/mart
 ```
 
@@ -94,10 +94,10 @@ data_pipeline/
 # Bronze → Silver
 spark-submit \
   --packages org.apache.iceberg:iceberg-spark-runtime-3.4_2.12:1.4.3 \
-  src/data_pipeline/jobs/bronze_to_silver.py --date 2026-06-28
+  pipelines/spark_jobs/src/spark_jobs/jobs/bronze_to_silver.py --date 2026-06-28
 
 # Batch inference (PhoBERT → Gold)
-spark-submit src/data_pipeline/jobs/inference_job.py \
+spark-submit pipelines/spark_jobs/src/spark_jobs/jobs/inference_job.py \
   --input-table lakehouse.silver.cleaned_comment \
   --output-table lakehouse.gold.comment_predictions \
   --model-path artifacts/nlp_models/phobert/version_001
@@ -199,7 +199,7 @@ Job **fail-fast** nếu validation không qua — data không vào Silver.
 ## SparkSession (`spark/session.py`)
 
 ```python
-from src.data_pipeline.spark.session import create_spark_session
+from spark_jobs.spark.session import create_spark_session
 
 spark = create_spark_session(app_name="bronze_to_silver")
 # Cấu hình sẵn: Iceberg catalog, S3A + MinIO, shuffle partitions
@@ -259,7 +259,7 @@ CALL system.rewrite_data_files('lakehouse.silver.cleaned_comment',
 Executor memory không đủ chứa model + data. Fix:
 ```bash
 SPARK_EXECUTOR_MEMORY=4g \
-spark-submit src/data_pipeline/jobs/inference_job.py
+spark-submit pipelines/spark_jobs/src/spark_jobs/jobs/inference_job.py
 ```
 Hoặc giảm `batch_size` trong `spark_batch_infer.py` (default 32).
 
@@ -280,5 +280,5 @@ spark.sql("CREATE DATABASE IF NOT EXISTS lakehouse.gold")
 **Airflow DAG fail ở `dbt_run` sau khi Spark thành công**
 dbt không thấy Silver table mới — dbt đọc qua Spark Thrift Server (port 10000). Kiểm tra Thrift Server đang chạy:
 ```bash
-docker compose -f docker-compose.infra.yml ps spark-thrift
+docker compose -f deploy/compose/infra.yml ps spark-thrift
 ```

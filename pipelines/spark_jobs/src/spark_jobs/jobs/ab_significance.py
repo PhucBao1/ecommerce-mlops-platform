@@ -15,7 +15,7 @@ import mlflow
 import numpy as np
 from scipy.stats import norm, proportions_ztest
 
-from src.data_pipeline.spark.session import create_spark_session
+from spark_jobs.spark.session import create_spark_session
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"

@@ -14,9 +14,9 @@ default_args = {
     "retry_delay": timedelta(minutes=5),
 }
 
-# ECR_REGISTRY được set trong environment của container Airflow (docker-compose.batch_dev.yml)
+# ECR_REGISTRY được set trong environment của container Airflow (deploy/compose/batch.dev.yml)
 # — nếu trống (local dev), fallback về tag local "ecommerce-local", khớp đúng
-# pattern trong docker-compose.infra.yml/batch_dev.yml (${ECR_REGISTRY:-ecommerce-local}/...)
+# pattern trong deploy/compose/infra.yml/batch_dev.yml (${ECR_REGISTRY:-ecommerce-local}/...)
 _ECR_REGISTRY = os.getenv("ECR_REGISTRY", "ecommerce-local")
 SPARK_IMAGE = f"{_ECR_REGISTRY}/spark:latest"
 DBT_IMAGE = f"{_ECR_REGISTRY}/dbt:latest"
@@ -107,7 +107,7 @@ with DAG(
     # ==========================================
     # PHASE 2: DATA TRANSFORMATION (dbt)
     # ==========================================
-    # Lưu ý: Cần cd vào đúng thư mục dbt_project trước khi chạy lệnh dbt
+    # Lưu ý: Cần cd vào đúng thư mục pipelines/dbt trước khi chạy lệnh dbt
     dbt_project_dir = "/opt/workspace/dbt_project"
 
     with TaskGroup("dbt", tooltip="All dbt tasks") as dbt_group:

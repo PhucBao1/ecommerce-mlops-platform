@@ -6,8 +6,8 @@ trains a model with sampled params for N quick epochs and returns NDCG@10.
 Each trial is logged as a nested MLflow run under the parent study run.
 
 Usage:
-    python -m src.ml_models.recsys.training.tune_optuna
-    python -m src.ml_models.recsys.training.tune_optuna --n-trials 30 --epochs 5
+    python -m recsys.training.tune_optuna
+    python -m recsys.training.tune_optuna --n-trials 30 --epochs 5
 """
 
 import argparse
@@ -23,13 +23,13 @@ import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader
 
-from src.ml_models.recsys.data.build_dataset import build_dataset
-from src.ml_models.recsys.datasets.recsys_dataset import EcommerceRecSysDataset
-from src.ml_models.recsys.models.two_tower import TwoTowerModel
-from src.ml_models.recsys.training.mlflow_logger import setup_mlflow
-from src.ml_models.recsys.training.trainer import train_one_epoch_infonce, validate
-from src.ml_models.recsys.utils.encoding import fit_encoders, safe_transform
-from src.ml_models.recsys.utils.scaling import scale_features
+from recsys.data.build_dataset import build_dataset
+from recsys.datasets.recsys_dataset import EcommerceRecSysDataset
+from recsys.models.two_tower import TwoTowerModel
+from recsys.training.mlflow_logger import setup_mlflow
+from recsys.training.trainer import train_one_epoch_infonce, validate
+from recsys.utils.encoding import fit_encoders, safe_transform
+from recsys.utils.scaling import scale_features
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

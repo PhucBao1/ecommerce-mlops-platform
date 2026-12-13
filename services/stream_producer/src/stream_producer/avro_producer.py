@@ -9,7 +9,7 @@ Usage:
     producer = AvroProducerManager()
     producer.send("new_reviews", key="product_123", value={...})
 
-Schema files: src/data_pipeline/streaming/schemas/*.avsc
+Schema files: packages/ecom_common/src/ecom_common/schemas/*.avsc
 """
 
 import json

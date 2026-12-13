@@ -2,7 +2,7 @@ import logging
 
 from pyspark.sql.functions import col
 
-from src.data_pipeline.utils.table_utils import table_exists
+from spark_jobs.utils.table_utils import table_exists
 
 logger = logging.getLogger(__name__)
 

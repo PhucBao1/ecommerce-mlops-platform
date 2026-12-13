@@ -107,7 +107,7 @@ feature_store/
 ## Feast commands
 
 ```bash
-cd src/feature_store/feature_repo
+cd ml/feature_store/feature_repo
 
 # Apply definitions lên registry
 feast apply
@@ -124,7 +124,7 @@ feast feature-views list
 ```python
 from feast import FeatureStore
 
-fs = FeatureStore(repo_path="src/feature_store/feature_repo/")
+fs = FeatureStore(repo_path="ml/feature_store/feature_repo/")
 
 # Get online features cho 1 user
 features = fs.get_online_features(
@@ -183,7 +183,7 @@ TTL đã expire (user không review trong 7 ngày) hoặc feature chưa được
 
 **`feast apply` fail: `registry.db permission denied`**
 ```bash
-chmod 664 src/feature_store/feature_repo/data/registry.db
+chmod 664 ml/feature_store/feature_repo/data/registry.db
 ```
 
 **`feast apply` fail: `FileSource path not found`**
@@ -195,7 +195,7 @@ pd.DataFrame({
     "recent_sentiment_score": [0.0],
     "last_commented_product_id": ["0"],
     "event_timestamp": [pd.Timestamp.now()]
-}).to_parquet("src/feature_store/feature_repo/data/dummy_sentiment.parquet")
+}).to_parquet("ml/feature_store/feature_repo/data/dummy_sentiment.parquet")
 ```
 
 **Feast call timeout trong RecSys API (tenacity retry 2 lần)**

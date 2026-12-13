@@ -14,10 +14,10 @@ import pandas as pd
 import torch
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-from src.serving.recsys_api.model import TwoTowerModel
-from src.serving.recsys_api.reranker import set_item_popularity, set_sentiment_prior
-from src.serving.recsys_api.utils import safe_transform
-from src.serving.recsys_api.vector_store import get_vector_store
+from recsys_api.model import TwoTowerModel
+from recsys_api.reranker import set_item_popularity, set_sentiment_prior
+from recsys_api.utils import safe_transform
+from recsys_api.vector_store import get_vector_store
 
 logger = logging.getLogger(__name__)
 

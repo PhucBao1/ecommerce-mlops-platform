@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import torch
 
-from src.ml_models.recsys.artifacts.load_artifacts import load_artifacts
-from src.ml_models.recsys.models.two_tower import TwoTowerModel
+from recsys.artifacts.load_artifacts import load_artifacts
+from recsys.models.two_tower import TwoTowerModel
 
 # =====================================================
 # CONFIG

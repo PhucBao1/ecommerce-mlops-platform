@@ -35,10 +35,10 @@ from langgraph.graph.message import add_messages
 from langgraph.prebuilt import InjectedState, ToolNode, tools_condition
 from typing_extensions import Annotated, TypedDict
 
-from src.serving.agent_api.cost_guard import record_cost
-from src.serving.agent_api.prompt_registry import PromptRegistry
-from src.serving.agent_api.tools import execute_tool
-from src.serving.agent_api.tracing import (
+from agent_api.cost_guard import record_cost
+from agent_api.prompt_registry import PromptRegistry
+from agent_api.tools import execute_tool
+from agent_api.tracing import (
     LLMSpan,
     agent_fallback_total,
     conversation_summarized_total,

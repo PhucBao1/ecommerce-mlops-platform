@@ -19,7 +19,7 @@ Output: artifacts/recsys_models/data_menu/item_lookup_v2.parquet,
         artifacts/recsys_models/data_menu/user_history_v2.parquet
 (hậu tố _v2 — không ghi đè bản đang serve, để verify trước khi swap).
 
-Usage: python -m src.data_pipeline.jobs.build_full_catalog_local
+Usage: python -m spark_jobs.jobs.build_full_catalog_local
 """
 
 import glob
@@ -27,7 +27,7 @@ import logging
 
 import pandas as pd
 
-from src.ml_models.recsys.data.feature_engineering import (
+from recsys.data.feature_engineering import (
     build_item_features,
     build_user_features,
 )

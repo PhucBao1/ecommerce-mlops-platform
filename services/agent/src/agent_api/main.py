@@ -20,19 +20,19 @@ from ecom_common.kafka import build_producer, flush_on_exit
 from ecom_common.logging import setup_json_logging
 from ecom_common.tracing import shutdown_tracing
 
-from src.serving.agent_api.cache import SemanticCache
-from src.serving.agent_api.cost_guard import check_budget
-from src.serving.agent_api.graph import _is_kb_query, build_graph, run_graph_stream
-from src.serving.agent_api.guardrails import Guardrails, redact_pii
-from src.serving.agent_api.indexer import KBIndexer
-from src.serving.agent_api.ingestion.pipeline import run_ingestion
-from src.serving.agent_api.ingestion.s3_loader import S3KBLoader
-from src.serving.agent_api.memory import MemoryStore
-from src.serving.agent_api.policy_engine import PolicyEngine
-from src.serving.agent_api.rag import RAGPipeline
-from src.serving.agent_api.security import check_ip_rate_limit, require_admin_api_key
-from src.serving.agent_api.tools import set_kb_indexer
-from src.serving.agent_api.tracing import (
+from agent_api.cache import SemanticCache
+from agent_api.cost_guard import check_budget
+from agent_api.graph import _is_kb_query, build_graph, run_graph_stream
+from agent_api.guardrails import Guardrails, redact_pii
+from agent_api.indexer import KBIndexer
+from agent_api.ingestion.pipeline import run_ingestion
+from agent_api.ingestion.s3_loader import S3KBLoader
+from agent_api.memory import MemoryStore
+from agent_api.policy_engine import PolicyEngine
+from agent_api.rag import RAGPipeline
+from agent_api.security import check_ip_rate_limit, require_admin_api_key
+from agent_api.tools import set_kb_indexer
+from agent_api.tracing import (
     chat_cache_hit_total,
     guardrail_block_total,
     search_cache_hit_total,

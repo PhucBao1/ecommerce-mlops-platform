@@ -21,7 +21,7 @@ import pytest
 
 @pytest.fixture
 def guardrails_mod():
-    return importlib.import_module("src.serving.agent_api.guardrails")
+    return importlib.import_module("agent_api.guardrails")
 
 
 def test_kb_content_with_injection_is_neutralized(guardrails_mod):
@@ -86,7 +86,7 @@ def test_pii_redacted_before_leaving_for_llm(guardrails_mod, raw, must_disappear
 def _load_security(monkeypatch, admin_key: str):
     """Reload module để _ADMIN_API_KEY đọc lại env (nó đọc lúc import)."""
     monkeypatch.setenv("ADMIN_API_KEY", admin_key)
-    import src.serving.agent_api.security as sec
+    import agent_api.security as sec
 
     return importlib.reload(sec)
 

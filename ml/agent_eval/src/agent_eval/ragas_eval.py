@@ -11,8 +11,8 @@ edge_case/adversarial queries are NOT included here — there is no single
 eval_dataset.py docstring). They're covered by deepeval_eval.py instead.
 
 Usage:
-    python -m src.serving.agent_api.eval.ragas_eval --prompt-version 1
-    RERANKER_BACKEND=neural python -m src.serving.agent_api.eval.ragas_eval
+    python -m agent_eval.ragas_eval --prompt-version 1
+    RERANKER_BACKEND=neural python -m agent_eval.ragas_eval
 """
 
 import argparse
@@ -29,9 +29,9 @@ from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import answer_relevancy, context_precision, faithfulness
 from ragas.run_config import RunConfig
 
-from src.serving.agent_api.eval.eval_dataset import POLICY_QUERIES, PRODUCT_QUERIES
-from src.serving.agent_api.indexer import KBIndexer
-from src.serving.agent_api.rag import RAGPipeline
+from agent_eval.eval_dataset import POLICY_QUERIES, PRODUCT_QUERIES
+from agent_api.indexer import KBIndexer
+from agent_api.rag import RAGPipeline
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"

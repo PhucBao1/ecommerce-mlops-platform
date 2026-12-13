@@ -2,12 +2,12 @@ import mlflow
 import numpy as np
 import pandas as pd
 
-from src.ml_models.recsys.evaluation.metrics import (
+from recsys.evaluation.metrics import (
     ndcg_at_k,
     precision_at_k,
     recall_at_k,
 )
-from src.serving.recsys_api.inference import recommend
+from recsys_api.inference import recommend
 
 TOP_K = 10
 

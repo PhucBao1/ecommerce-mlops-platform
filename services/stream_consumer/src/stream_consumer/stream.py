@@ -15,9 +15,9 @@ from feast import FeatureStore
 from prometheus_client import start_http_server
 
 load_dotenv()
-from src.data_pipeline.streaming.consumer.cache import invalidate_recommendation_cache
-from src.data_pipeline.streaming.consumer.metrics import *
-from src.data_pipeline.streaming.consumer.sentiment_model import (
+from stream_consumer.cache import invalidate_recommendation_cache
+from stream_consumer.metrics import *
+from stream_consumer.sentiment_model import (
     load_model,
     predict_sentiment,
 )
@@ -323,7 +323,7 @@ if __name__ == "__main__":
     dlq_topic = "new_reviews_dlq"
 
     # 3. Khởi tạo Feature Store
-    fs = FeatureStore(repo_path="src/feature_store/feature_repo")
+    fs = FeatureStore(repo_path="ml/feature_store/feature_repo")
 
     # Run
     processor = StreamProcessor(consumer, dlq_producer, dlq_topic, fs)

@@ -8,7 +8,7 @@ services:
     image: ${ECR_REGISTRY:-ecommerce-local}/spark:latest
     build:
       context: .
-      dockerfile: spark/Dockerfile.spark
+      dockerfile: pipelines/spark_jobs/Dockerfile
     networks:
       - data-network
     depends_on:
@@ -43,7 +43,7 @@ services:
     image: ${ECR_REGISTRY:-ecommerce-local}/spark:latest
     build:
       context: .
-      dockerfile: spark/Dockerfile.spark
+      dockerfile: pipelines/spark_jobs/Dockerfile
     container_name: spark-dbt-thrift
     ports:
       - "10000:10000"

@@ -10,7 +10,7 @@ nên phải có test gác.
 
 import numpy as np
 
-from src.ml_models.recsys.evaluation.logit_metrics import (
+from recsys.evaluation.logit_metrics import (
     compute_ndcg_at_k,
     compute_recall_at_k,
 )

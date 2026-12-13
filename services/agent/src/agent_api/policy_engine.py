@@ -1,7 +1,7 @@
 """
 Policy Engine — YAML-based input guardrails for the shopping agent.
 
-Loads rules from config/policies/input_rules.yaml and evaluates them
+Loads rules from configs/policies/input_rules.yaml and evaluates them
 against every incoming request before it reaches the LLM.
 
 Complements the existing Guardrails class (guardrails.py) which uses

@@ -18,7 +18,7 @@ RUN useradd --no-create-home --system --uid 1001 app
 WORKDIR /app
 
 # Requirements cached as separate layer — only rebuild when requirements.txt changes
-COPY src/serving/agent_api/requirements.txt .
+COPY services/agent/src/agent_api/requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt
 COPY packages/ecom_common /tmp/ecom_common
@@ -37,7 +37,7 @@ RUN chown -R app:app /app
 # (model_cache/*) về uid app, rồi mới hạ quyền qua gosu trước khi exec uvicorn.
 # Bug thật đã gặp: thiếu bước này làm agent-api crash "PermissionError" ngay khi
 # lần đầu container tạo thư mục model_cache trên host mới (chưa từng chạy).
-COPY docker/entrypoint.agent_api.sh /entrypoint.sh
+COPY services/agent/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 EXPOSE 8003
@@ -46,4 +46,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"
 
 ENTRYPOINT ["/entrypoint.sh"]
-CMD ["uvicorn", "src.serving.agent_api.main:app", "--host", "0.0.0.0", "--port", "8003"]
+CMD ["uvicorn", "agent_api.main:app", "--host", "0.0.0.0", "--port", "8003"]

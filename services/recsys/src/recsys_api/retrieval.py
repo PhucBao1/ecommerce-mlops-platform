@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 
-from src.serving.recsys_api.loaders import (
+from recsys_api.loaders import (
     ALL_ITEM_IDS,
     LIGHTGCN_ITEM_EMBEDDINGS,
     LIGHTGCN_ITEM_IDS,

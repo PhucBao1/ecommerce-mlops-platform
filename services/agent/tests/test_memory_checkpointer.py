@@ -66,14 +66,14 @@ async def async_saver():
 
 def test_short_thread_goes_straight_to_router():
     """Hội thoại ngắn thì KHÔNG nén — nén sớm = tốn thêm 1 lời gọi LLM vô ích."""
-    from src.serving.agent_api.graph import _needs_summary
+    from agent_api.graph import _needs_summary
 
     state = {"messages": [HumanMessage(content="xin chào")]}
     assert _needs_summary(state) == "router"
 
 
 def test_long_thread_triggers_summarize():
-    from src.serving.agent_api.graph import _SUMMARIZE_AFTER_MESSAGES, _needs_summary
+    from agent_api.graph import _SUMMARIZE_AFTER_MESSAGES, _needs_summary
 
     msgs = [
         HumanMessage(content=f"lượt {i}") for i in range(_SUMMARIZE_AFTER_MESSAGES + 1)
@@ -172,7 +172,7 @@ def test_summarize_removes_old_messages_and_keeps_recent(saver):
     from langgraph.graph.message import add_messages
     from typing_extensions import Annotated, TypedDict
 
-    from src.serving.agent_api.graph import _KEEP_RECENT_MESSAGES
+    from agent_api.graph import _KEEP_RECENT_MESSAGES
 
     class S(TypedDict):
         messages: Annotated[list[BaseMessage], add_messages]

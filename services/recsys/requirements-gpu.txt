@@ -16,7 +16,7 @@ tenacity==8.5.0
 python-json-logger==4.1.0
 # Biến thể GPU (benchmark trên g4dn.xlarge, T4) — bản CUDA thay vì +cpu.
 # cu121 khớp NVIDIA driver trên Deep Learning Base AMI đang dùng ở Phase 2
-# (terraform/phase2/vllm.tf). Không dùng cho image production (docker-compose.app.yml
+# (terraform/phase2/vllm.tf). Không dùng cho image production (deploy/compose/app.yml
 # vẫn build từ requirements.txt bản CPU) — chỉ dùng cho Dockerfile.gpu benchmark.
 --extra-index-url https://download.pytorch.org/whl/cu121
 torch==2.1.1+cu121

@@ -5,14 +5,14 @@ Exposes recommendation and search endpoints as AI-native tools via fastmcp.
 Compatible with Claude Desktop, Cursor, and any MCP-compliant AI client.
 
 Usage (stdio transport — Claude Desktop):
-    python -m src.serving.recsys_api.mcp_server
+    python -m recsys_api.mcp_server
 
 Claude Desktop config (~/.config/claude/claude_desktop_config.json):
     {
       "mcpServers": {
         "recsys": {
           "command": "python",
-          "args": ["-m", "src.serving.recsys_api.mcp_server"],
+          "args": ["-m", "recsys_api.mcp_server"],
           "env": {"RECSYS_API_URL": "http://localhost:8001"}
         }
       }

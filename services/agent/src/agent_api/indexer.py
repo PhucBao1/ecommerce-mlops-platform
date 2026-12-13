@@ -29,7 +29,7 @@ import faiss
 import numpy as np
 from sentence_transformers import SentenceTransformer
 
-from src.serving.agent_api.chunker import Chunk
+from agent_api.chunker import Chunk
 
 logger = logging.getLogger(__name__)
 

@@ -143,9 +143,9 @@ Response:
 ## Chạy local
 
 ```bash
-uvicorn src.serving.nlp_api.phobert_api:app --port 8000 --reload
+uvicorn nlp_api.phobert_api:app --port 8000 --reload
 # hoặc Docker
-docker compose -f docker-compose.app.yml up nlp-api
+docker compose -f deploy/compose/app.yml up nlp-api
 ```
 
 Swagger UI: `http://localhost:8000/docs`
@@ -170,7 +170,7 @@ Bình thường — PhoBERT ~430MB, load từ disk vào RAM/VRAM mất thời gi
 Model artifacts chưa được tạo. Chạy training trước hoặc dùng base model:
 ```bash
 MODEL_PATH=wonrax/phobert-base-vietnamese-sentiment \
-  docker compose -f docker-compose.app.yml up nlp-api
+  docker compose -f deploy/compose/app.yml up nlp-api
 ```
 
 **`RuntimeError: CUDA out of memory` khi inference batch lớn**

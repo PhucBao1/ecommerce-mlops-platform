@@ -5,10 +5,10 @@ PYTHON  ?= python
 COMPOSE ?= docker compose
 SERVICE ?=
 
-INFRA_FILE   := docker-compose.infra.yml
-APP_FILE     := docker-compose.app.yml
-BATCH_FILE   := docker-compose.batch_dev.yml
-MONITOR_FILE := docker-compose.monitor.yml
+INFRA_FILE   := deploy/compose/infra.yml
+APP_FILE     := deploy/compose/app.yml
+BATCH_FILE   := deploy/compose/batch.dev.yml
+MONITOR_FILE := deploy/compose/monitor.yml
 ALL_FILES    := -f $(INFRA_FILE) -f $(APP_FILE) -f $(BATCH_FILE) -f $(MONITOR_FILE)
 
 .PHONY: help test lint fmt docs-check up-infra up-app up-batch up-monitor build down
@@ -20,10 +20,10 @@ test:  ## chạy unit test
 	$(PYTHON) -m pytest tests/ packages/ecom_common/tests
 
 lint:  ## ruff check (chỉ báo)
-	ruff check src/ airflow/dags/ tests/ --exit-zero
+	ruff check src/ pipelines/airflow/dags/ tests/ --exit-zero
 
 fmt:  ## ruff format
-	ruff format src/ airflow/dags/ tests/
+	ruff format src/ pipelines/airflow/dags/ tests/
 
 docs-check:  ## kiểm tài liệu
 	$(PYTHON) scripts/check_docs.py --require-slices 0,1,2,3,4,5

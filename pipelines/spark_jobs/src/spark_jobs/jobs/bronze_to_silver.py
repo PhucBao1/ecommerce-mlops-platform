@@ -4,11 +4,11 @@ import os
 
 from pyspark.sql import functions as F
 
-from src.data_pipeline.quality.expectations import validate_data_quality
-from src.data_pipeline.spark.session import create_spark_session
-from src.data_pipeline.transformations.comment_transform import transform_comments
-from src.data_pipeline.transformations.dedup import deduplicate_latest
-from src.data_pipeline.writers.iceberg_writer import write_iceberg_table
+from spark_jobs.quality.expectations import validate_data_quality
+from spark_jobs.spark.session import create_spark_session
+from spark_jobs.transformations.comment_transform import transform_comments
+from spark_jobs.transformations.dedup import deduplicate_latest
+from spark_jobs.writers.iceberg_writer import write_iceberg_table
 
 # ==========================================
 # 1. LOGGING CONFIGURATION

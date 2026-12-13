@@ -35,7 +35,7 @@ def test_backend_has_timeout_configured(monkeypatch, backend, timeout_field):
     monkeypatch.setenv("AGENT_LLM_BACKEND", backend)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")  # ChatAnthropic đòi key
 
-    from src.serving.agent_api.graph import _get_chat_model
+    from agent_api.graph import _get_chat_model
 
     model, got_backend, _ = _get_chat_model()
     assert got_backend == backend
@@ -46,7 +46,7 @@ def test_ollama_timeout_goes_through_client_kwargs(monkeypatch):
     """ChatOllama KHÔNG có field timeout — phải nhét qua client_kwargs."""
     monkeypatch.setenv("AGENT_LLM_BACKEND", "ollama")
 
-    from src.serving.agent_api.graph import _get_chat_model
+    from agent_api.graph import _get_chat_model
 
     model, _, _ = _get_chat_model()
     assert model.client_kwargs.get("timeout") is not None
@@ -59,7 +59,7 @@ def test_retries_configured_for_remote_backends(monkeypatch):
     """
     monkeypatch.setenv("AGENT_LLM_BACKEND", "vllm")
 
-    from src.serving.agent_api.graph import _get_chat_model
+    from agent_api.graph import _get_chat_model
 
     model, _, _ = _get_chat_model()
     assert model.max_retries >= 1
@@ -75,7 +75,7 @@ def test_fallback_returns_search_results_when_llm_dies():
     Retrieval KHÔNG cần LLM — nên LLM chết vẫn phải chạy RAG search và đưa
     danh sách sản phẩm, thay vì chỉ xin lỗi suông.
     """
-    from src.serving.agent_api.graph import build_llm_fallback_message
+    from agent_api.graph import build_llm_fallback_message
 
     rag = MagicMock()
     rag.search.return_value = [
@@ -93,7 +93,7 @@ def test_fallback_returns_search_results_when_llm_dies():
 
 def test_fallback_apologizes_when_retrieval_also_fails():
     """Cả RAG cũng hỏng => xin lỗi, KHÔNG được ném exception ra ngoài."""
-    from src.serving.agent_api.graph import build_llm_fallback_message
+    from agent_api.graph import build_llm_fallback_message
 
     rag = MagicMock()
     rag.search.side_effect = RuntimeError("Qdrant down")
@@ -103,7 +103,7 @@ def test_fallback_apologizes_when_retrieval_also_fails():
 
 
 def test_fallback_without_rag_pipeline_does_not_crash():
-    from src.serving.agent_api.graph import build_llm_fallback_message
+    from agent_api.graph import build_llm_fallback_message
 
     msg = build_llm_fallback_message("tìm laptop", None)
     assert "Xin lỗi" in msg
@@ -114,8 +114,8 @@ def test_fallback_increments_metric():
     agent_fallback_total trước đây CHỈ được tăng trong agent.py (file chết) —
     tức là Grafana không bao giờ thấy fallback nào dù có xảy ra thật.
     """
-    from src.serving.agent_api.graph import build_llm_fallback_message
-    from src.serving.agent_api.tracing import agent_fallback_total
+    from agent_api.graph import build_llm_fallback_message
+    from agent_api.tracing import agent_fallback_total
 
     before = agent_fallback_total.labels(tier="llm_unavailable")._value.get()
     build_llm_fallback_message("test", None)

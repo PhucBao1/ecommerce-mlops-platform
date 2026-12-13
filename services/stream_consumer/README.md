@@ -9,7 +9,7 @@ stream.py (StreamProcessor)
   ├── sentiment_model.py          — load PhoBERT, predict_sentiment(text) → score
   ├── feature_stream_processor.py — Feast push_to_online_store(features)
   ├── metrics.py                  — Prometheus counters/gauges
-  └── src/serving/recsys_api/
+  └── services/recsys/src/recsys_api/
       └── cache.py                — invalidate_recommendation_cache(customer_id)
 
 producer/
@@ -131,10 +131,10 @@ Sau PhoBERT inference, processor push vào Feast online store (Redis):
 
 ```bash
 # Consumer
-python -m src.data_pipeline.streaming.stream
+python -m stream_consumer.stream
 
 # Mock producer (dev/test)
-python -m src.data_pipeline.streaming.mock_producer
+python -m stream_consumer.mock_producer
 
 # Metrics port :8010
 curl http://localhost:8010/metrics
@@ -180,14 +180,14 @@ Fix: tăng `MAX_IO_WORKERS` hoặc scale thêm consumer instance.
 **`Feast push timeout` — messages vào DLQ nhiều**
 Redis offline hoặc quá tải. Kiểm tra:
 ```bash
-docker compose -f docker-compose.infra.yml ps redis
+docker compose -f deploy/compose/infra.yml ps redis
 redis-cli -h localhost ping
 ```
 
 **`predict_sentiment` trả về sai class liên tục**
 Model path sai hoặc model chưa được train. Kiểm tra `MODEL_PATH` env và chạy test nhanh:
 ```python
-from src.data_pipeline.streaming.sentiment_model import predict_sentiment
+from stream_consumer.sentiment_model import predict_sentiment
 print(predict_sentiment("Sản phẩm tệ quá"))  # Nên ra Negative
 ```
 

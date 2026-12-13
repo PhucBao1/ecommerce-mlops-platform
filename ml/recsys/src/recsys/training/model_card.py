@@ -11,7 +11,7 @@ Output:
   - bias_flag metric: 1 if biased, 0 if fair
 
 Usage:
-    python -m src.ml_models.recsys.training.model_card --run-id <mlflow_run_id>
+    python -m recsys.training.model_card --run-id <mlflow_run_id>
     # Or called from train_model.py at end of training
 """
 
@@ -46,7 +46,7 @@ _KNOWN_SEGMENTS = ["Champion", "Loyal", "At Risk", "New"]
 
 def _ndcg_at_k(actual: list, predicted: list, k: int = 10) -> float:
     """Compute NDCG@K for a single user."""
-    from src.ml_models.recsys.evaluation.metrics import ndcg_at_k
+    from recsys.evaluation.metrics import ndcg_at_k
 
     return ndcg_at_k(actual, predicted, k)
 

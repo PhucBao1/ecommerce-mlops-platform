@@ -5,7 +5,7 @@ FROM python:3.10-slim
 # CUDA runtime cần thiết, chỉ cần host có NVIDIA driver + nvidia-container-toolkit
 # (đã có sẵn trên GPU instance qua user_data.sh.tpl) và chạy với `docker run --gpus all`.
 # Dùng để benchmark GPU vs CPU cho recsys-api (Two-Tower/SASRec) — KHÔNG dùng cho
-# production (docker-compose.app.yml vẫn build từ Dockerfile gốc, bản CPU).
+# production (deploy/compose/app.yml vẫn build từ Dockerfile gốc, bản CPU).
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     gettext-base \
@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-COPY src/serving/recsys_api/requirements-gpu.txt requirements.txt
+COPY services/recsys/requirements-gpu.txt requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 COPY packages/ecom_common /tmp/ecom_common
 RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
@@ -35,4 +35,4 @@ EXPOSE 8001
 # 4 worker = 4 process riêng, mỗi process tự load model lên GPU (model 8MB, tốn
 # thêm VRAM không đáng kể so với 16GB của T4) — đổi lấy 4 event loop độc lập
 # xử lý song song thật, không còn nghẽn ở tầng ASGI.
-CMD ["sh", "-c", "envsubst < /app/src/feature_store/feature_repo/feature_store.yaml > /tmp/fs.yaml && mv /tmp/fs.yaml /app/src/feature_store/feature_repo/feature_store.yaml && exec uvicorn src.serving.recsys_api.main:app --host 0.0.0.0 --port 8001 --workers 4"]
+CMD ["sh", "-c", "envsubst < /app/src/feature_store/feature_repo/feature_store.yaml > /tmp/fs.yaml && mv /tmp/fs.yaml /app/src/feature_store/feature_repo/feature_store.yaml && exec uvicorn recsys_api.main:app --host 0.0.0.0 --port 8001 --workers 4"]

@@ -9,8 +9,8 @@ import numpy as np
 import pandas as pd
 import torch
 
-from src.serving.recsys_api.loaders import *
-from src.serving.recsys_api.utils import safe_transform
+from recsys_api.loaders import *
+from recsys_api.utils import safe_transform
 
 logger = logging.getLogger(__name__)
 

@@ -18,7 +18,7 @@ def cg(monkeypatch):
     monkeypatch.setenv("USER_DAILY_BUDGET_USD", "0.10")
     monkeypatch.setenv("GLOBAL_DAILY_BUDGET_USD", "1.00")
 
-    import src.serving.agent_api.cost_guard as mod
+    import agent_api.cost_guard as mod
 
     mod = importlib.reload(mod)
 
@@ -73,7 +73,7 @@ def test_zero_cost_is_not_recorded(cg):
 def test_fails_open_when_redis_down(monkeypatch):
     """Redis chết KHÔNG được làm sập API — chặn hết còn tệ hơn thứ đang phòng."""
     monkeypatch.setenv("REDIS_HOST", "khong-ton-tai.invalid")
-    import src.serving.agent_api.cost_guard as mod
+    import agent_api.cost_guard as mod
 
     mod = importlib.reload(mod)
     assert mod.check_budget("bat_ky_ai").allowed is True

@@ -13,9 +13,9 @@ import os
 import tempfile
 from pathlib import Path
 
-from src.serving.agent_api.chunker import chunk_documents
-from src.serving.agent_api.indexer import KBIndexer
-from src.serving.agent_api.ingestion.s3_loader import S3KBLoader
+from agent_api.chunker import chunk_documents
+from agent_api.indexer import KBIndexer
+from agent_api.ingestion.s3_loader import S3KBLoader
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +128,7 @@ def _load_from_s3() -> list[dict]:
 
 
 def _load_pdf(data: bytes, filename: str) -> list[dict]:
-    from src.serving.agent_api.ingestion.pdf_loader import PDFLoader
+    from agent_api.ingestion.pdf_loader import PDFLoader
 
     tmp_path = None
     try:

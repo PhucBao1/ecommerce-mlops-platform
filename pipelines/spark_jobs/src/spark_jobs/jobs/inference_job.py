@@ -9,7 +9,7 @@ import torch
 from pyspark.sql import SparkSession
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-from src.data_pipeline.spark.session import create_spark_session
+from spark_jobs.spark.session import create_spark_session
 
 # ==========================================
 # 1. LOGGING CONFIGURATION

@@ -38,8 +38,8 @@ mới (đúng, không giả định gì thêm). Đây là giới hạn quy mô d
 tiếp NDCG khi có nhiều sequence dài hơn.
 
 Usage:
-    python -m src.ml_models.recsys.training.train_ltr
-    python -m src.ml_models.recsys.training.train_ltr --n-estimators 500 --max-depth 6
+    python -m recsys.training.train_ltr
+    python -m recsys.training.train_ltr --n-estimators 500 --max-depth 6
 """
 
 import argparse
@@ -80,12 +80,12 @@ _GROUP_COL = "customer_id"
 # Cross-sell category map + sasrec_score — định nghĩa DUY NHẤT tại
 # reranker.py (serving), import lại ở đây để training/serving luôn khớp
 # nhau, tránh 2 nơi định nghĩa lệch.
-from src.serving.recsys_api.reranker import (
+from recsys_api.reranker import (
     CATEGORY_COMPLEMENTS as _CATEGORY_COMPLEMENTS,
 )
 
 # noqa: E402
-from src.serving.recsys_api.reranker import (
+from recsys_api.reranker import (
     compute_sasrec_scores_batch as _compute_sasrec_scores_batch,
 )
 
@@ -100,7 +100,7 @@ _BAYES_PRIOR_VOTES = 5
 
 
 def _load_two_tower():
-    from src.serving.recsys_api.model import TwoTowerModel
+    from recsys_api.model import TwoTowerModel
 
     user_encoder = joblib.load(f"{_ARTIFACT_DIR}/encoders/user_encoder.pkl")
     item_encoder = joblib.load(f"{_ARTIFACT_DIR}/encoders/item_encoder.pkl")

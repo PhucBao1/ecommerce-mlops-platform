@@ -1,7 +1,7 @@
 """
-Load test for the Shopping Agent API (src/serving/agent_api), port 8003.
+Load test for the Shopping Agent API (services/agent/src/agent_api), port 8003.
 
-Run: locust -f loadtest_agent.py --host http://localhost:8003
+Run: locust -f tools/loadtest/agent.py --host http://localhost:8003
 
 Notes:
 - /chat/stream is Server-Sent Events. We consume the full stream and time it

@@ -14,7 +14,7 @@ WORKDIR /app
 
 
 # Copy file requirements và cài đặt
-COPY src/data_pipeline/streaming/consumer/requirements.txt .
+COPY services/stream_consumer/src/stream_consumer/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY packages/ecom_common /tmp/ecom_common
 RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
@@ -33,4 +33,4 @@ ENV PYTHONPATH=/app
 #EXPOSE 8010
 
 # Sinh feature_store.yaml thật từ template (envsubst REDIS_PASSWORD) trước khi chạy
-CMD ["sh", "-c", "envsubst < /app/src/feature_store/feature_repo/feature_store.yaml > /tmp/fs.yaml && mv /tmp/fs.yaml /app/src/feature_store/feature_repo/feature_store.yaml && exec python src/data_pipeline/streaming/consumer/stream.py"]
+CMD ["sh", "-c", "envsubst < /app/src/feature_store/feature_repo/feature_store.yaml > /tmp/fs.yaml && mv /tmp/fs.yaml /app/src/feature_store/feature_repo/feature_store.yaml && exec python services/stream_consumer/src/stream_consumer/stream.py"]

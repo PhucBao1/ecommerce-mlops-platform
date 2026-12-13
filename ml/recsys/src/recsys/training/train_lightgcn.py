@@ -5,8 +5,8 @@ Builds bipartite user-item graph from purchase history,
 trains with BPR loss, exports embeddings for serving.
 
 Usage:
-    python -m src.ml_models.recsys.training.train_lightgcn
-    python -m src.ml_models.recsys.training.train_lightgcn --epochs 30 --layers 3 --dim 64
+    python -m recsys.training.train_lightgcn
+    python -m recsys.training.train_lightgcn --epochs 30 --layers 3 --dim 64
 """
 
 import argparse
@@ -21,9 +21,9 @@ import torch
 import torch.optim as optim
 from torch.utils.data import DataLoader, Dataset
 
-from src.ml_models.recsys.evaluation.metrics import ndcg_at_k
-from src.ml_models.recsys.models.lightgcn import LightGCN
-from src.ml_models.recsys.training.mlflow_logger import setup_mlflow
+from recsys.evaluation.metrics import ndcg_at_k
+from recsys.models.lightgcn import LightGCN
+from recsys.training.mlflow_logger import setup_mlflow
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

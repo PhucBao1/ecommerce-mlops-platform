@@ -10,7 +10,7 @@ Usage:
     active = registry.get_active()   # → "v2"
     registry.rollback()              # → "v1" (previous version)
 
-Prompt files: src/serving/agent_api/prompts/system_{version}.txt
+Prompt files: services/agent/src/agent_api/prompts/system_{version}.txt
 """
 
 import logging

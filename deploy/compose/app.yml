@@ -2,7 +2,7 @@ services:
   sentiment-api:
       build:
         context: .
-        dockerfile: src/serving/nlp_api/Dockerfile
+        dockerfile: services/nlp/Dockerfile
       # image: chỉ thật sự trỏ ECR khi ECR_REGISTRY được set trong .env (deploy AWS,
       # CI/CD `docker compose pull` dùng field này) — local dev không set biến này
       # thì fallback về tag cục bộ vô hại, `up --build` vẫn build từ context như cũ.
@@ -22,7 +22,7 @@ services:
   recsys-api:
       build:
         context: .
-        dockerfile: src/serving/recsys_api/Dockerfile
+        dockerfile: services/recsys/Dockerfile
       image: ${ECR_REGISTRY:-ecommerce-local}/recsys-api:latest
       container_name: recsys-api
       environment:
@@ -40,7 +40,7 @@ services:
   recsys-consumer:
     build:
       context: .
-      dockerfile: src/data_pipeline/streaming/consumer/Dockerfile
+      dockerfile: services/stream_consumer/Dockerfile
     image: ${ECR_REGISTRY:-ecommerce-local}/recsys-consumer:latest
     container_name: recsys-consumer
     environment:
@@ -53,7 +53,7 @@ services:
   recsys-producer:
     build:
       context: .
-      dockerfile: src/data_pipeline/streaming/producer/Dockerfile
+      dockerfile: services/stream_producer/Dockerfile
     image: ${ECR_REGISTRY:-ecommerce-local}/recsys-producer:latest
     container_name: recsys-producer
     ports:
@@ -88,7 +88,7 @@ services:
   agent-api:
     build:
       context: .
-      dockerfile: docker/Dockerfile.agent_api
+      dockerfile: services/agent/Dockerfile
     image: ${ECR_REGISTRY:-ecommerce-local}/agent-api:latest
     container_name: agent-api
     profiles: [agent]

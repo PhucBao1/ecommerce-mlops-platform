@@ -10,8 +10,8 @@ from sentence_transformers import SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from src.serving.recsys_api.reranker import LAPTOP_CATEGORIES, PHONE_CATEGORIES
-from src.serving.recsys_api.vector_store import VectorStore, get_vector_store
+from recsys_api.reranker import LAPTOP_CATEGORIES, PHONE_CATEGORIES
+from recsys_api.vector_store import VectorStore, get_vector_store
 
 logger = logging.getLogger(__name__)
 

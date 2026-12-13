@@ -3,8 +3,8 @@ import logging
 
 from ecom_common.kafka import build_producer, flush_producer
 
-from src.data_pipeline.streaming.producer.config import settings
-from src.data_pipeline.streaming.producer.metrics import (
+from stream_producer.config import settings
+from stream_producer.metrics import (
     DLQ_ERROR_COUNTER,
     KAFKA_STATUS_GAUGE,
 )

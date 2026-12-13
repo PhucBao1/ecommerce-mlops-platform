@@ -259,11 +259,11 @@ Khi nhận SIGTERM:
 ## Chạy local
 
 ```bash
-docker compose -f docker-compose.app.yml up recsys-api
+docker compose -f deploy/compose/app.yml up recsys-api
 # LightGCN
-RETRIEVAL_BACKEND=lightgcn docker compose -f docker-compose.app.yml up recsys-api
+RETRIEVAL_BACKEND=lightgcn docker compose -f deploy/compose/app.yml up recsys-api
 # Qdrant
-VECTOR_STORE_BACKEND=qdrant docker compose -f docker-compose.app.yml up recsys-api
+VECTOR_STORE_BACKEND=qdrant docker compose -f deploy/compose/app.yml up recsys-api
 ```
 
 Swagger UI: `http://localhost:8001/docs`
@@ -291,7 +291,7 @@ Trending top-10 quá hẹp: tất cả cold-start users nhận cùng 10 sản ph
 Training pipeline chưa chạy. Chạy generate data + training trước:
 ```bash
 python scripts/generate_fake_data.py
-python src/ml_models/recsys/train_model.py
+python ml/recsys/src/recsys/train_model.py
 ```
 
 **`POST /recommend` luôn trả về `source: "trending"` dù user có history**
@@ -318,8 +318,8 @@ redis-cli -h redis ping
 **`FAISS index dimension mismatch`**
 Model được retrain với `embedding_dim` khác nhưng FAISS index cũ vẫn dim=32. Rebuild index:
 ```bash
-python src/ml_models/recsys/retrieval/export_embeddings.py
-python src/ml_models/recsys/retrieval/build_faiss_index.py
+python ml/recsys/src/recsys/retrieval/export_embeddings.py
+python ml/recsys/src/recsys/retrieval/build_faiss_index.py
 ```
 
 **Cold start rate > 80% (`cold_start_total` metric tăng nhanh)**

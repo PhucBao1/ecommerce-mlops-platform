@@ -1,6 +1,6 @@
-from src.data_pipeline.streaming.producer.comment_request import CustomerReviewEvent
-from src.data_pipeline.streaming.producer.config import settings
-from src.data_pipeline.streaming.producer.producer import kafka_producer
+from stream_producer.comment_request import CustomerReviewEvent
+from stream_producer.config import settings
+from stream_producer.producer import kafka_producer
 
 
 class ReviewService:

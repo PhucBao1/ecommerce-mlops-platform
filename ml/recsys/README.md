@@ -153,19 +153,19 @@ recsys/
 
 ```bash
 # Two-Tower (main model)
-python src/ml_models/recsys/train_model.py
+python ml/recsys/src/recsys/train_model.py
 
 # SASRec (session-based)
-python src/ml_models/recsys/training/train_sasrec.py
+python ml/recsys/src/recsys/training/train_sasrec.py
 
 # LightGCN (graph-based, optional)
-python src/ml_models/recsys/training/train_lightgcn.py
+python ml/recsys/src/recsys/training/train_lightgcn.py
 
 # LTR reranker
-python src/ml_models/recsys/training/train_ltr.py
+python ml/recsys/src/recsys/training/train_ltr.py
 
 # HPO với Optuna
-python src/ml_models/recsys/training/tune_optuna.py --n-trials 50
+python ml/recsys/src/recsys/training/tune_optuna.py --n-trials 50
 ```
 
 ## Artifacts
@@ -235,25 +235,25 @@ Two-Tower output vectors đã được normalize (unit norm). Inner product gi�
 **`FileNotFoundError: user_encoder.pkl`**
 Training chưa chạy, artifacts chưa được generate. Chạy:
 ```bash
-python src/ml_models/recsys/train_model.py
+python ml/recsys/src/recsys/train_model.py
 ```
 Hoặc dùng fake data nếu chưa có real data:
 ```bash
 python scripts/generate_fake_data.py  # tạo item_lookup + user_history
-python src/ml_models/recsys/train_model.py
+python ml/recsys/src/recsys/train_model.py
 ```
 
 **MLflow `ConnectionRefused` khi log metrics**
 MLflow server chưa chạy. Train vẫn hoạt động bình thường (model save local), chỉ không log được. Kiểm tra:
 ```bash
-docker compose -f docker-compose.infra.yml ps mlflow
+docker compose -f deploy/compose/infra.yml ps mlflow
 ```
 
 **`FAISS index not found` khi khởi động recsys_api**
 Export embeddings và build index sau training:
 ```bash
-python src/ml_models/recsys/retrieval/export_embeddings.py
-python src/ml_models/recsys/retrieval/build_faiss_index.py
+python ml/recsys/src/recsys/retrieval/export_embeddings.py
+python ml/recsys/src/recsys/retrieval/build_faiss_index.py
 ```
 
 **val/recall_at_10 = 0.0 sau epoch 1**

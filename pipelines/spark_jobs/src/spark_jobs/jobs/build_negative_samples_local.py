@@ -18,7 +18,7 @@ Kaggle cho Phase B2 — train_model.py đọc đúng 2 file train/valid_df này)
   - user_history_v2.parquet (ghi đè bản Phase A — giờ có sentiment PhoBERT thật)
 
 Usage:
-    python -m src.data_pipeline.jobs.build_negative_samples_local \\
+    python -m spark_jobs.jobs.build_negative_samples_local \\
         --product-path /path/to/product_full.parquet \\
         --comment-path /path/to/predicted_comments.parquet
 """
@@ -29,19 +29,19 @@ import time
 
 import pandas as pd
 
-from src.ml_models.recsys.data.feature_engineering import (
+from recsys.data.feature_engineering import (
     build_item_features,
     build_user_features,
 )
-from src.ml_models.recsys.data.negative_sampling import (
+from recsys.data.negative_sampling import (
     build_item_lookup,
     build_training_dataframe,
 )
-from src.ml_models.recsys.data.negative_sampling import (
+from recsys.data.negative_sampling import (
     generate_negative_samples_fast as generate_negative_samples,
 )
-from src.ml_models.recsys.data.preprocessing import load_and_merge_data
-from src.ml_models.recsys.data.split import temporal_split
+from recsys.data.preprocessing import load_and_merge_data
+from recsys.data.split import temporal_split
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)

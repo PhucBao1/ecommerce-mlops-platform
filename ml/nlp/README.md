@@ -14,10 +14,10 @@ spark_batch_infer.py
   └── lakehouse.silver.cleaned_comment  — đọc input
         └── lakehouse.gold.comment_predictions  — ghi output (MERGE INTO)
 
-src/data_pipeline/streaming/sentiment_model.py
+services/stream_consumer/src/stream_consumer/sentiment_model.py
   └── artifacts/nlp_models/phobert/ — load model (serving real-time)
 
-src/serving/nlp_api/phobert_api.py
+services/nlp/src/nlp_api/phobert_api.py
   └── artifacts/nlp_models/phobert/ — load model (HTTP API)
 ```
 
@@ -129,14 +129,14 @@ Label mapping từ rating:
 
 ```bash
 # Fine-tune (cần GPU, hoặc Colab/Kaggle — xem TRAIN.md)
-python src/ml_models/nlp/train_phobert.py \
+python ml/nlp/train_phobert.py \
   --model-path wonrax/phobert-base-vietnamese-sentiment \
   --output-dir artifacts/nlp_models/phobert/version_001 \
   --epochs 3 \
   --batch-size 16
 
 # Batch inference: Silver → Gold
-spark-submit src/ml_models/nlp/spark_batch_infer.py \
+spark-submit ml/nlp/spark_batch_infer.py \
   --input-table lakehouse.silver.cleaned_comment \
   --output-table lakehouse.gold.comment_predictions \
   --model-path artifacts/nlp_models/phobert/version_001
@@ -196,14 +196,14 @@ Model chưa được train. Chạy training trước hoặc tải checkpoint t�
 ```bash
 # Dùng base model chưa fine-tune để test API
 MODEL_PATH=wonrax/phobert-base-vietnamese-sentiment \
-  uvicorn src.serving.nlp_api.phobert_api:app --port 8000
+  uvicorn nlp_api.phobert_api:app --port 8000
 ```
 
 **Spark UDF OOM khi batch inference trên dataset lớn**
 PhoBERT load vào executor memory. Mỗi executor cần ~1.5GB. Với 4 executor × 1.5GB = 6GB. Điều chỉnh:
 ```bash
 SPARK_EXECUTOR_MEMORY=2g SPARK_EXECUTOR_CORES=1 \
-spark-submit src/ml_models/nlp/spark_batch_infer.py
+spark-submit ml/nlp/spark_batch_infer.py
 ```
 
 **F1 Negative thấp (<0.6) dù F1 macro ổn**

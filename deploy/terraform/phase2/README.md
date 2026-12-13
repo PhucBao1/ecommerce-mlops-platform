@@ -80,7 +80,7 @@ Sau khi apply xong, nối Prometheus (Phase 1) vào scrape 2 replica:
 terraform output vllm_replica_private_ips
 ```
 
-SSH vào Instance A, sửa `monitoring/prometheus.yml`, bỏ comment 2 job
+SSH vào Instance A, sửa `monitoring/prometheus/prometheus.yml`, bỏ comment 2 job
 `vllm-gpu-metrics`/`dcgm-exporter` ở cuối file, điền đúng private IP vừa lấy,
 rồi reload (không cần restart container):
 

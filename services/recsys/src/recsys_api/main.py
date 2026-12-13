@@ -20,19 +20,19 @@ from ecom_common.logging import setup_json_logging
 from ecom_common.redis_client import get_async_redis
 from ecom_common.tracing import setup_tracing, shutdown_tracing
 
-from src.serving.recsys_api.cache import (
+from recsys_api.cache import (
     cache_recommendations,
     get_cached_recommendations,
     redis_client,
 )
-from src.serving.recsys_api.inference_faiss import recommend
-from src.serving.recsys_api.kafka_producer import (
+from recsys_api.inference_faiss import recommend
+from recsys_api.kafka_producer import (
     producer as kafka_producer,
 )
-from src.serving.recsys_api.kafka_producer import (
+from recsys_api.kafka_producer import (
     send_prediction_event,
 )
-from src.serving.recsys_api.loaders import (
+from recsys_api.loaders import (
     ALL_ITEM_IDS,
     LOAD_ERROR,
     READY,
@@ -53,7 +53,7 @@ setup_json_logging()
 # FEATURE STORE
 # =========================================================
 
-fs = FeatureStore(repo_path="src/feature_store/feature_repo/")
+fs = FeatureStore(repo_path="ml/feature_store/feature_repo/")
 
 # =========================================================
 # GRACEFUL SHUTDOWN (lifespan)
@@ -380,7 +380,7 @@ def _load_sasrec():
     import json
     from pathlib import Path
 
-    from src.ml_models.recsys.models.sasrec import SASRec
+    from recsys.models.sasrec import SASRec
 
     if not Path(_SASREC_PATH).exists() or not Path(_SASREC_ENC_PATH).exists():
         logger.warning(

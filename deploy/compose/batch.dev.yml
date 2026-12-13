@@ -4,7 +4,7 @@ x-airflow-common:
   # nếu muốn ép build lại (docker compose build airflow-init)
   build:
     context: .
-    dockerfile: docker/Dockerfile.airflow
+    dockerfile: pipelines/airflow/Dockerfile
     args:
       DOCKER_GID: 984
   image: ${ECR_REGISTRY:-ecommerce-local}/airflow:latest
@@ -20,7 +20,7 @@ x-airflow-common:
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
     AIRFLOW_CONFIG: '/opt/airflow/config/airflow.cfg'
     # DAG dùng để dựng đúng tên image SPARK_IMAGE/DBT_IMAGE cho DockerOperator —
-    # xem airflow/dags/ecommerce_pipeline.py
+    # xem pipelines/airflow/dags/ecommerce_pipeline.py
     ECR_REGISTRY: ${ECR_REGISTRY:-}
     POSTGRES_ICEBERG_HOST: ${POSTGRES_ICEBERG_HOST:-postgres-catalog}
     POSTGRES_ICEBERG_PORT: ${POSTGRES_ICEBERG_PORT:-5432}
@@ -137,7 +137,7 @@ services:
   dbt:
     build:
       context: .
-      dockerfile: docker/Dockerfile.dbt
+      dockerfile: pipelines/dbt/Dockerfile
     image: ${ECR_REGISTRY:-ecommerce-local}/dbt:latest
     container_name: ecommerce_dbt
     networks:

@@ -2,7 +2,7 @@ import faiss
 import numpy as np
 import torch
 
-from src.serving.recsys_api.loaders import device, model
+from recsys_api.loaders import device, model
 
 # =====================================================
 # LOAD FAISS

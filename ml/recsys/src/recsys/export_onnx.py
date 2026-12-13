@@ -13,8 +13,8 @@ What is exported:
 After export, run benchmark to verify correctness and measure speedup.
 
 Usage:
-    python -m src.ml_models.recsys.export_onnx
-    python -m src.ml_models.recsys.export_onnx --benchmark --n-runs 100
+    python -m recsys.export_onnx
+    python -m recsys.export_onnx --benchmark --n-runs 100
 """
 
 import argparse
@@ -43,7 +43,7 @@ def _load_item_tower():
     sys.path.insert(0, str(Path(__file__).parents[2]))  # ensure src/ is in path
     import joblib
 
-    from src.serving.recsys_api.model import TwoTowerModel
+    from recsys_api.model import TwoTowerModel
 
     encoders_dir = _MODEL_DIR / "encoders"
     user_enc = joblib.load(encoders_dir / "user_encoder.pkl")

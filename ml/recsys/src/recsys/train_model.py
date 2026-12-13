@@ -14,8 +14,8 @@ import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader
 
-from src.ml_models.recsys.data.build_dataset import build_dataset
-from src.ml_models.recsys.training.mlflow_logger import (
+from recsys.data.build_dataset import build_dataset
+from recsys.training.mlflow_logger import (
     log_metrics,
     log_model,
     setup_mlflow,
@@ -32,27 +32,27 @@ logging.basicConfig(
 # =========================================================
 # ARTIFACTS
 # =========================================================
-from src.ml_models.recsys.artifacts.save_artifacts import save_artifacts
+from recsys.artifacts.save_artifacts import save_artifacts
 
 # =========================================================
 # DATASET
 # =========================================================
-from src.ml_models.recsys.datasets.recsys_dataset import EcommerceRecSysDataset
+from recsys.datasets.recsys_dataset import EcommerceRecSysDataset
 
 # =========================================================
 # MODEL
 # =========================================================
-from src.ml_models.recsys.models.two_tower import TwoTowerModel
+from recsys.models.two_tower import TwoTowerModel
 
 # =========================================================
 # TRAINING
 # =========================================================
-from src.ml_models.recsys.training.trainer import (
+from recsys.training.trainer import (
     train_one_epoch_infonce,
     validate,
 )
-from src.ml_models.recsys.utils.encoding import fit_encoders, safe_transform
-from src.ml_models.recsys.utils.scaling import scale_features
+from recsys.utils.encoding import fit_encoders, safe_transform
+from recsys.utils.scaling import scale_features
 
 # =========================================================
 # CONFIG
@@ -160,7 +160,7 @@ def main(prebuilt: tuple | None = None):
     prebuilt: (train_df, valid_df, test_df, item_lookup, raw_df) đã build sẵn
     — dùng khi negative sampling (bên trong build_dataset(), vòng loop O(n×m)
     CPU thuần) đã chạy LOCAL từ trước (xem
-    src/data_pipeline/jobs/build_negative_samples_local.py), để không chạy
+    pipelines/spark_jobs/src/spark_jobs/jobs/build_negative_samples_local.py), để không chạy
     lại lần nữa trên Kaggle chỉ tổ tốn quota GPU cho việc không cần GPU.
     None (mặc định) — hành vi cũ, tự gọi build_dataset() như trước.
     """

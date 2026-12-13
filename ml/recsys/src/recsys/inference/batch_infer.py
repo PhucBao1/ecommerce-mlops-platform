@@ -4,8 +4,8 @@ import pandas as pd
 import torch
 from tqdm import tqdm
 
-from src.ml_models.recsys.models.two_tower import TwoTowerModel
-from src.serving.recsys_api.loaders import load_model_artifacts
+from recsys.models.two_tower import TwoTowerModel
+from recsys_api.loaders import load_model_artifacts
 
 TOP_K = 20
 

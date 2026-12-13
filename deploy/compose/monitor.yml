@@ -3,8 +3,8 @@ services:
   # Postgres tự host cho MLflow — CHỈ dùng lúc local dev (MinIO/không có RDS).
   # Trên AWS, POSTGRES_MLFLOW_HOST trỏ sang RDS (xem secrets.tf), container này
   # không cần chạy — dùng profile "local-db" để tắt hẳn, đỡ tốn RAM EC2.
-  # Local dev:  docker compose -f docker-compose.monitor.yml --profile local-db up
-  # AWS:        docker compose -f docker-compose.monitor.yml up   (không có profile → skip)
+  # Local dev:  docker compose -f deploy/compose/monitor.yml --profile local-db up
+  # AWS:        docker compose -f deploy/compose/monitor.yml up   (không có profile → skip)
   postgres:
     image: postgres:15
 

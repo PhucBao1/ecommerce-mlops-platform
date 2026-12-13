@@ -17,7 +17,7 @@ where = ["."]       # Bắt đầu tìm kiếm từ thư mục gốc
 include = ["src*"]  # Khai báo "src" là một package chính thức
 
 [tool.pytest.ini_options]
-pythonpath = ["."]  # Vẫn giữ lại cái này để pytest luôn nhận diện đúng đường dẫn
+pythonpath = [".", "packages/ecom_common/src", "services/recsys/src", "services/agent/src", "services/nlp/src", "services/stream_producer/src", "services/stream_consumer/src", "pipelines/spark_jobs/src", "ml/recsys/src", "ml/agent_eval/src"]  # Vẫn giữ lại cái này để pytest luôn nhận diện đúng đường dẫn
 
 [tool.mypy]
 python_version = "3.10"

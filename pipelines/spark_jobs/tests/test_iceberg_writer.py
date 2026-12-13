@@ -17,7 +17,7 @@ Chạy đầy đủ:
     ICEBERG_JAR=/đường/dẫn/iceberg-spark-runtime-3.4_2.12-1.4.3.jar pytest tests/test_iceberg_writer.py
 """
 
-from src.data_pipeline.writers.iceberg_writer import write_iceberg_table
+from spark_jobs.writers.iceberg_writer import write_iceberg_table
 
 # fixture `iceberg_spark` nằm ở tests/conftest.py — dùng CHUNG SparkSession với
 # các test Spark khác (Spark chỉ cho 1 SparkContext mỗi JVM, mỗi file tự dựng
@@ -68,7 +68,7 @@ def test_compaction_merges_small_files(iceberg_spark):
     query phải mở hàng nghìn file, chậm dần theo thời gian và không bao giờ tự
     khá lên. Đo thật: 10 file nhỏ -> 1 file.
     """
-    from src.data_pipeline.jobs.iceberg_maintenance import compact_table
+    from spark_jobs.jobs.iceberg_maintenance import compact_table
 
     spark = iceberg_spark
     table = "local.db.small_files"
@@ -98,7 +98,7 @@ def test_maintenance_never_loses_data(iceberg_spark):
     remove_orphan_files: nếu quên older_than, nó sẽ xoá file mà job khác vừa ghi
     xong nhưng chưa commit snapshot => hỏng dữ liệu.
     """
-    from src.data_pipeline.jobs.iceberg_maintenance import maintain
+    from spark_jobs.jobs.iceberg_maintenance import maintain
 
     spark = iceberg_spark
     table = "local.db.maintain_safe"

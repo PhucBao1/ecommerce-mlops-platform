@@ -3,9 +3,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from src.data_pipeline.streaming.producer.metrics import KAFKA_STATUS_GAUGE
-from src.data_pipeline.streaming.producer.producer import kafka_producer
-from src.data_pipeline.streaming.producer.reviews import router as review_router
+from stream_producer.metrics import KAFKA_STATUS_GAUGE
+from stream_producer.producer import kafka_producer
+from stream_producer.reviews import router as review_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
