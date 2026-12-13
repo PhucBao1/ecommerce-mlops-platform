@@ -9,19 +9,16 @@ from contextlib import asynccontextmanager
 from functools import partial
 
 import pandas as pd
-import redis.asyncio as redis_lib
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from feast import FeatureStore
-from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
-from pythonjsonlogger import jsonlogger
 from tenacity import retry, stop_after_attempt, wait_exponential
+
+from ecom_common.logging import setup_json_logging
+from ecom_common.redis_client import get_async_redis
+from ecom_common.tracing import setup_tracing, shutdown_tracing
 
 from src.serving.recsys_api.cache import (
     cache_recommendations,
@@ -50,16 +47,7 @@ logger = logging.getLogger(__name__)
 # =========================================================
 
 
-def _setup_logging() -> None:
-    handler = logging.StreamHandler()
-    handler.setFormatter(
-        jsonlogger.JsonFormatter("%(asctime)s %(name)s %(levelname)s %(message)s")
-    )
-    logging.root.handlers = [handler]
-    logging.root.setLevel(logging.INFO)
-
-
-_setup_logging()
+setup_json_logging()
 
 # =========================================================
 # FEATURE STORE
@@ -88,13 +76,7 @@ async def lifespan(app: FastAPI):
     loop.set_default_executor(ThreadPoolExecutor(max_workers=64))
     yield
     # Shutdown: flush pending OTEL spans and Kafka messages before pod terminates
-    try:
-        tracer_provider = trace.get_tracer_provider()
-        if hasattr(tracer_provider, "shutdown"):
-            tracer_provider.shutdown()
-        logger.info("otel_spans_flushed_on_shutdown")
-    except Exception as exc:
-        logger.warning("otel_shutdown_failed", extra={"error": str(exc)})
+    shutdown_tracing()
     try:
         kafka_producer.flush(timeout=10)
         logger.info("kafka_producer_flushed_on_shutdown")
@@ -138,18 +120,7 @@ HTTP_REQUESTS_TOTAL = Counter(
 # =========================================================
 
 
-def _setup_tracing() -> None:
-    provider = TracerProvider()
-    exporter = OTLPSpanExporter(
-        endpoint=os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://jaeger:4317"),
-        insecure=True,
-    )
-    provider.add_span_processor(BatchSpanProcessor(exporter))
-    trace.set_tracer_provider(provider)
-    FastAPIInstrumentor.instrument_app(app)
-
-
-_setup_tracing()
+setup_tracing("recsys-api", app=app)
 
 # =========================================================
 # TRACE-ID MIDDLEWARE
@@ -200,15 +171,7 @@ _PUBLIC_PATHS = {"/health", "/ready", "/metrics"}
 # db=3 — cùng "concern" rate-limit với agent_api/guardrails.py và nlp_api,
 # tách khỏi db=0 (recommendation cache) theo P2-7. Rate-limit không nên
 # chung namespace với cache: 2 concern khác nhau, key pattern khác nhau.
-_rate_limit_redis = redis_lib.Redis(
-    host=os.getenv("REDIS_HOST", "redis"),
-    port=int(os.getenv("REDIS_PORT", 6379)),
-    password=os.getenv("REDIS_PASSWORD") or None,
-    db=3,
-    decode_responses=True,
-    socket_connect_timeout=1,
-    socket_timeout=1,
-)
+_rate_limit_redis = get_async_redis(db=3, timeout=1)
 
 
 def _client_identity(request: Request) -> str:

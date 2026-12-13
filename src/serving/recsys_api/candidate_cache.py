@@ -1,14 +1,8 @@
 import json
-import os
 
-import redis
+from ecom_common.redis_client import get_redis
 
-redis_client = redis.Redis(
-    host=os.getenv("REDIS_HOST", "redis"),
-    port=int(os.getenv("REDIS_PORT", 6379)),
-    password=os.getenv("REDIS_PASSWORD"),
-    decode_responses=True,
-)
+redis_client = get_redis(db=0)
 
 TTL_SECONDS = 60 * 10
 
