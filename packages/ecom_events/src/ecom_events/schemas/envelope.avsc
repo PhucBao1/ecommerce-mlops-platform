@@ -1,0 +1,32 @@
+{
+  "type": "record",
+  "name": "Envelope",
+  "namespace": "ecom.events",
+  "doc": "Envelope chung (EVENT_GUIDELINES mục 3). registry.compose đổi tên record và thay kiểu trường payload theo từng event.",
+  "fields": [
+    {"name": "event_id", "type": "string", "doc": "UUID, consumer dùng để khử trùng"},
+    {"name": "event_type", "type": "string", "doc": "Tên topic bỏ .v<n>"},
+    {"name": "schema_version", "type": "int"},
+    {"name": "occurred_at", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Lúc xảy ra (UTC), không phải lúc gửi"},
+    {"name": "producer", "type": "string", "doc": "Tên service"},
+    {"name": "trace_id", "type": "string", "doc": "OpenTelemetry trace id"},
+    {"name": "actor", "type": {
+      "type": "record", "name": "Actor", "namespace": "ecom.events",
+      "fields": [
+        {"name": "type", "type": "string", "doc": "user | agent | system"},
+        {"name": "id", "type": "string"},
+        {"name": "on_behalf_of", "type": ["null", "string"], "default": null}
+      ]
+    }},
+    {"name": "user_id", "type": ["null", "string"], "default": null},
+    {"name": "session_id", "type": ["null", "string"], "default": null, "doc": "Bắt buộc với track.*"},
+    {"name": "experiment_assignments", "type": {"type": "array", "items": {
+      "type": "record", "name": "ExperimentAssignment", "namespace": "ecom.events",
+      "fields": [
+        {"name": "experiment_id", "type": "string"},
+        {"name": "variant", "type": "string"}
+      ]
+    }}, "default": []},
+    {"name": "payload", "type": "null", "doc": "Thay bằng record payload của từng event"}
+  ]
+}

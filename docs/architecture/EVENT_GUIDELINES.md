@@ -5,7 +5,7 @@
 
 ## 1. Hạ tầng
 - Kafka + Avro + Schema Registry (đã có trong `docker-compose.infra.yml`).
-- Schema đặt trong `packages/ecom_events/schemas/<domain>/<event>.v<n>.avsc`; package `ecom_events` cung cấp envelope, producer qua outbox, consumer idempotent.
+- Schema đặt trong `packages/ecom_events/src/ecom_events/schemas/<domain>/<entity>.<event>.v<n>.avsc` (chỉ record payload; envelope dùng chung ở `schemas/envelope.avsc`); package `ecom_events` cung cấp envelope, producer qua outbox, consumer idempotent.
 
 ## 2. Đặt tên
 - Topic: `<domain>.<entity>.<event>.v<n>` — chữ thường, động từ quá khứ.
@@ -31,6 +31,7 @@
 ## 4. Tiến hóa schema
 - Chế độ tương thích Schema Registry: **BACKWARD** (consumer mới đọc được event cũ).
 - Được: thêm trường có giá trị mặc định. Không được: xóa trường, đổi kiểu, đổi nghĩa → tạo `v<n+1>` và chạy song song cho tới khi consumer chuyển xong.
+- CI gác bằng `tools/check_schemas.py` (BACKWARD + không xoá trường — Avro BACKWARD tự nó vẫn cho xoá trường).
 
 ## 5. Phát event
 - Service nghiệp vụ (catalog, cart-order, payment-sim, review): **chỉ qua outbox** — ghi bảng `outbox` trong cùng transaction với thay đổi nghiệp vụ; relay (polling publisher) đẩy lên Kafka và đánh dấu đã gửi.

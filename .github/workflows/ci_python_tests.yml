@@ -42,6 +42,8 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # check_schemas.py so với nhánh gốc
 
       - name: Setup Python
         uses: actions/setup-python@v4
@@ -66,10 +68,15 @@ jobs:
           pip install -r requirements.txt
           pip install -r requirements-test.txt
           pip install -e 'packages/ecom_common[test]'
+          pip install -e 'packages/ecom_events[test]'
           pip install flake8
 
       - name: Run Linter (Flake8)
         run: flake8 services/ ml/ pipelines/ tools/ packages/ --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      # US-0.7 AC4: schema event không được phá tương thích BACKWARD / xoá trường
+      - name: Check event schema compatibility
+        run: python tools/check_schemas.py --base origin/${{ github.base_ref || 'dev' }}
 
       - name: Run Unit Tests (Pytest)
         env:
