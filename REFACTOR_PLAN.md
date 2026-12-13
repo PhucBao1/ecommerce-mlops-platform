@@ -381,18 +381,19 @@ ecommerce-mlops-platform/
 1. Chỉ dùng `git mv` (giữ lịch sử, `git log --follow` vẫn chạy).
 2. Commit di chuyển **tách riêng** khỏi commit sửa import → reviewer dễ đọc diff.
 3. Làm theo thứ tự ít phụ thuộc → nhiều phụ thuộc:
-   1. [ ] `tools/` (loadtest, scripts) — không ai import
-   2. [ ] `deploy/` (k8s, nginx, terraform, compose) — sửa path trong compose
-   3. [ ] `monitoring/` sắp xếp lại
-   4. [ ] `configs/`
-   5. [ ] `pipelines/dbt`, `pipelines/airflow`, `pipelines/crawler`
-   6. [ ] `pipelines/spark_jobs` + test Spark
-   7. [ ] `ml/` (recsys, nlp, feature_store, agent_eval)
-   8. [ ] `services/stream_producer`, `stream_consumer`
-   9. [ ] `services/nlp_api`
-   10. [ ] `services/recsys_api`
-   11. [ ] `services/agent_api`
-   12. [ ] `services/streamlit_app`
+   1. [x] `tools/` (loadtest, scripts) — không ai import
+   2. [x] `deploy/` (k8s, nginx, terraform, compose) — sửa path trong compose
+   3. [x] `monitoring/` sắp xếp lại
+   4. [x] `configs/`
+   5. [x] `pipelines/dbt`, `pipelines/airflow` (~~`pipelines/crawler`~~ — đã gỡ cùng Tiki)
+   6. [x] `pipelines/spark_jobs` + test Spark
+   7. [x] `ml/` (recsys, nlp, feature_store, agent_eval)
+   8. [x] `services/stream_producer`, `stream_consumer`
+   9. [x] `services/nlp_api`
+   10. [x] `services/recsys_api`
+   11. [x] `services/agent_api`
+   12. [x] `services/streamlit_app`
+   > Thực tế làm trong **một** PR bằng `scripts/big_move.py`: 1 commit chỉ `git mv`, 1 commit sửa import tự động, các commit sau sửa tay — xem mục "Kết quả" bên dưới.
 4. Sau mỗi bước: sửa import, `make test`, `docker compose build <service>`.
 
 **Đổi import (dùng script, không sửa tay):**
@@ -469,6 +470,19 @@ Script `scripts/big_move.py` (ánh xạ ở dạng dữ liệu; `--apply` dời 
 
 **Bug có sẵn phát hiện khi chạy thử** (sửa ở PR riêng): `jobs/ab_significance.py` import `proportions_ztest` từ `scipy.stats` (hàm này ở `statsmodels`) → job không chạy được; không DAG nào gọi.
 
+
+#### Kết quả PR GĐ2 (13/12/2026)
+Đã làm tay (5 mục ở trên):
+- Compose: `context: ../..`, mount `../../…`; chạy bằng `docker compose --env-file .env -f deploy/compose/<file>.yml` (Makefile đã thêm `--env-file .env`). Không dùng `--project-directory .` vì làm hỏng `../../`.
+- Dockerfile service: `COPY services/<x>/src /app/src` + `ENV PYTHONPATH=/app/src`; `requirements.txt` ở gốc service; recsys/agent copy thêm `ml/recsys/src` (import chéo), recsys/consumer copy `ml/feature_store/feature_repo` vào `/app/ml/feature_store/feature_repo` (code mở Feast bằng đường dẫn tương đối). Consumer chạy `python -m stream_consumer.stream`. Mẫu `pyproject.toml` từng service để GĐ4.
+- Spark/Airflow: image Spark `COPY pipelines/spark_jobs/src` + `PYTHONPATH=/opt/workspace/src`; DAG gọi `/opt/workspace/src/spark_jobs/jobs/*.py`; DAG retrain gọi `python -m recsys.*` (sửa luôn tên `build_faiss.py` không tồn tại → `build_faiss_index`).
+- Đường dẫn theo `__file__`: `policy_engine` (→ `configs/policies`), `streamlit_app`, `export_onnx`, `ragas_eval`. Schema Avro nằm trong `ecom_common` (khai báo `package-data`).
+- pytest đọc `testpaths` trong `pyproject.toml`; CI flake8 quét `services/ ml/ pipelines/ tools/ packages/`.
+
+Kiểm: 83 pass / 5 skip (khớp baseline); flake8 0 lỗi; `docker compose config` hợp lệ cả 5 file; mọi nguồn `COPY` của Dockerfile tồn tại (trừ `artifacts/*` lấy qua DVC); image `stream_producer` build và import được.
+**Chưa kiểm:** build image recsys/agent/nlp/consumer/spark (cần `artifacts/` từ DVC), smoke `/ready` cả stack, so kích thước image với baseline → làm khi chạy stack ở bước compose-and-gateway.
+
+Bug có sẵn thêm: `stream_producer/avro_producer.py` lỗi `NameError: AvroSerializer` khi import nếu thiếu `fastavro` (annotation dùng tên chưa import) — hiện không ai import module này.
 ---
 
 ### Giai đoạn 3 — Tách file lớn

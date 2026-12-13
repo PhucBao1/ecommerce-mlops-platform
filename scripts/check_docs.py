@@ -28,7 +28,8 @@ from pathlib import Path
 
 EVENT_DOMAINS = ("identity|catalog|search|order|inventory|payment|review|recsys|"
                  "agent|experiment|fraud|track|promotion")
-EVENT_RE = re.compile(rf"(?<![\w./-])((?:{EVENT_DOMAINS})\.[a-z_]+\.[a-z_]+)(?:\.v\d+)?(?![\w*])")
+# (?<!-m ): bỏ qua module Python trong lệnh `python -m recsys.training.x`
+EVENT_RE = re.compile(rf"(?<![\w./-])(?<!-m )((?:{EVENT_DOMAINS})\.[a-z_]+\.[a-z_]+)(?:\.v\d+)?(?![\w*])")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 ADR_RE = re.compile(r"ADR-(\d{4})")
 CODE_FENCE_RE = re.compile(r"```.*?```", re.S)
