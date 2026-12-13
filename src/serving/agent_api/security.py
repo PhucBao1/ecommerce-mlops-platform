@@ -10,6 +10,8 @@ import time
 import redis
 from fastapi import Header, HTTPException, Request, status
 
+from ecom_common.redis_client import get_redis
+
 logger = logging.getLogger(__name__)
 
 _ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "")
@@ -21,13 +23,7 @@ _IP_RATE_WINDOW = 60
 
 def _get_redis() -> redis.Redis:
     # db=3 — dùng chung với rate-limit sẵn có ở guardrails.py
-    return redis.Redis(
-        host=os.getenv("REDIS_HOST", "redis"),
-        port=int(os.getenv("REDIS_PORT", 6379)),
-        password=os.getenv("REDIS_PASSWORD", "123"),
-        db=3,
-        decode_responses=True,
-    )
+    return get_redis(db=3)
 
 
 _redis_client: redis.Redis | None = None

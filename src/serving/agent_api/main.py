@@ -1,5 +1,4 @@
 import asyncio
-import atexit
 import json
 import logging
 import os
@@ -11,14 +10,15 @@ from typing import Optional
 
 import httpx
 import mlflow
-from confluent_kafka import Producer as KafkaProducer
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from langgraph.checkpoint.redis import AsyncRedisSaver
-from opentelemetry import trace
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel
-from pythonjsonlogger import jsonlogger
+
+from ecom_common.kafka import build_producer, flush_on_exit
+from ecom_common.logging import setup_json_logging
+from ecom_common.tracing import shutdown_tracing
 
 from src.serving.agent_api.cache import SemanticCache
 from src.serving.agent_api.cost_guard import check_budget
@@ -40,16 +40,7 @@ from src.serving.agent_api.tracing import (
 )
 
 
-def _setup_logging():
-    handler = logging.StreamHandler()
-    handler.setFormatter(
-        jsonlogger.JsonFormatter("%(asctime)s %(name)s %(levelname)s %(message)s")
-    )
-    logging.root.handlers = [handler]
-    logging.root.setLevel(os.getenv("LOG_LEVEL", "INFO"))
-
-
-_setup_logging()
+setup_json_logging()
 logger = logging.getLogger(__name__)
 
 # ------------------------------------------------------------------
@@ -68,18 +59,8 @@ kb_indexer: KBIndexer | None = None
 # Singleton — trước đây /feedback tạo 1 Producer mới mỗi request (mỗi request
 # phải mở connection + handshake + fetch metadata cluster từ đầu). Tạo 1 lần
 # ở module-level, dùng chung cho mọi request, chỉ flush() lúc process tắt.
-_feedback_producer = KafkaProducer(
-    {"bootstrap.servers": os.getenv("KAFKA_BOOTSTRAP_SERVERS", "broker:29092")}
-)
-
-
-def _flush_feedback_producer_on_exit() -> None:
-    remaining = _feedback_producer.flush(timeout=10)
-    if remaining > 0:
-        logger.warning("feedback_producer_flush_incomplete remaining=%d", remaining)
-
-
-atexit.register(_flush_feedback_producer_on_exit)
+_feedback_producer = build_producer()
+flush_on_exit(_feedback_producer, "feedback_producer")
 
 
 @asynccontextmanager
@@ -156,12 +137,7 @@ async def lifespan(app: FastAPI):
     yield
 
     logger.info("agent_api_shutdown")
-    try:
-        tracer_provider = trace.get_tracer_provider()
-        if hasattr(tracer_provider, "shutdown"):
-            tracer_provider.shutdown()
-    except Exception as exc:
-        logger.warning("otel_shutdown_failed", extra={"error": str(exc)})
+    shutdown_tracing()
 
     if checkpointer_cm is not None:
         try:

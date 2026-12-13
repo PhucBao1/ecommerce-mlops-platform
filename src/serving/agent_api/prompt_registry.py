@@ -19,6 +19,8 @@ import pathlib
 
 import redis
 
+from ecom_common.redis_client import get_redis
+
 logger = logging.getLogger(__name__)
 
 _PROMPTS_DIR = pathlib.Path(__file__).parent / "prompts"
@@ -28,12 +30,7 @@ _HISTORY_MAX = 10
 
 
 def _get_redis() -> redis.Redis:
-    return redis.Redis(
-        host=os.getenv("REDIS_HOST", "redis"),
-        port=int(os.getenv("REDIS_PORT", 6379)),
-        password=os.getenv("REDIS_PASSWORD", "123"),
-        decode_responses=True,
-    )
+    return get_redis()
 
 
 class PromptRegistry:
