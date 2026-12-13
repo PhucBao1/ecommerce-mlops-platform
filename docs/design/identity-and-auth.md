@@ -93,7 +93,7 @@ Bảng `delegations`: `id, user_id, agent_client, mode, max_order_cents, max_tot
 ### 4.5 `ecom_common.auth` (FastAPI)
 - Xác minh chữ ký bằng JWKS (cache, tự làm mới khi gặp `kid` lạ), kiểm `iss`, `aud`, `exp`.
 - Dependency: `current_principal()` → `{user_id, roles, seller_id, actor{type,id,on_behalf_of}, scopes}`; `require_role(...)`, `require_scope(...)`, `require_delegation(min_mode)`.
-- Bỏ `customer_id` khỏi body mọi endpoint của `agent_api` (giữ tạm alias đọc từ token cho client cũ trong lát 0).
+- Bỏ `customer_id` khỏi body mọi endpoint của `agent_api` (giữ tạm alias đọc từ token cho client cũ trong lát 0). **Đã làm:** `/chat/stream`, `/feedback` dùng `current_principal` (`OIDC_AUDIENCE=agent-buyer`); `customer_id` trong body vẫn nhận nhưng bỏ qua; `/search` công khai; `/admin/*` vẫn dùng `ADMIN_API_KEY` (webhook, Airflow gọi) tới khi có client `svc-*`. Streamlit demo và loadtest lấy token qua `dev-cli`.
 - Đã cài (lát 0), extra `ecom-common[auth]` (`pyjwt[crypto]`, `fastapi`):
   - Env: `OIDC_ISSUER` (mặc định `http://auth.localhost/realms/ecom`), `OIDC_AUDIENCE` (bắt buộc — client id của chính service), `OIDC_JWKS_URL` (mặc định `<issuer>/protocol/openid-connect/certs`), `OIDC_LEEWAY_SECONDS` (30).
   - Chỉ nhận RS256; bắt buộc có `exp`, `iat`, `iss`, `aud`, `sub`. Thiếu token → 401 `UNAUTHENTICATED`; token sai → 401 `INVALID_TOKEN`; không tải được JWKS → **503** (lỗi phía mình, không đổ cho client).
