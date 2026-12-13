@@ -8,7 +8,7 @@
 | [0002](0002-backend-python-fastapi.md) | Service nghiệp vụ mới dùng Python FastAPI | Accepted | 12/12/2026 |
 | [0003](0003-compose-first-k8s-later.md) | Triển khai bằng Docker Compose trước, thiết kế sẵn cho k8s | Accepted | 12/12/2026 |
 | [0004](0004-payment-simulated-first.md) | Thanh toán giả lập trước, sandbox VNPay/MoMo sau | Accepted | 12/12/2026 |
-| [0005](0005-identity-provider-keycloak.md) | Identity provider: Keycloak | Proposed | 12/12/2026 |
+| [0005](0005-identity-provider-keycloak.md) | Identity provider: Keycloak | Accepted | 12/12/2026 |
 | [0006](0006-reverse-proxy-traefik.md) | Reverse proxy: Traefik | Proposed | 12/12/2026 |
 | [0007](0007-llm-gateway-litellm.md) | LLM gateway: LiteLLM Proxy | Proposed | 12/12/2026 |
 | [0008](0008-postgres-single-instance-db-per-service.md) | Một Postgres instance, mỗi service một database | Proposed | 12/12/2026 |

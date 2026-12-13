@@ -16,11 +16,11 @@ Không cần `docker network create` hay sửa `/etc/hosts`: compose tự tạo 
 
 ## 2. Chạy nền tảng tối thiểu
 ```bash
-make up                                # core: Traefik, Postgres app, Redis, Kafka, Schema Registry
+make up                                # core: Traefik, Postgres app, Keycloak, Redis, Kafka, Schema Registry
 make up PROFILES="commerce"            # (sau lát 1) thêm service nghiệp vụ
 uv run python tools/seed.py --sample   # (sau lát 1) 20 sản phẩm, 5 user mẫu
 ```
-`make up` = `docker compose --env-file .env -f deploy/compose/compose.yml --profile ... up -d`. Keycloak, identity, llm-gateway sẽ vào `core` ở PR của chúng.
+`make up` = `docker compose --env-file .env -f deploy/compose/compose.yml --profile ... up -d`. identity, llm-gateway sẽ vào `core` ở PR của chúng.
 
 Chỉ Traefik publish cổng (80). Cần truy cập thẳng từ host (DVC → MinIO `localhost:9000`, Kafka `localhost:9092`, psql) thì thêm `HOST_PORTS=1` — mở cổng trên 127.0.0.1 theo `deploy/compose/ports.dev.yml`.
 
@@ -29,6 +29,7 @@ Chỉ Traefik publish cổng (80). Cần truy cập thẳng từ host (DVC → M
 | `http://api.localhost/{recsys,nlp,agent,stream-producer}/...` | API (prefix bị cắt, rate limit theo IP) |
 | `http://traefik.localhost`, `grafana`, `prometheus`, `jaeger`, `alertmanager`, `mlflow`, `metabase`, `qdrant`, `notebook` `.localhost` | Công cụ — basicauth `TRAEFIK_ADMIN_USER` |
 | `http://airflow.localhost`, `minio.localhost`, `pgadmin.localhost` | Có đăng nhập riêng |
+| `http://auth.localhost` | Keycloak — realm `ecom`; admin console `/admin` (tài khoản `KEYCLOAK_ADMIN_USER`). User mẫu: [deploy/idp/README.md](../../deploy/idp/README.md) |
 | `http://s3.localhost` | S3 API của MinIO |
 
 ## 3. Chạy frontend

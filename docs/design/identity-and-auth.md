@@ -34,11 +34,25 @@ Theo [Keycloak — Configuring and using token exchange](https://www.keycloak.or
 |---|---|---|
 | `storefront`, `seller`, `ops` | confidential (BFF Next.js giữ secret phía server) | Authorization Code + PKCE |
 | `agent-buyer`, `agent-seller`, `agent-data` | confidential, bật Standard token exchange | Đổi token user → token cho agent |
-| `svc-<service>` | confidential, service account | Gọi service-to-service (client credentials) |
+| `svc-<service>` | confidential, service account | Gọi service-to-service (client credentials) — thêm cùng service tương ứng |
+| `cart-order`, `catalog`, `warehouse` | không cấp token | Chỉ làm audience cho scope nghiệp vụ |
+| `dev-cli` | public, password grant | **Chỉ realm dev**: script và test tích hợp lấy token user; realm production không có |
 
 Vai trò realm: `buyer`, `seller`, `ops`, `admin`. `seller_id` là thuộc tính user → mapper đưa vào token.
-Client scope cho agent (optional, phải xin qua `scope`): `cart:write`, `checkout:request`, `order:read`, `catalog:read`, `seller:inventory:write`, `seller:price:write`, `warehouse:read`.
-Realm export ở `deploy/idp/realm-ecom.json`, import khi khởi động; tài khoản mẫu chỉ có trong file dev.
+Client scope cho agent (optional, phải xin qua `scope`). Mỗi scope có mapper audience tới service sở hữu nó — Keycloak chỉ cho `audience=X` khi một scope được xin trỏ tới X:
+
+| Scope | Audience | Client agent được xin |
+|---|---|---|
+| `cart:write`, `checkout:request`, `order:read` | `cart-order` | `agent-buyer` (`order:read` cả `agent-seller`) |
+| `catalog:read` | `catalog` | `agent-buyer`, `agent-seller` |
+| `seller:catalog:write`, `seller:price:write` | `catalog` | `agent-seller` |
+| `seller:inventory:write`, `seller:promotion:write` | `cart-order` | `agent-seller` (bảng endpoint ở [seller-center](seller-center.md) 4.1) |
+| `warehouse:read` | `warehouse` | `agent-data` |
+
+Client agent chỉ có scope mặc định `basic`, `roles`, `ecom-claims` → token đổi ra không mang scope nào ngoài scope đã xin. `ecom-claims` chứa mapper `seller_id` (thuộc tính user khai trong user profile, chỉ admin sửa).
+
+Realm ở `deploy/idp/realm-ecom.json`, import khi Keycloak khởi động lần đầu (`--import-realm`; realm đã có thì bỏ qua). Secret client và mật khẩu user mẫu là placeholder `${KC_...}` lấy từ env, không nằm trong git. User mẫu (chỉ dev): `buyer1`, `seller1` (`seller_id=s-0001`), `ops1`, `admin1`. User tự đăng ký có vai trò `buyer` (qua `default-roles-ecom`).
+File được sinh một lần từ export mặc định của Keycloak 26.4 rồi sửa tay: phải khai đủ client scope có sẵn (`basic`, `profile`, `roles`…) vì khi file có `clientScopes`, Keycloak không tự tạo scope mặc định — thiếu `basic` thì token không có `sub`.
 
 ### 4.3 Token cho agent — thiết kế không cần claim `act`
 ```mermaid
@@ -80,6 +94,13 @@ Bảng `delegations`: `id, user_id, agent_client, mode, max_order_cents, max_tot
 - Xác minh chữ ký bằng JWKS (cache, tự làm mới khi gặp `kid` lạ), kiểm `iss`, `aud`, `exp`.
 - Dependency: `current_principal()` → `{user_id, roles, seller_id, actor{type,id,on_behalf_of}, scopes}`; `require_role(...)`, `require_scope(...)`, `require_delegation(min_mode)`.
 - Bỏ `customer_id` khỏi body mọi endpoint của `agent_api` (giữ tạm alias đọc từ token cho client cũ trong lát 0).
+- Đã cài (lát 0), extra `ecom-common[auth]` (`pyjwt[crypto]`, `fastapi`):
+  - Env: `OIDC_ISSUER` (mặc định `http://auth.localhost/realms/ecom`), `OIDC_AUDIENCE` (bắt buộc — client id của chính service), `OIDC_JWKS_URL` (mặc định `<issuer>/protocol/openid-connect/certs`), `OIDC_LEEWAY_SECONDS` (30).
+  - Chỉ nhận RS256; bắt buộc có `exp`, `iat`, `iss`, `aud`, `sub`. Thiếu token → 401 `UNAUTHENTICATED`; token sai → 401 `INVALID_TOKEN`; không tải được JWKS → **503** (lỗi phía mình, không đổ cho client).
+  - Actor theo `azp`: `agent-*` → agent làm thay `sub`; `svc-*` → service; còn lại → user.
+  - `require_scope` chỉ áp cho token agent: token của app (user tự làm) không mang scope nghiệp vụ, user được giới hạn bằng `require_role`.
+  - `install_auth_error_handler(app)` trả 401/403 dạng problem details (API_GUIDELINES mục 4).
+  - `require_delegation` còn `NotImplementedError` — cài cùng service `identity` (delegations API).
 
 ### 4.6 Agent chạy nền (mode 4, mua lặp lại)
 Token đổi được hết hạn cùng token của user và không dùng offline session → **agent không hành động khi user không đăng nhập** ở lát 2. Mua định kỳ (persona P2) nằm ở **backlog, chưa xếp lát** (chưa có design doc), phương án dự kiến: job dùng service account + kiểm delegation mode 4 ở identity (*chưa thiết kế*).
@@ -88,8 +109,9 @@ Token đổi được hết hạn cùng token của user và không dùng offlin
 Không có. Eval agent (EVAL_PLAN) dùng user test và token thật qua Keycloak để kiểm cả lớp phân quyền.
 
 ## 6. Vận hành (lớp 4)
-- Keycloak dùng `keycloak_db` trên Postgres app; healthcheck; theo đo trong ADR-0005, RAM idle ~0,5 GiB.
-- Issuer phải giống nhau từ trình duyệt và từ container (`http://auth.localhost/realms/ecom`): cấu hình hostname của Keycloak + alias DNS `auth.localhost` trong network compose trỏ tới Traefik. Đây là lỗi phổ biến khi chạy Auth.js với Keycloak trong Docker (một repo cộng đồng tái hiện lỗi này: [benmarte/authjs-docker](https://github.com/benmarte/authjs-docker) 📙).
+- Keycloak 26.4.2 trong `core.yml`, chế độ `start` (không phải `start-dev`), dùng `keycloak_db` trên Postgres app. Healthcheck `/health/ready` ở cổng quản trị 9000 (không qua Traefik). Đo thật: healthy sau ~30 s, RAM ~600 MiB.
+- Admin console `auth.localhost/admin` có đăng nhập riêng của Keycloak (tài khoản bootstrap `KEYCLOAK_ADMIN_USER/PASSWORD`); admin API không token → 401 (US-0.2 AC2).
+- Issuer phải giống nhau từ trình duyệt và từ container (`http://auth.localhost/realms/ecom`): cấu hình hostname của Keycloak (`KC_HOSTNAME=http://auth.<DOMAIN>`) + alias DNS `auth.<DOMAIN>` gắn vào Traefik trong network `ecom` (đã làm, kiểm bằng Python trong container; curl không dùng được để kiểm vì tự trỏ `*.localhost` về 127.0.0.1). Đây là lỗi phổ biến khi chạy Auth.js với Keycloak trong Docker (một repo cộng đồng tái hiện lỗi này: [benmarte/authjs-docker](https://github.com/benmarte/authjs-docker) 📙).
 - Runbook mới: RB-08 "Đăng nhập lỗi / JWKS không lấy được".
 
 ## 7. Bảo mật và quyền riêng tư
