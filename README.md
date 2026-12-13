@@ -59,35 +59,35 @@ Live demo recordings: recommendations + product search in [§V](#v-deploy-servin
 ## II. Project Structure
 
 ```txt
-├── src/
-│   ├── data_pipeline/
-│   │   ├── jobs/                  # Spark ETL — bronze_to_silver.py (clean, dedup, GE quality gate)
-│   │   ├── quality/                # Great Expectations validation suites
-│   │   ├── streaming/
-│   │   │   ├── producer/          # FastAPI — POST /api/v1/reviews → publishes to Kafka
-│   │   │   └── consumer/          # Kafka consumer — sentiment inference, Feast/Iceberg writes, cache invalidation
-│   │   └── spark/                 # Shared SparkSession factory (Iceberg + S3/MinIO)
+├── services/                      # Mỗi service: src/<package>, tests/, Dockerfile, requirements.txt
+│   ├── recsys/                    # recsys_api — FastAPI POST /recommend, /recommend/session
+│   ├── agent/                     # agent_api — LangGraph shopping agent, POST /chat/stream
+│   ├── nlp/                       # nlp_api — FastAPI POST /predict (PhoBERT)
+│   ├── stream_producer/           # FastAPI POST /api/v1/reviews → Kafka
+│   ├── stream_consumer/           # Kafka consumer — sentiment, Feast/Iceberg writes, cache invalidation
+│   └── streamlit_app/             # Local demo UI (chat + product search)
+├── packages/ecom_common/          # Shared lib: config, logging, tracing, Redis, Kafka, auth, Avro schemas
+├── pipelines/
+│   ├── spark_jobs/                # Spark ETL (bronze_to_silver, inference, Iceberg maintenance) + Dockerfile
+│   ├── dbt/                       # Silver → Gold: dims/facts, SCD Type 2 snapshots
+│   └── airflow/                   # DAGs: daily bronze→silver, batch inference, drift/retrain
+├── ml/
+│   ├── recsys/                    # Two-Tower, SASRec, XGBoost LTR training + cross-sell mining
+│   ├── nlp/                       # PhoBERT fine-tuning + ONNX export
 │   ├── feature_store/             # Feast feature repo (Redis online, Parquet/Iceberg offline)
-│   ├── ml_models/
-│   │   ├── nlp/                    # PhoBERT fine-tuning + ONNX export
-│   │   └── recsys/                # Two-Tower, SASRec, XGBoost LTR training + cross-sell mining
-│   └── serving/
-│       ├── nlp_api/               # FastAPI — POST /predict (PhoBERT ONNX)
-│       ├── recsys_api/            # FastAPI — POST /recommend, /recommend/session
-│       ├── agent_api/             # LangGraph shopping agent — POST /chat/stream
-│       └── streamlit_app/         # Local demo UI (chat + product search)
-├── dbt_project/                   # Silver → Gold: dims/facts, SCD Type 2 snapshots
-├── airflow/dags/                  # Daily bronze→silver, batch inference, drift/retrain DAGs
-├── terraform/                     # VPC, EC2 (GPU Spot/vLLM), S3, ECR, IAM/OIDC, RDS
-├── docker/                        # Per-service Dockerfiles
+│   └── agent_eval/                # RAGAS / prompt eval for the agent
+├── deploy/
+│   ├── compose/                   # infra.yml, app.yml, batch.{dev,prod}.yml, monitor.yml
+│   ├── terraform/                 # VPC, EC2 (GPU Spot/vLLM), S3, ECR, IAM/OIDC, RDS
+│   ├── k8s/  nginx/
+├── configs/                       # env/, policies/ (agent input rules)
+├── tools/                         # loadtest, scripts
 ├── monitoring/                    # Prometheus config + Grafana dashboards
 ├── kb-docs/                       # Policy documents backing agent RAG
-├── docs/                          # Architecture diagrams + real screenshots
-├── docker-compose.infra.yml       # Kafka, Spark, Iceberg, Postgres, Redis
-├── docker-compose.app.yml         # FastAPI services + agent [profile]
-├── docker-compose.batch_dev.yml   # Airflow
-└── docker-compose.monitor.yml     # Prometheus + Grafana
+└── docs/                          # Thiết kế, ADR, PRD, runbook
 ```
+
+Compose file nằm trong `deploy/compose/`, nên luôn truyền `--env-file .env` (`.env` ở gốc repo không tự nạp) — hoặc dùng `make up-infra`, `make up-app`, ...
 
 ---
 
@@ -97,7 +97,7 @@ Live demo recordings: recommendations + product search in [§V](#v-deploy-servin
 producer accepts new review events and publishes them onto Kafka.
 
 ```bash
-docker compose -f docker-compose.infra.yml up -d
+docker compose --env-file .env -f deploy/compose/infra.yml up -d
 curl -X POST http://localhost:8002/api/v1/reviews \
   -H "Content-Type: application/json" \
   -d '{"customer_id": "CUST_1001", "product_id": "PROD_25", "comment": "Sản phẩm rất tốt", "rating": 5, "purchased_at": "2026-01-01T12:00:00Z"}'
@@ -127,7 +127,7 @@ inference, the full dbt run (deps/staging/mart/snapshot/test), a drift check, an
 a conditional retrain trigger.
 
 ```bash
-docker compose -f docker-compose.batch_dev.yml up -d   # Airflow UI :8080
+docker compose --env-file .env -f deploy/compose/batch.dev.yml up -d   # Airflow UI :8080
 ```
 
 ![Airflow DAG — real run](docs/image/Airflow.png)
@@ -166,9 +166,10 @@ analysis (`lift(A,B) = P(A,B) / (P(A)·P(B))`), replacing an earlier hardcoded
 category-pair map.
 
 ```bash
-python -m src.ml_models.recsys.train_model          # Two-Tower
-python -m src.ml_models.recsys.training.train_sasrec
-python -m src.ml_models.recsys.training.build_category_complements
+export PYTHONPATH=ml/recsys/src:services/recsys/src:packages/ecom_common/src   # tới khi có uv workspace (GĐ4)
+python -m recsys.train_model          # Two-Tower
+python -m recsys.training.train_sasrec
+python -m recsys.training.build_category_complements
 ```
 
 MLflow tracks every run (metrics + model registry + artifacts); Optuna handles
@@ -186,7 +187,7 @@ git clone https://github.com/PhucBao1/Ecommerce.git
 cd Ecommerce
 docker network create my_shared_network
 cp .env.example .env
-docker compose -f docker-compose.app.yml up -d
+docker compose --env-file .env -f deploy/compose/app.yml up -d
 ```
 
 | Service | Port | Health check |
@@ -209,9 +210,9 @@ cache write.
 
 Demo UI (Streamlit, chat + product search, run locally):
 ```bash
-pip install -r src/serving/streamlit_app/requirements.txt
+pip install -r services/streamlit_app/requirements.txt
 RECSYS_URL=http://localhost:8001 AGENT_URL=http://localhost:8003 \
-  streamlit run src/serving/streamlit_app/app.py
+  streamlit run services/streamlit_app/app.py
 ```
 
 ![Streamlit demo — recommendations + product search](docs/image/recsys_demo.gif)
@@ -233,7 +234,7 @@ behind Nginx load-balancing.
 
 ```bash
 AGENT_LLM_BACKEND=vllm VLLM_URL=http://<vllm-host>:8000/v1 \
-  docker compose -f docker-compose.app.yml --profile agent up -d
+  docker compose --env-file .env -f deploy/compose/app.yml --profile agent up -d
 curl -X POST http://localhost:8003/admin/kb/reindex     # build RAG index
 curl -X POST http://localhost:8003/chat/stream \
   -H "Content-Type: application/json" \
@@ -305,7 +306,7 @@ remotely through **AWS SSM** Run Command.
 ## IX. Observability — Prometheus, Grafana, Jaeger
 
 ```bash
-docker compose -f docker-compose.monitor.yml up -d     # Prometheus :9090, Grafana :3000
+docker compose --env-file .env -f deploy/compose/monitor.yml up -d     # Prometheus :9090, Grafana :3000
 ```
 
 | Metric | Label | Description |

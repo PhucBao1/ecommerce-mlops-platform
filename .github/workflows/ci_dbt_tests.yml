@@ -13,7 +13,7 @@ jobs:
 
     # Declare the directory that contains your dbt project
     env:
-      DBT_PROJECT_DIR: "dbt_project"
+      DBT_PROJECT_DIR: "pipelines/dbt"
 
     steps:
       - name: Checkout Code

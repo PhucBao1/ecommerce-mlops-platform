@@ -29,5 +29,8 @@ test = ["ecom-common[all]", "pytest", "pytest-asyncio", "fastapi", "httpx"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+ecom_common = ["schemas/*.avsc"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

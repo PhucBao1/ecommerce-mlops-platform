@@ -1,14 +1,15 @@
-# Makefile tối thiểu (REFACTOR_PLAN GĐ0) — dùng đường dẫn hiện tại, cập nhật ở GĐ2.
+# Makefile tối thiểu (REFACTOR_PLAN GĐ0, cập nhật GĐ2).
 # Xem lệnh: make help
 
 PYTHON  ?= python
-COMPOSE ?= docker compose
+# .env ở gốc repo không tự nạp khi compose file nằm trong deploy/compose
+COMPOSE ?= docker compose --env-file .env
 SERVICE ?=
 
-INFRA_FILE   := docker-compose.infra.yml
-APP_FILE     := docker-compose.app.yml
-BATCH_FILE   := docker-compose.batch_dev.yml
-MONITOR_FILE := docker-compose.monitor.yml
+INFRA_FILE   := deploy/compose/infra.yml
+APP_FILE     := deploy/compose/app.yml
+BATCH_FILE   := deploy/compose/batch.dev.yml
+MONITOR_FILE := deploy/compose/monitor.yml
 ALL_FILES    := -f $(INFRA_FILE) -f $(APP_FILE) -f $(BATCH_FILE) -f $(MONITOR_FILE)
 
 .PHONY: help test lint fmt docs-check up-infra up-app up-batch up-monitor build down
@@ -17,13 +18,13 @@ help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
 test:  ## chạy unit test
-	$(PYTHON) -m pytest tests/ packages/ecom_common/tests
+	$(PYTHON) -m pytest
 
 lint:  ## ruff check (chỉ báo)
-	ruff check src/ airflow/dags/ tests/ --exit-zero
+	ruff check services/ ml/ pipelines/ tools/ packages/ --exit-zero
 
 fmt:  ## ruff format
-	ruff format src/ airflow/dags/ tests/
+	ruff format services/ ml/ pipelines/ tools/ packages/
 
 docs-check:  ## kiểm tài liệu
 	$(PYTHON) scripts/check_docs.py --require-slices 0,1,2,3,4,5
