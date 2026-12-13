@@ -179,3 +179,8 @@ mlruns_local/
 "artifacts/results (1)/"
 "artifacts/results (2)/"
 "artifacts/results (3)/"
+
+# Report sinh ra (loadtest, Evidently) — không commit, tạo lại khi chạy
+artifacts/loadtest/
+monitoring/evidently/reports/*
+!monitoring/evidently/reports/.gitkeep
