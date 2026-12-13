@@ -23,8 +23,9 @@ tracing = [
 ]
 redis = ["redis>=5.0"]
 kafka = ["confluent-kafka>=2.3"]
-all = ["ecom-common[logging,tracing,redis,kafka]"]
-test = ["ecom-common[all]", "pytest", "pytest-asyncio", "fastapi", "httpx"]
+auth = ["pyjwt[crypto]>=2.8", "fastapi>=0.100"]
+all = ["ecom-common[logging,tracing,redis,kafka,auth]"]
+test = ["ecom-common[all]", "pytest", "pytest-asyncio", "fastapi", "httpx", "requests"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

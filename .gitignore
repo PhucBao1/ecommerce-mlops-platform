@@ -55,6 +55,7 @@ src/feature_store/feature_repo/data/
 *.parquet
 *.json
 !monitoring/grafana/dashboards/*.json
+!deploy/idp/*.json
 *.xlsx
 *.db
 *.sqlite3

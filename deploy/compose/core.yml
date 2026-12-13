@@ -1,6 +1,6 @@
 # Profile core — không gắn `profiles:` nên luôn chạy.
-# Traefik, Postgres app (ADR-0008), Redis, Kafka, Schema Registry.
-# (Keycloak, identity, llm-gateway thêm ở PR riêng của chúng.)
+# Traefik, Postgres app (ADR-0008), Keycloak, Redis, Kafka, Schema Registry.
+# identity, llm-gateway thêm ở PR riêng của chúng.
 
 services:
   traefik:
@@ -21,11 +21,66 @@ services:
       - traefik.http.routers.traefik.rule=Host(`traefik.${DOMAIN:-localhost}`)
       - traefik.http.routers.traefik.service=api@internal
       - traefik.http.routers.traefik.middlewares=admin-auth@file
+    networks:
+      default:
+        # Container gọi issuer http://auth.localhost qua Traefik → token có cùng `iss`
+        # khi lấy từ trình duyệt hay từ container (identity-and-auth mục 6)
+        aliases: ["auth.${DOMAIN:-localhost}"]
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping"]
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+
+  # IdP (ADR-0005). Realm `ecom` import từ deploy/idp/realm-ecom.json khi khởi động
+  # lần đầu (realm đã có thì bỏ qua). Secret client + mật khẩu user mẫu lấy từ env.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.2
+    container_name: keycloak
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-app:5432/keycloak_db
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD chưa được set trong .env}
+      # Issuer cố định http://auth.<DOMAIN>/realms/ecom; TLS kết thúc ở Traefik (deploy lát 1)
+      KC_HOSTNAME: http://auth.${DOMAIN:-localhost}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD chưa được set trong .env}
+      KC_CLIENT_SECRET_STOREFRONT: ${KC_CLIENT_SECRET_STOREFRONT:?}
+      KC_CLIENT_SECRET_SELLER: ${KC_CLIENT_SECRET_SELLER:?}
+      KC_CLIENT_SECRET_OPS: ${KC_CLIENT_SECRET_OPS:?}
+      KC_CLIENT_SECRET_AGENT_BUYER: ${KC_CLIENT_SECRET_AGENT_BUYER:?}
+      KC_CLIENT_SECRET_AGENT_SELLER: ${KC_CLIENT_SECRET_AGENT_SELLER:?}
+      KC_CLIENT_SECRET_AGENT_DATA: ${KC_CLIENT_SECRET_AGENT_DATA:?}
+      KC_DEV_USER_PASSWORD: ${KC_DEV_USER_PASSWORD:?}
+      JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=10
+    volumes:
+      - ../idp/realm-ecom.json:/opt/keycloak/data/import/realm-ecom.json:ro
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.keycloak.rule=Host(`auth.${DOMAIN:-localhost}`)
+      - traefik.http.services.keycloak.loadbalancer.server.port=8080
+    depends_on:
+      postgres-app:
+        condition: service_healthy
+    healthcheck:
+      # Image không có curl → HTTP thô qua /dev/tcp tới cổng quản trị 9000
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
     restart: unless-stopped
 
   # Postgres "app" cho service mới — mỗi service một database + user (ADR-0008).
