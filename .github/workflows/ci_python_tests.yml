@@ -59,9 +59,12 @@ jobs:
 
       - name: Download Iceberg runtime jar
         run: |
-          curl -sSL -o /tmp/iceberg-spark-runtime.jar \
+          # -f + retry: Maven Central đôi khi trả trang lỗi (từng nhận file 96 byte →
+          # 5 test Iceberg fail khó hiểu). Kiểm jar là zip hợp lệ để fail ngay ở bước này.
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/iceberg-spark-runtime.jar \
             https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-3.4_2.12/1.4.3/iceberg-spark-runtime-3.4_2.12-1.4.3.jar
           ls -lh /tmp/iceberg-spark-runtime.jar
+          python -m zipfile -t /tmp/iceberg-spark-runtime.jar > /dev/null
 
       - name: Install Dependencies
         run: |
