@@ -246,7 +246,8 @@ def apply_rewrites(dry: bool) -> list[str]:
 
 def cleanup_empty_packages(dry: bool) -> None:
     """`src/__init__.py`, `src/serving/__init__.py`... còn lại sau khi dời."""
-    for init in ["src/serving/__init__.py", "src/ml_models/__init__.py", "src/ml_models/recsys/__init__.py"]:
+    for init in ["src/serving/__init__.py", "src/ml_models/__init__.py", "src/ml_models/recsys/__init__.py",
+                 "src/__init__.py"]:
         if (ROOT / init).exists():
             print(f"  git rm {init}")
             if not dry:
@@ -285,6 +286,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true", help="thực hiện (mặc định chỉ in)")
     ap.add_argument("--check", action="store_true", help="liệt kê chỗ còn đường dẫn cũ")
+    ap.add_argument("--rewrite-only", action="store_true",
+                    help="bỏ qua bước dời (đã dời và commit riêng), chỉ sửa nội dung")
+    ap.add_argument("--moves-only", action="store_true", help="chỉ dời + dọn package rỗng")
     args = ap.parse_args()
 
     if args.check:
@@ -297,19 +301,22 @@ def main() -> int:
         print("Working tree chưa sạch — commit hoặc stash trước.", file=sys.stderr)
         return 1
 
-    print("1) Dời file" + (" (thử)" if dry else ""))
-    apply_moves(dry)
-    print("2) Không dời, gỡ ở PR riêng:")
-    for p in LEFT_FOR_REMOVAL:
-        print(f"  {p}")
-    print("3) Sửa import và đường dẫn")
+    if not args.rewrite_only:
+        print("1) Dời file" + (" (thử)" if dry else ""))
+        apply_moves(dry)
+        print("2) Không dời, gỡ ở PR riêng:")
+        for p in LEFT_FOR_REMOVAL:
+            print(f"  {p}")
+        print("3) Dọn package rỗng")
+        cleanup_empty_packages(dry)
+    if args.moves_only:
+        return 0
+    print("4) Sửa import và đường dẫn")
     if dry:
         print("  (chạy --apply để biết chính xác file nào đổi)")
     else:
         changed = apply_rewrites(dry)
         print(f"  {len(changed)} file đổi nội dung")
-    print("4) Dọn package rỗng")
-    cleanup_empty_packages(dry)
     print("5) pytest")
     set_pytest_pythonpath(dry)
     return 0
