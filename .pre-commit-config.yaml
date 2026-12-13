@@ -30,6 +30,11 @@ repos:
       - id: ruff
         # --fix: tự sửa lỗi linter, --select I: tự động sắp xếp import giống isort
         args: ["--fix", "--select", "I", "--exit-zero"]
+      # Rule mặc định của Ruff — chỉ báo, chưa chặn commit (REFACTOR_PLAN GĐ0)
+      - id: ruff
+        alias: ruff-report
+        name: ruff (chỉ báo)
+        args: ["--exit-zero"]
 
   # Type checking — disabled locally, runs in CI only
   # - repo: https://github.com/pre-commit/mirrors-mypy
