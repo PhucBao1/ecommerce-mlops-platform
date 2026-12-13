@@ -4,7 +4,7 @@
 
 ## 1. Hiện trạng (từ code)
 - `.env` + `config/dev.env`; `ADMIN_API_KEY` dùng chung; CI deploy dùng GitHub OIDC → AWS (tốt, giữ nguyên).
-- Rủi ro: API key LLM trong `.env` của nhiều service; Postgres dùng user chung; **mật khẩu MinIO viết cứng trong `src/crawler/spiders/main.py`** (giá trị dev, nhưng mẫu xấu) — crawler Tiki sẽ bị gỡ theo ADR-0012 (nợ T7); nếu giữ lại thì đọc từ biến môi trường. Spark Thrift chạy `auth: NONE` và catalog Iceberg dùng mật khẩu mặc định trong compose → chỉ mạng nội bộ (nợ T5).
+- Rủi ro: API key LLM trong `.env` của nhiều service; Postgres dùng user chung; ~~mật khẩu MinIO viết cứng trong `src/crawler/spiders/main.py`~~ — đã gỡ cùng crawler Tiki (13/12/2026; giá trị dev `password`, vẫn còn trong lịch sử git). Spark Thrift chạy `auth: NONE` và catalog Iceberg dùng mật khẩu mặc định trong compose → chỉ mạng nội bộ (nợ T5).
 
 ## 2. Quy tắc
 | Loại bí mật | Local (Compose) | EC2 / cloud | Ai đọc |
@@ -30,5 +30,5 @@
 | agent (token ủy quyền) | scope theo `delegation` | scope theo `delegation` (seller) | đọc Gold (data agent) | Hạn ngắn (≤ 15 phút), làm mới qua identity |
 
 ## 4. Truy cập máy chủ
-- EC2: chỉ SSM Session Manager, không mở SSH ra internet (giữ theo Terraform hiện tại). `scripts/deploy_ec2.sh` (SSH + copy `.env`) trái quy tắc này → xóa (design doc `repo-restructure`).
+- EC2: chỉ SSM Session Manager, không mở SSH ra internet (giữ theo Terraform hiện tại). `scripts/deploy_ec2.sh` (SSH + copy `.env`) trái quy tắc này → đã xóa 13/12/2026 (design doc `repo-restructure`).
 - Grafana, Kafka UI, Airflow, MLflow, Keycloak admin: chỉ qua Traefik với xác thực, không expose trực tiếp.

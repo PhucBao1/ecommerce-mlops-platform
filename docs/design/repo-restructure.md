@@ -50,13 +50,13 @@ Tên thư mục Python dùng gạch dưới (`cart_order`), tên service/contain
 | 4 | `packages/` chỉ có `ecom_common` | Thêm `ecom_events` | EVENT_GUIDELINES |
 | 5 | Python 3.10 | Giữ; ghi rõ trong getting-started | Tránh đổi hai thứ cùng lúc |
 | 6 | Không có `frontend/` | Thêm; CI riêng | ADR-0010 |
-| 7 | `src/crawler/` (Scrapy Tiki), DAG `tiki_crawl`, `scripts/crawl_tiki_policies.py`, model dbt `stg_products`/`stg_comments` dựa trên Tiki | **Gỡ** (GĐ0: tắt DAG; GĐ2: không dời sang cấu trúc mới, xóa khỏi repo; dữ liệu Tiki trong lakehouse xóa) | ADR-0012 bỏ Tiki; nợ T7 |
+| 7 | `src/crawler/` (Scrapy Tiki), DAG `tiki_crawl`, `scripts/crawl_tiki_policies.py`, model dbt `stg_products`/`stg_comments` dựa trên Tiki | **Gỡ** — đã xóa crawler, `Dockerfile.crawler`, script crawl chính sách (13/12/2026, PR riêng trước GĐ2); khối crawl chết trong DAG gỡ ở GĐ0. **Còn:** model dbt `stg_products`/`stg_comments` (thay khi làm data-foundation), dữ liệu Tiki trong lakehouse | ADR-0012 bỏ Tiki; nợ T7 |
 | 8 | `pipelines/` chưa có nguồn Amazon/ViSpamReviews | Thêm `pipelines/ingest/{amazon,rees46,vispam}`, `pipelines/translate/` | data-foundation |
 
 ### 4.3 Thứ tự PR trong lát 0
 1. GĐ0 REFACTOR_PLAN (dọn dẹp, sửa 2 bug đường dẫn, Makefile tối thiểu)
 2. GĐ1 `ecom_common` (thêm module `auth` xác minh JWT — rỗng logic tới khi identity xong)
-3. GĐ2 big move (gồm xóa `deploy_ec2.sh`)
+3. Gỡ Tiki + xóa `deploy_ec2.sh` (PR riêng, đã làm 13/12/2026), rồi GĐ2 big move
 4. `ecom_events` skeleton → design doc `events-and-outbox`
 5. `compose-and-gateway` → `identity-and-auth` → `llm-gateway` → `frontend-foundation`
 6. GĐ3–GĐ4 (tách file lớn, uv workspace) chạy song song với 5 khi không chạm cùng file

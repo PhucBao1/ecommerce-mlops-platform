@@ -621,7 +621,7 @@ Mức component/code không vẽ: chi tiết nằm trong design doc từng servi
 | T4 | Nợ: `cost_guard.py` tự viết | Trùng với gateway | Bỏ sau ADR-0007 |
 | T5 | Nợ: Spark Thrift `auth: NONE`, mật khẩu catalog Iceberg mặc định `password` | Ai vào được mạng nội bộ là đọc/ghi được lakehouse | Không expose; data agent dùng bản sao Postgres chỉ đọc ([data-agent](../design/data-agent.md)) |
 | T6 | Nợ: `dim_customer` (Gold) chứa `customer_name` thật từ Tiki | Lộ PII qua BI/data agent | Hết khi dựng lại Gold từ nguồn mới (ADR-0012); cho tới lúc đó bỏ cột ở dbt ([data-agent](../design/data-agent.md) 4.2) |
-| T7 | Nợ: crawler Tiki (`src/crawler/`), DAG `tiki_crawl`, model dbt dựa trên Tiki không còn dùng | Mã chết, mật khẩu MinIO viết cứng | Gỡ ở GĐ0/GĐ2 ([repo-restructure](../design/repo-restructure.md)) |
+| T7 | Nợ: crawler Tiki (`src/crawler/`), DAG `tiki_crawl`, model dbt dựa trên Tiki không còn dùng | Mã chết, mật khẩu MinIO viết cứng | Crawler + script đã gỡ 13/12/2026; còn model dbt Tiki ([repo-restructure](../design/repo-restructure.md)) |
 
 ---
 
