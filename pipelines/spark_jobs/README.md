@@ -280,5 +280,5 @@ spark.sql("CREATE DATABASE IF NOT EXISTS lakehouse.gold")
 **Airflow DAG fail ở `dbt_run` sau khi Spark thành công**
 dbt không thấy Silver table mới — dbt đọc qua Spark Thrift Server (port 10000). Kiểm tra Thrift Server đang chạy:
 ```bash
-docker compose -f deploy/compose/infra.yml ps spark-thrift
+docker compose --env-file .env -f deploy/compose/compose.yml --profile '*' ps spark-thrift
 ```

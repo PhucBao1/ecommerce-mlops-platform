@@ -48,7 +48,7 @@ jobs:
         run: aws s3 sync s3://ecommerce-mlops-lakehouse/model_artifacts/ artifacts/
 
       # ─── Build tất cả 5 image tự build (bản gốc chỉ có 3, thiếu recsys-consumer/
-      # recsys-producer dù deploy/compose/app.yml có 2 service này) ──────────────
+      # recsys-producer dù deploy/compose/ai.yml có 2 service này) ──────────────
       - name: Build RecSys API
         run: docker build -f services/recsys/Dockerfile -t recsys-api:${{ github.sha }} .
 
@@ -168,8 +168,8 @@ jobs:
               "git pull --ff-only",
               "aws ecr get-login-password --region '"$REGION"' | docker login --username AWS --password-stdin '"$REGISTRY"'",
               "export ECR_REGISTRY='"$REGISTRY"'",
-              "docker compose --env-file .env.aws -f deploy/compose/app.yml pull",
-              "docker compose --env-file .env.aws -f deploy/compose/app.yml up -d --remove-orphans"
+              "docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile ai pull",
+              "docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile ai up -d"
             ]' \
             --output text --query 'Command.CommandId')
 

@@ -325,4 +325,4 @@ volumes:
 networks:
   data-network:
     external: true
-    name: my_shared_network
+    name: ecom

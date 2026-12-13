@@ -5,7 +5,7 @@ FROM python:3.10-slim
 # CUDA runtime cần thiết, chỉ cần host có NVIDIA driver + nvidia-container-toolkit
 # (đã có sẵn trên GPU instance qua user_data.sh.tpl) và chạy với `docker run --gpus all`.
 # Dùng để benchmark GPU vs CPU cho recsys-api (Two-Tower/SASRec) — KHÔNG dùng cho
-# production (deploy/compose/app.yml vẫn build từ Dockerfile gốc, bản CPU).
+# production (deploy/compose/ai.yml vẫn build từ Dockerfile gốc, bản CPU).
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     gettext-base \

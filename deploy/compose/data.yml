@@ -1,0 +1,407 @@
+# Profile data — Spark + Iceberg, MinIO, Airflow, dbt, MLflow, Metabase, Kafka Connect.
+# Postgres riêng của Airflow/MLflow chỉ chạy với profile local-db (trên AWS dùng RDS):
+#   make up PROFILES="data local-db"
+
+x-airflow-common:
+  &airflow-common
+  # pull_policy mặc định "missing" — pull từ ECR nếu chưa có local, build tay
+  # nếu muốn ép build lại (docker compose build airflow-init)
+  build:
+    context: ../..
+    dockerfile: pipelines/airflow/Dockerfile
+    args:
+      DOCKER_GID: 984
+  image: ${ECR_REGISTRY:-ecommerce-local}/airflow:latest
+  profiles: [data]
+  environment:
+    &airflow-common-env
+    # ĐỔI SANG LOCAL EXECUTOR CHO NHẸ
+    PATH: "/home/airflow/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_AIRFLOW_USER}:${POSTGRES_AIRFLOW_PASSWORD}@${POSTGRES_AIRFLOW_HOST:-airflow-postgres}/${POSTGRES_AIRFLOW_DB}
+    AIRFLOW__CORE__FERNET_KEY: ''
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
+    AIRFLOW_CONFIG: '/opt/airflow/config/airflow.cfg'
+    # DAG dùng để dựng đúng tên image SPARK_IMAGE/DBT_IMAGE cho DockerOperator —
+    # xem pipelines/airflow/dags/ecommerce_pipeline.py
+    ECR_REGISTRY: ${ECR_REGISTRY:-}
+    # Network cho container DockerOperator tạo ra (trùng network "ecom" của compose)
+    DOCKER_NETWORK: ecom
+    POSTGRES_ICEBERG_HOST: ${POSTGRES_ICEBERG_HOST:-postgres-catalog}
+    POSTGRES_ICEBERG_PORT: ${POSTGRES_ICEBERG_PORT:-5432}
+    POSTGRES_ICEBERG_USER: ${POSTGRES_ICEBERG_USER:-admin}
+    POSTGRES_ICEBERG_PASSWORD: ${POSTGRES_ICEBERG_PASSWORD:-password}
+    POSTGRES_ICEBERG_DB: ${POSTGRES_ICEBERG_DB:-iceberg_metadata}
+    AIRFLOW_VAR_CATALOG_WAREHOUSE: ${CATALOG_WAREHOUSE:-s3a://warehouse/}
+    AIRFLOW_VAR_S3_ENDPOINT_URL: ${S3_ENDPOINT_URL-http://minio:9000}
+    AIRFLOW_VAR_AWS_REGION: ${AWS_REGION:-ap-southeast-1}
+  volumes:
+    - ${AIRFLOW_PROJ_DIR:-../..}/pipelines/airflow/dags:/opt/airflow/dags
+    - ${AIRFLOW_PROJ_DIR:-../..}/pipelines/airflow/logs:/opt/airflow/logs
+    - ${AIRFLOW_PROJ_DIR:-../..}/pipelines/airflow/config:/opt/airflow/config
+    - ${AIRFLOW_PROJ_DIR:-../..}/pipelines/airflow/plugins:/opt/airflow/plugins
+    - /var/run/docker.sock:/var/run/docker.sock
+  user: "50000:984"
+  group_add:
+    - ${DOCKER_GID:-984}
+  # Không depends_on postgres:condition:service_healthy — airflow-init tự chờ DB
+  # bằng pg_isready trước khi migrate, webserver/scheduler chỉ chờ airflow-init
+  # xong. Chạy được cả local (airflow-postgres, profile local-db) lẫn AWS (RDS).
+  depends_on:
+    &airflow-common-depends-on {}
+
+services:
+  # --------------------------------------------------------
+  # SPARK-ICEBERG
+  # --------------------------------------------------------
+  spark-iceberg:
+    container_name: spark-iceberg_b
+    image: ${ECR_REGISTRY:-ecommerce-local}/spark:latest
+    build:
+      context: ../..
+      dockerfile: pipelines/spark_jobs/Dockerfile
+    profiles: [data]
+    depends_on:
+      - postgres-catalog
+      - minio
+    volumes:
+      - ../../pipelines/spark_jobs/notebooks:/opt/workspace/notebooks
+    environment:
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_REGION=${AWS_REGION}
+      - CATALOG_WAREHOUSE=s3a://warehouse/
+      - CATALOG_IO__IMPL=org.apache.iceberg.aws.s3.S3FileIO
+      - CATALOG_S3_ENDPOINT=http://minio:9000
+      - CATALOG_S3_PATH_STYLE_ACCESS=true
+      - spark.sql.defaultCatalog=lakehouse
+      # Spark performance tuning — override without rebuilding image
+      - SPARK_EXECUTOR_MEMORY=2g        # RAM per executor (increase for large joins)
+      - SPARK_DRIVER_MEMORY=1g          # RAM for driver process
+      - SPARK_SHUFFLE_PARTITIONS=8      # dev=8 keeps jobs fast; prod set to 200
+      - SPARK_BROADCAST_THRESHOLD=52428800  # 50MB: tables smaller than this → broadcast join
+    labels:
+      # Jupyter notebook (8888); Spark UI 8080 xem qua ports.dev.yml nếu cần
+      - traefik.enable=true
+      - traefik.http.routers.notebook.rule=Host(`notebook.${DOMAIN:-localhost}`)
+      - traefik.http.routers.notebook.middlewares=admin-auth@file
+      - traefik.http.services.notebook.loadbalancer.server.port=8888
+
+  spark-thrift:
+    image: ${ECR_REGISTRY:-ecommerce-local}/spark:latest
+    build:
+      context: ../..
+      dockerfile: pipelines/spark_jobs/Dockerfile
+    container_name: spark-dbt-thrift
+    profiles: [data]
+    volumes:
+      - ../../pipelines/spark_jobs/src:/opt/workspace/src
+      - ../../pipelines/spark_jobs/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf
+    environment:
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_REGION=${AWS_REGION}
+      - CATALOG_WAREHOUSE=${CATALOG_WAREHOUSE:-s3a://warehouse/}
+      - CATALOG_IO__IMPL=org.apache.iceberg.aws.s3.S3FileIO
+      - CATALOG_S3_PATH_STYLE_ACCESS=true
+      - spark.sql.defaultCatalog=lakehouse
+      # spark-defaults.conf (baked vào image) hardcode postgres-catalog/minio cho
+      # local dev — override qua --conf command-line (ưu tiên cao hơn file) để
+      # dùng đúng RDS + S3 thật trên AWS. Default = giữ nguyên giá trị cũ, không
+      # đổi behavior local dev khi không set qua --env-file .env.aws.
+      - POSTGRES_ICEBERG_HOST=${POSTGRES_ICEBERG_HOST:-postgres-catalog}
+      - POSTGRES_ICEBERG_PORT=${POSTGRES_ICEBERG_PORT:-5432}
+      - POSTGRES_ICEBERG_USER=${POSTGRES_ICEBERG_USER:-admin}
+      - POSTGRES_ICEBERG_PASSWORD=${POSTGRES_ICEBERG_PASSWORD:-password}
+      - POSTGRES_ICEBERG_DB=${POSTGRES_ICEBERG_DB:-iceberg_metadata}
+      - S3A_ENDPOINT=${S3A_ENDPOINT:-http://minio:9000}
+      - ICEBERG_S3_ENDPOINT=${ICEBERG_S3_ENDPOINT:-http://minio:9000}
+      - S3_CREDENTIALS_PROVIDER=${S3_CREDENTIALS_PROVIDER:-org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider}
+    command: >
+      bash -c "/opt/spark/sbin/start-thriftserver.sh
+      --packages org.apache.iceberg:iceberg-spark-runtime-3.4_2.12:1.4.3,org.apache.iceberg:iceberg-aws-bundle:1.4.3
+      --conf spark.sql.catalog.lakehouse.uri=jdbc:postgresql://\$POSTGRES_ICEBERG_HOST:\$POSTGRES_ICEBERG_PORT/\$POSTGRES_ICEBERG_DB
+      --conf spark.sql.catalog.lakehouse.jdbc.user=\$POSTGRES_ICEBERG_USER
+      --conf spark.sql.catalog.lakehouse.jdbc.password=\$POSTGRES_ICEBERG_PASSWORD
+      --conf spark.sql.catalog.lakehouse.warehouse=\$CATALOG_WAREHOUSE
+      --conf spark.sql.catalog.lakehouse.s3.endpoint=\$ICEBERG_S3_ENDPOINT
+      --conf spark.hadoop.fs.s3a.endpoint=\$S3A_ENDPOINT
+      --conf spark.hadoop.fs.s3a.aws.credentials.provider=\$S3_CREDENTIALS_PROVIDER
+      --conf spark.hadoop.fs.s3a.access.key=\${AWS_ACCESS_KEY_ID:-admin}
+      --conf spark.hadoop.fs.s3a.secret.key=\${AWS_SECRET_ACCESS_KEY:-password}
+      && tail -f /opt/spark/logs/*"
+    restart: unless-stopped
+
+  # Postgres của Iceberg JDBC catalog (giữ riêng theo ADR-0008)
+  postgres-catalog:
+    image: postgres:15
+    container_name: postgres-catalog
+    profiles: [data]
+    environment:
+      - POSTGRES_USER=${POSTGRES_ICEBERG_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_ICEBERG_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_ICEBERG_DB}
+    volumes:
+      - ../../data/postgres:/var/lib/postgresql/data
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: pgadmin
+    profiles: [dev]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.pgadmin.rule=Host(`pgadmin.${DOMAIN:-localhost}`)
+      - traefik.http.services.pgadmin.loadbalancer.server.port=80
+
+  # --------------------------------------------------------
+  # MINIO - S3
+  # --------------------------------------------------------
+  minio:
+    image: minio/minio
+    container_name: minio_b
+    profiles: [data]
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+      - MINIO_DOMAIN=minio
+      # Webhook notification: fires POST to agent-api when file uploaded to kb-docs/
+      # agent-api then triggers Airflow DAG kb_reindex_pipeline (or direct reindex)
+      - MINIO_NOTIFY_WEBHOOK_ENABLE_1=on
+      - MINIO_NOTIFY_WEBHOOK_ENDPOINT_1=http://agent-api:8003/admin/kb/reindex-webhook
+      # /admin/* giờ yêu cầu auth. MinIO gửi token qua header
+      # Authorization; agent-api chấp nhận cả header này lẫn X-API-Key.
+      - MINIO_NOTIFY_WEBHOOK_AUTH_TOKEN_1=${ADMIN_API_KEY:?ADMIN_API_KEY chưa được set}
+    volumes:
+      - ../../data/warehouse:/data
+    networks:
+      default:
+        aliases:
+          - warehouse.minio
+    labels:
+      # Console (9001) có đăng nhập riêng; S3 API (9000) qua s3.localhost — tự xác thực bằng chữ ký S3
+      - traefik.enable=true
+      - traefik.http.routers.minio.rule=Host(`minio.${DOMAIN:-localhost}`)
+      - traefik.http.routers.minio.service=minio
+      - traefik.http.services.minio.loadbalancer.server.port=9001
+      - traefik.http.routers.s3.rule=Host(`s3.${DOMAIN:-localhost}`)
+      - traefik.http.routers.s3.service=s3
+      - traefik.http.services.s3.loadbalancer.server.port=9000
+    command: ["server", "/data", "--console-address", ":9001"]
+
+  mc:
+    depends_on:
+      - minio
+    image: minio/mc
+    container_name: mc_b
+    profiles: [data]
+    environment:
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD}
+      - AWS_REGION=us-east-1
+    entrypoint: |
+      /bin/sh -c "
+      until (/usr/bin/mc alias set minio http://minio:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD}) do echo '...waiting...' && sleep 1; done;
+      /usr/bin/mc mb --ignore-existing minio/warehouse;
+      /usr/bin/mc policy set public minio/warehouse;
+      /usr/bin/mc event add minio/warehouse arn:minio:sqs::1:webhook --event put --prefix kb-docs/ || true;
+      tail -f /dev/null
+      "
+
+  connect:
+    image: confluentinc/cp-kafka-connect:8.2.0
+    hostname: connect
+    container_name: recsys_connect
+    profiles: [data]
+    depends_on:
+      broker:
+        condition: service_healthy
+      schema-registry:
+        condition: service_healthy
+    environment:
+      CONNECT_BOOTSTRAP_SERVERS: 'broker:29092'
+      CONNECT_REST_ADVERTISED_HOST_NAME: connect
+      CONNECT_REST_PORT: 8083
+      CONNECT_GROUP_ID: compose-connect-group
+      CONNECT_CONFIG_STORAGE_TOPIC: docker-connect-configs
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_FLUSH_INTERVAL_MS: 10000
+      CONNECT_OFFSET_STORAGE_TOPIC: docker-connect-offsets
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_TOPIC: docker-connect-status
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_KEY_CONVERTER: org.apache.kafka.connect.storage.StringConverter
+      CONNECT_VALUE_CONVERTER: io.confluent.connect.avro.AvroConverter
+      CONNECT_VALUE_CONVERTER_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      CONNECT_PLUGIN_PATH: "/usr/share/java,/usr/share/confluent-hub-components"
+    command:
+      - bash
+      - -c
+      - |
+        echo "Đang cài đặt S3 Sink Connector cho MinIO..."
+        confluent-hub install --no-prompt confluentinc/kafka-connect-s3:latest
+        echo "Khởi động Kafka Connect..."
+        /etc/confluent/docker/run
+
+  metabase:
+    image: metabase/metabase:latest
+    container_name: metabase
+    profiles: [data]
+    environment:
+      - MB_DB_TYPE=postgres
+      - MB_DB_DBNAME=${MB_DB_NAME}
+      - MB_DB_PORT=${MB_DB_PORT}
+      - MB_DB_USER=${MB_DB_USER}
+      - MB_DB_PASS=${MB_DB_PASS}
+      - MB_DB_HOST=${MB_DB_HOST}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.metabase.rule=Host(`metabase.${DOMAIN:-localhost}`)
+      - traefik.http.routers.metabase.middlewares=admin-auth@file
+      - traefik.http.services.metabase.loadbalancer.server.port=3000
+
+  # --------------------------------------------------------
+  # AIRFLOW + DBT
+  # --------------------------------------------------------
+  airflow-postgres:
+    image: postgres:13
+    profiles: ["local-db"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_AIRFLOW_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_AIRFLOW_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_AIRFLOW_DB}
+    volumes:
+      - ../../data/airflow:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_AIRFLOW_USER}"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+    restart: always
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.airflow.rule=Host(`airflow.${DOMAIN:-localhost}`)
+      - traefik.http.services.airflow.loadbalancer.server.port=8080
+    restart: always
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        echo "1. Creating directories as ROOT..."
+        mkdir -v -p /opt/airflow/{logs,dags,plugins,config}
+
+        echo "2. Setting correct ownership to airflow user (UID 50000)..."
+        chown -R 50000:0 /opt/airflow/
+
+        echo "2.5. Waiting for Postgres (${POSTGRES_AIRFLOW_HOST:-airflow-postgres}) to be ready..."
+        until pg_isready -h "${POSTGRES_AIRFLOW_HOST:-airflow-postgres}" -U "${POSTGRES_AIRFLOW_USER}"; do
+          echo "Postgres chưa sẵn sàng, thử lại sau 2s..."
+          sleep 2
+        done
+
+        echo "3. Initializing Database as AIRFLOW user..."
+        # Dùng su để chuyển quyền và gọi đường dẫn tuyệt đối của airflow
+        su airflow -c "/home/airflow/.local/bin/airflow db migrate"
+
+        echo "4. Creating Admin user..."
+        su airflow -c "/home/airflow/.local/bin/airflow users create --username ${POSTGRES_AIRFLOW_USER} --password ${POSTGRES_AIRFLOW_PASSWORD} --firstname Admin --lastname User --role Admin --email admin@example.com || true"
+
+        echo "Init completed successfully!"
+    environment:
+      <<: *airflow-common-env
+    user: "0:0"
+
+  dbt:
+    build:
+      context: ../..
+      dockerfile: pipelines/dbt/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/dbt:latest
+    container_name: ecommerce_dbt
+    profiles: [data]
+    volumes:
+      - ../../pipelines/dbt:/opt/workspace/dbt_project
+    working_dir: /opt/workspace/dbt_project
+    environment:
+      - DBT_PROFILES_DIR=/root/.dbt
+
+  # --------------------------------------------------------
+  # MLFLOW
+  # --------------------------------------------------------
+  # Postgres tự host cho MLflow — chỉ local dev (profile local-db).
+  # Trên AWS, POSTGRES_MLFLOW_HOST trỏ sang RDS (xem secrets.tf).
+  mlflow-postgres:
+    image: postgres:15
+    container_name: mlflow-postgres
+    profiles: ["local-db"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_MLFLOW_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_MLFLOW_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_MLFLOW_DB}
+    volumes:
+      - mlflow-postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.12.1
+    container_name: mlflow
+    profiles: [data]
+    command: >
+      /bin/bash -c "
+      pip install --no-cache-dir psycopg2-binary boto3 &&
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri postgresql://${POSTGRES_MLFLOW_USER}:${POSTGRES_MLFLOW_PASSWORD}@${POSTGRES_MLFLOW_HOST:-mlflow-postgres}:5432/${POSTGRES_MLFLOW_DB}
+      --artifacts-destination s3://${MLFLOW_ARTIFACT_BUCKET:-mlflow}/
+      --serve-artifacts
+      "
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      MLFLOW_S3_ENDPOINT_URL: ${MLFLOW_S3_ENDPOINT_URL}
+    # Không depends_on mlflow-postgres — trên AWS RDS luôn sẵn sàng; local mlflow tự retry
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.mlflow.rule=Host(`mlflow.${DOMAIN:-localhost}`)
+      - traefik.http.routers.mlflow.middlewares=admin-auth@file
+      - traefik.http.services.mlflow.loadbalancer.server.port=5000
+    restart: unless-stopped
+
+volumes:
+  mlflow-postgres:

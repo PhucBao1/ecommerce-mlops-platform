@@ -295,11 +295,11 @@ Mỗi turn lưu:
 
 ```bash
 # Ollama backend (local, miễn phí)
-docker compose -f deploy/compose/app.yml --profile agent up agent-api
+docker compose --env-file .env -f deploy/compose/compose.yml --profile ai --profile agent up agent-api
 
 # Claude backend (cần API key)
 AGENT_LLM_BACKEND=claude ANTHROPIC_API_KEY=sk-... \
-  docker compose -f deploy/compose/app.yml --profile agent up agent-api
+  docker compose --env-file .env -f deploy/compose/compose.yml --profile ai --profile agent up agent-api
 ```
 
 Swagger UI: `http://localhost:8003/docs`

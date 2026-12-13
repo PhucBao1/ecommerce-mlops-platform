@@ -1,0 +1,10 @@
+# Profile llm-local — Ollama chạy model trên máy (agent-api AGENT_LLM_BACKEND=ollama).
+# Sẽ đứng sau llm-gateway (LiteLLM) khi có design doc llm-gateway.
+
+services:
+  ollama:
+    image: ollama/ollama:0.3.14
+    container_name: ollama
+    profiles: [llm-local]
+    volumes:
+      - ../../model_cache/ollama:/root/.ollama

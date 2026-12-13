@@ -1,0 +1,33 @@
+name: CI - Compose config
+
+# `docker compose config` cho từng tổ hợp profile chính + 2 file override
+# (design doc compose-and-gateway mục 6). Chỉ chạy khi đổi compose/Traefik.
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - "deploy/compose/**"
+      - "deploy/traefik/**"
+      - "Makefile"
+      - ".env.example"
+      - ".github/workflows/ci_compose.yml"
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - "deploy/compose/**"
+      - "deploy/traefik/**"
+      - "Makefile"
+      - ".env.example"
+      - ".github/workflows/ci_compose.yml"
+
+jobs:
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Docker Compose version (include cần ≥ 2.20)
+        run: docker compose version
+
+      - name: Check profile combinations
+        run: make compose-check ENV_FILE=.env.example

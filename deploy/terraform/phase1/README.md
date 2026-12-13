@@ -297,24 +297,28 @@ aws ecr get-login-password --region ap-southeast-1 | docker login --username AWS
 
 # CHỈ pull đúng service cần cho AWS — bỏ minio/mc/postgres-catalog/pgadmin/
 # metabase (đã thay bằng S3/RDS thật, còn khai báo trong file nhưng không cần chạy)
-docker compose --env-file .env.aws -f deploy/compose/infra.yml pull broker schema-registry redis qdrant spark-thrift
-docker compose --env-file .env.aws -f deploy/compose/infra.yml up -d broker schema-registry redis qdrant spark-thrift
+docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile ai --profile data pull broker schema-registry redis qdrant spark-thrift
+docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile ai --profile data up -d broker schema-registry redis qdrant spark-thrift
 
-docker compose --env-file .env.aws -f deploy/compose/app.yml pull
-docker compose --env-file .env.aws -f deploy/compose/app.yml up -d
+docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile ai pull
+docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile ai up -d
 
-docker compose --env-file .env.aws -f deploy/compose/batch.dev.yml pull
-docker compose --env-file .env.aws -f deploy/compose/batch.dev.yml up -d
+docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile data pull
+docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile data up -d
 
-docker compose --env-file .env.aws -f deploy/compose/monitor.yml up -d
+docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile obs up -d
 ```
 
-**Lưu ý:** `ollama` + `agent-api` có `profiles: [agent]` trong
-`deploy/compose/app.yml` → lệnh `up` ở trên **KHÔNG khởi động 2 service này**
-(chủ đích — Ollama CPU không chạy ở Phase 1, đợi Phase 2 trỏ thẳng vLLM). Nếu
-sau này muốn bật `agent-api` sớm hơn (khi chưa có Phase 2), thêm
-`--profile agent` vào lệnh `up` của `deploy/compose/app.yml` (image `agent-api`
+**Lưu ý:** `agent-api` có `profiles: [agent]`, `ollama` có `profiles: [llm-local]`
+(`deploy/compose/ai.yml`, `llm-local.yml`) → lệnh `up` ở trên **KHÔNG khởi động 2 service này**
+(chủ đích — Ollama CPU không chạy ở Phase 1, đợi Phase 2 trỏ thẳng vLLM). Muốn bật
+`agent-api` sớm hơn, thêm `--profile agent` vào lệnh `up` (image `agent-api`
 đã build+push sẵn ở bước 8 dù chưa dùng ngay).
+
+`ports.aws.yml` giữ các cổng Security Group đang mở (8000–8003 công khai; 6379, 4317 trong VPC).
+Công cụ quản trị (Airflow, Grafana, MLflow…) **không** publish cổng riêng nữa — mở qua
+Traefik bằng SSM port forwarding cổng 80, rồi vào `http://airflow.localhost`,
+`http://grafana.localhost`… trên máy mình (`*.localhost` tự trỏ về 127.0.0.1).
 
 ### 10. Verify deploy
 
@@ -322,14 +326,14 @@ sau này muốn bật `agent-api` sớm hơn (khi chưa có Phase 2), thêm
 curl http://$EC2_IP:8001/health   # RecSys API
 curl http://$EC2_IP:8000/health   # Sentiment API (PhoBERT)
 # agent-api KHÔNG chạy ở Phase 1 (profile "agent", đợi Phase 2 trỏ vLLM) — bỏ qua
-# Airflow: http://$EC2_IP:8080 — trigger dag_id "daily_bronze_to_silver_job_2"
+# Airflow: http://airflow.localhost (SSM port forwarding cổng 80) — trigger dag_id "daily_bronze_to_silver_job_2"
 #   (file pipelines/airflow/dags/ecommerce_pipeline.py — DAG "thật" duy nhất được mount,
 #   airflow/dags_staging/ và root dags/ KHÔNG mount, ngoài phạm vi Phase 1) —
 #   NHỚ set Logical date = 2026-05-29 (khớp bước 6), không dùng ngày mặc định.
 #   DAG dùng image SPARK_IMAGE/DBT_IMAGE tự dựng từ biến ECR_REGISTRY (đã set
-#   trong deploy/compose/batch.dev.yml's environment) — không cần sửa gì thêm.
-# Grafana: http://$EC2_IP:3000
-# MLflow:  http://$EC2_IP:5000
+#   trong deploy/compose/data.yml's environment) — không cần sửa gì thêm.
+# Grafana: http://grafana.localhost (qua SSM port forwarding cổng 80, xem bước 9)
+# MLflow:  http://mlflow.localhost
 ```
 
 ---
@@ -384,8 +388,8 @@ GitHub Actions (.github/workflows/docker_build.yml)
     └─ SSM Run Command → EC2:
          git pull --ff-only
          export ECR_REGISTRY=...
-         docker compose --env-file .env.aws -f deploy/compose/app.yml pull
-         docker compose --env-file .env.aws -f deploy/compose/app.yml up -d --remove-orphans
+         docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile ai pull
+         docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile ai up -d --remove-orphans
          (wait + check status)
 ```
 

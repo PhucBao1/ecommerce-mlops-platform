@@ -1,0 +1,206 @@
+# Profile core — không gắn `profiles:` nên luôn chạy.
+# Traefik, Postgres app (ADR-0008), Redis, Kafka, Schema Registry.
+# (Keycloak, identity, llm-gateway thêm ở PR riêng của chúng.)
+
+services:
+  traefik:
+    # ≥ v3.6: tự dò phiên bản Docker API — v3.2 gọi API 1.24, Docker Engine 29 từ chối (< 1.40)
+    image: traefik:v3.6.2
+    container_name: traefik
+    ports:
+      - "80:80"
+    volumes:
+      # read-only: Traefik chỉ đọc label container (THREAT_MODEL, design doc mục 7)
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ../traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ../traefik/dynamic:/etc/traefik/dynamic:ro
+      # Sinh bằng `make traefik-users` từ TRAEFIK_ADMIN_USER/PASSWORD trong .env (gitignore)
+      - ${TRAEFIK_USERS_FILE:-../traefik/users.htpasswd}:/etc/traefik/users.htpasswd:ro
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.traefik.rule=Host(`traefik.${DOMAIN:-localhost}`)
+      - traefik.http.routers.traefik.service=api@internal
+      - traefik.http.routers.traefik.middlewares=admin-auth@file
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Postgres "app" cho service mới — mỗi service một database + user (ADR-0008).
+  # pgvector cho search_db. Postgres của Iceberg catalog, MLflow, Airflow vẫn riêng.
+  postgres-app:
+    image: pgvector/pgvector:0.8.0-pg16
+    container_name: postgres-app
+    environment:
+      POSTGRES_USER: ${POSTGRES_APP_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_APP_ADMIN_PASSWORD:?POSTGRES_APP_ADMIN_PASSWORD chưa được set trong .env}
+      # Mật khẩu từng service; initdb/01-databases.sh đọc các biến *_DB_PASSWORD
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:-}
+      SEARCH_DB_PASSWORD: ${SEARCH_DB_PASSWORD:-}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-}
+      REVIEW_DB_PASSWORD: ${REVIEW_DB_PASSWORD:-}
+      EXPERIMENT_DB_PASSWORD: ${EXPERIMENT_DB_PASSWORD:-}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+      AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD:-}
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD:-}
+    volumes:
+      - postgres-app-data:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    # redis-stack-server = Redis + RediSearch. LangGraph RedisSaver (checkpointer
+    # của agent) đánh index checkpoint qua lệnh FT.*
+    # Là superset của Redis: Feast (db1), memory (db2), rate-limit + cost guard
+    image: redis/redis-stack-server:7.2.0-v11
+    container_name: recsys_redis
+    environment:
+      REDIS_ARGS: >-
+        --requirepass ${REDIS_PASSWORD}
+        --appendonly yes
+        --appendfsync everysec
+        --save 900 1
+        --save 300 10
+        --save 60 10000
+        --maxmemory 512mb
+        --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Kafka KRaft 1 broker (dev + EC2). Listener PLAINTEXT_HOST chỉ dùng khi có ports.dev.yml.
+  broker:
+    image: confluentinc/cp-kafka:8.2.0
+    hostname: broker
+    container_name: recsys_broker
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT'
+      KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://broker:29092,PLAINTEXT_HOST://localhost:9092'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_JMX_PORT: 9101
+      KAFKA_JMX_HOSTNAME: localhost
+      KAFKA_PROCESS_ROLES: 'broker,controller'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@broker:29093'
+      KAFKA_LISTENERS: 'PLAINTEXT://broker:29092,CONTROLLER://broker:29093,PLAINTEXT_HOST://0.0.0.0:9092'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      KAFKA_LOG_DIRS: '/var/lib/kafka/data'
+      # Replace CLUSTER_ID with a unique base64 UUID using "bin/kafka-storage.sh random-uuid"
+      # See https://docs.confluent.io/kafka/operations-tools/kafka-tools.html#kafka-storage-sh
+      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
+    volumes:
+      # Named volume tại thư mục dữ liệu của image (thuộc appuser uid 1000). Bind
+      # ../../kafka-data cũ do Docker tạo với chủ root → Kafka không ghi được trên máy mới.
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server broker:29092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:8.2.0
+    hostname: schema-registry
+    container_name: recsys_schema_registry
+    depends_on:
+      broker:
+        condition: service_healthy
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: 'broker:29092'
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8081/subjects > /dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  # --------------------------------------------------------
+  # KAFKA CLUSTER 3 broker KRaft — profile "cluster" (thử nghiệm HA)
+  # Đặt KAFKA_BOOTSTRAP_SERVERS=kafka-1:29092,kafka-2:29092,kafka-3:29092
+  # --------------------------------------------------------
+  kafka-1:
+    image: confluentinc/cp-kafka:8.2.0
+    hostname: kafka-1
+    container_name: recsys_kafka_1
+    profiles: [cluster]
+    environment: &kafka-cluster-env
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:29093,2@kafka-2:29093,3@kafka-3:29093
+      KAFKA_LISTENERS: PLAINTEXT://kafka-1:29092,CONTROLLER://kafka-1:29093,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-1:29092,PLAINTEXT_HOST://kafka-1:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 2
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      CLUSTER_ID: KRaft3BrokerCluster001
+    volumes:
+      - kafka-cluster-1:/tmp/kraft-combined-logs
+
+  kafka-2:
+    image: confluentinc/cp-kafka:8.2.0
+    hostname: kafka-2
+    container_name: recsys_kafka_2
+    profiles: [cluster]
+    environment:
+      <<: *kafka-cluster-env
+      KAFKA_NODE_ID: 2
+      KAFKA_LISTENERS: PLAINTEXT://kafka-2:29092,CONTROLLER://kafka-2:29093,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-2:29092,PLAINTEXT_HOST://kafka-2:9092
+    volumes:
+      - kafka-cluster-2:/tmp/kraft-combined-logs
+
+  kafka-3:
+    image: confluentinc/cp-kafka:8.2.0
+    hostname: kafka-3
+    container_name: recsys_kafka_3
+    profiles: [cluster]
+    environment:
+      <<: *kafka-cluster-env
+      KAFKA_NODE_ID: 3
+      KAFKA_LISTENERS: PLAINTEXT://kafka-3:29092,CONTROLLER://kafka-3:29093,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-3:29092,PLAINTEXT_HOST://kafka-3:9092
+    volumes:
+      - kafka-cluster-3:/tmp/kraft-combined-logs
+
+volumes:
+  postgres-app-data:
+  kafka-data:
+  redis-data:
+  kafka-cluster-1:
+  kafka-cluster-2:
+  kafka-cluster-3:
+
+networks:
+  # Network do compose tạo, tên cố định "ecom" — DockerOperator của Airflow và
+  # batch.prod.yml gắn vào bằng tên này. Không cần `docker network create` tay.
+  default:
+    name: ecom

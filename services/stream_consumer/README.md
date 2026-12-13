@@ -180,7 +180,7 @@ Fix: tăng `MAX_IO_WORKERS` hoặc scale thêm consumer instance.
 **`Feast push timeout` — messages vào DLQ nhiều**
 Redis offline hoặc quá tải. Kiểm tra:
 ```bash
-docker compose -f deploy/compose/infra.yml ps redis
+docker compose --env-file .env -f deploy/compose/compose.yml --profile '*' ps redis
 redis-cli -h localhost ping
 ```
 

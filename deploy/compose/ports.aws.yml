@@ -1,0 +1,23 @@
+# Override cho EC2 Phase 1: giữ đúng các cổng Security Group đang mở
+# (deploy/terraform/phase1/ec2.tf) tới khi có domain + TLS qua Traefik (deploy lát 1).
+#   docker compose --env-file .env.aws -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile ai up -d
+#
+# - 8000–8003: API công khai (SG 0.0.0.0/0)
+# - 6379, 4317: chỉ VPC — replica GPU Phase 2 gọi Redis/Jaeger của host này
+
+services:
+  sentiment-api:
+    ports: ["8000:8000"]
+  recsys-api:
+    ports: ["8001:8001"]
+    environment:
+      # Cổng 8001 mở thẳng → client tự đặt được X-Forwarded-For, không tin header
+      - TRUST_PROXY_HEADERS=false
+  recsys-producer:
+    ports: ["8002:8002"]
+  agent-api:
+    ports: ["8003:8003"]
+  redis:
+    ports: ["6379:6379"]
+  jaeger:
+    ports: ["4317:4317"]

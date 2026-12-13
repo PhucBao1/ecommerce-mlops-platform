@@ -1,0 +1,23 @@
+# Cấu hình tĩnh Traefik (design doc compose-and-gateway 4.2)
+entryPoints:
+  web:
+    address: ":80"
+    # Không khai báo forwardedHeaders.trustedIPs: Traefik bỏ X-Forwarded-* do client
+    # gửi và tự ghi IP thật → recsys (TRUST_PROXY_HEADERS=true) rate limit đúng IP.
+
+providers:
+  docker:
+    exposedByDefault: false   # chỉ container có label traefik.enable=true
+    network: ecom
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+api:
+  dashboard: true             # chỉ qua router traefik.localhost có admin-auth
+
+ping: {}                      # cho healthcheck `traefik healthcheck --ping`
+
+log:
+  level: INFO
+accessLog: {}

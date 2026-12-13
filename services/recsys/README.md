@@ -259,11 +259,11 @@ Khi nhận SIGTERM:
 ## Chạy local
 
 ```bash
-docker compose -f deploy/compose/app.yml up recsys-api
+docker compose --env-file .env -f deploy/compose/compose.yml --profile ai up recsys-api
 # LightGCN
-RETRIEVAL_BACKEND=lightgcn docker compose -f deploy/compose/app.yml up recsys-api
+RETRIEVAL_BACKEND=lightgcn docker compose --env-file .env -f deploy/compose/compose.yml --profile ai up recsys-api
 # Qdrant
-VECTOR_STORE_BACKEND=qdrant docker compose -f deploy/compose/app.yml up recsys-api
+VECTOR_STORE_BACKEND=qdrant docker compose --env-file .env -f deploy/compose/compose.yml --profile ai up recsys-api
 ```
 
 Swagger UI: `http://localhost:8001/docs`

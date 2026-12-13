@@ -97,7 +97,7 @@ Compose file nằm trong `deploy/compose/`, nên luôn truyền `--env-file .env
 producer accepts new review events and publishes them onto Kafka.
 
 ```bash
-docker compose --env-file .env -f deploy/compose/infra.yml up -d
+make up PROFILES="data local-db"   # Spark, MinIO, Airflow... (xem docs/tutorials/getting-started.md)
 curl -X POST http://localhost:8002/api/v1/reviews \
   -H "Content-Type: application/json" \
   -d '{"customer_id": "CUST_1001", "product_id": "PROD_25", "comment": "Sản phẩm rất tốt", "rating": 5, "purchased_at": "2026-01-01T12:00:00Z"}'
@@ -127,7 +127,7 @@ inference, the full dbt run (deps/staging/mart/snapshot/test), a drift check, an
 a conditional retrain trigger.
 
 ```bash
-docker compose --env-file .env -f deploy/compose/batch.dev.yml up -d   # Airflow UI :8080
+make up PROFILES="data local-db"   # Airflow UI http://airflow.localhost
 ```
 
 ![Airflow DAG — real run](docs/image/Airflow.png)
@@ -185,9 +185,8 @@ hyperparameter search (`tune_optuna.py`).
 ```bash
 git clone https://github.com/PhucBao1/Ecommerce.git
 cd Ecommerce
-docker network create my_shared_network
 cp .env.example .env
-docker compose --env-file .env -f deploy/compose/app.yml up -d
+make up PROFILES="ai"   # API: http://api.localhost/{recsys,nlp,agent,stream-producer}/...
 ```
 
 | Service | Port | Health check |
@@ -234,7 +233,7 @@ behind Nginx load-balancing.
 
 ```bash
 AGENT_LLM_BACKEND=vllm VLLM_URL=http://<vllm-host>:8000/v1 \
-  docker compose --env-file .env -f deploy/compose/app.yml --profile agent up -d
+  make up PROFILES="ai agent llm-local"
 curl -X POST http://localhost:8003/admin/kb/reindex     # build RAG index
 curl -X POST http://localhost:8003/chat/stream \
   -H "Content-Type: application/json" \
@@ -306,7 +305,7 @@ remotely through **AWS SSM** Run Command.
 ## IX. Observability — Prometheus, Grafana, Jaeger
 
 ```bash
-docker compose --env-file .env -f deploy/compose/monitor.yml up -d     # Prometheus :9090, Grafana :3000
+make up PROFILES="obs"     # http://prometheus.localhost, http://grafana.localhost
 ```
 
 | Metric | Label | Description |
