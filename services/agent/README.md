@@ -27,11 +27,12 @@ main.py
   │     └── Redis                      — cache answers by cosine similarity
   ├── tracing.py                       — OTel TracerProvider + Prometheus metrics
   ├── security.py                      — auth /admin/* (fail-CLOSED) + rate limit theo IP
+  ├── ecom_common.auth                 — JWT Keycloak cho /chat/stream, /feedback (customer_id = sub)
   ├── cost_guard.py                    — budget/user/ngày + circuit breaker toàn cục
   ├── graph.py (build_graph)           — LangGraph StateGraph, 7 node:
   │     │                                summarize → router →
   │     │                                (kb_search|product_search|recommend|agent) ↔ tools
-  │     │                                checkpointer: RedisSaver (thread_id=customer_id)
+  │     │                                checkpointer: RedisSaver (thread_id=customer_id=sub của JWT)
   │     ├── prompt_registry.py         — get_active_prompt() đọc lúc RUNTIME (hot-swap)
   │     └── tools.py                   — search_products, get_recommendations,
   │                                      filter_by_price, get_product_detail, search_kb
@@ -102,9 +103,32 @@ curl -X POST http://localhost:8003/chat \
 
 ### `POST /chat/stream`
 
-Streaming response (Server-Sent Events).
+Streaming response (Server-Sent Events). **Cần `Authorization: Bearer <JWT>`** do Keycloak cấp (realm `ecom`, `aud` chứa `agent-buyer`) — US-0.4.
+
+| Field | Type | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `message` | str | ✅ | Câu hỏi của user |
+| `customer_id` | str | ❌ | **Bị bỏ qua.** Danh tính = `sub` của token (lịch sử, sở thích, budget, thread LangGraph, gợi ý cá nhân hoá). Giữ field để client cũ không lỗi 422 |
+
+Thiếu token → 401 `UNAUTHENTICATED`; token sai chữ ký / `aud` / hết hạn → 401 `INVALID_TOKEN` (problem details, API_GUIDELINES mục 4).
+
+```bash
+set -a; . ./.env; set +a
+TOKEN=$(curl -s -d client_id=dev-cli -d grant_type=password -d username=buyer1 \
+  -d password=$KC_DEV_USER_PASSWORD http://auth.localhost/realms/ecom/protocol/openid-connect/token | jq -r .access_token)
+curl -N http://api.localhost/agent/chat/stream -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"message": "Gợi ý cho tui vài sản phẩm"}'
+```
 
 **Response:** `text/event-stream`, mỗi dòng là một token.
+
+### `POST /feedback`
+
+Cần JWT như `/chat/stream`; event Kafka `agent_feedback` có key = `sub` của token.
+
+### `GET /search`
+
+Không cần đăng nhập (RAG trên catalog chung, không có dữ liệu riêng của user).
 
 ### `GET /health`
 

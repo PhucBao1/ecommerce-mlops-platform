@@ -13,6 +13,9 @@ RECSYS_URL = os.getenv("RECSYS_URL", "http://localhost:8001")
 SENTIMENT_URL = os.getenv("SENTIMENT_URL", "http://localhost:8000")
 PRODUCER_URL = os.getenv("PRODUCER_URL", "http://localhost:8002")
 AGENT_URL = os.getenv("AGENT_URL", "http://localhost:8003")
+# Agent cần JWT (US-0.4). Demo này lấy token bằng password grant qua client
+# `dev-cli` — chỉ có ở realm dev; app thật đăng nhập qua BFF Next.js.
+OIDC_ISSUER = os.getenv("OIDC_ISSUER", "http://auth.localhost/realms/ecom")
 DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() == "true"
 
 SAMPLE = json.loads(
@@ -29,6 +32,58 @@ for _candidate in [
         break
 else:
     ITEM_LOOKUP_PATH = None
+
+
+# ─── Auth (dev) ───────────────────────────────────────────────────────
+def _login(username: str, password: str) -> dict:
+    resp = requests.post(
+        f"{OIDC_ISSUER}/protocol/openid-connect/token",
+        data={
+            "grant_type": "password",
+            "client_id": "dev-cli",
+            "username": username,
+            "password": password,
+        },
+        timeout=10,
+    )
+    resp.raise_for_status()
+    body = resp.json()
+    return {
+        "username": username,
+        "access_token": body["access_token"],
+        "refresh_token": body.get("refresh_token"),
+        "expires_at": time.time() + body["expires_in"],
+    }
+
+
+def _agent_token() -> str | None:
+    """Access token còn hạn; gần hết hạn (5 phút) thì làm mới bằng refresh token."""
+    auth = st.session_state.get("agent_auth")
+    if not auth:
+        return None
+    if time.time() < auth["expires_at"] - 30:
+        return auth["access_token"]
+    try:
+        resp = requests.post(
+            f"{OIDC_ISSUER}/protocol/openid-connect/token",
+            data={
+                "grant_type": "refresh_token",
+                "client_id": "dev-cli",
+                "refresh_token": auth["refresh_token"],
+            },
+            timeout=10,
+        )
+        resp.raise_for_status()
+    except Exception:
+        st.session_state.pop("agent_auth", None)
+        return None
+    body = resp.json()
+    auth.update(
+        access_token=body["access_token"],
+        refresh_token=body.get("refresh_token", auth["refresh_token"]),
+        expires_at=time.time() + body["expires_in"],
+    )
+    return auth["access_token"]
 
 
 # ─── Data helpers ─────────────────────────────────────────────────────
@@ -649,11 +704,29 @@ with tab_agent:
     if DEMO_MODE:
         st.info("Demo Mode — Agent API không chạy. Hiển thị kết quả mẫu.", icon="🎬")
 
-    agent_cid = st.text_input(
-        "Customer ID (cho gợi ý cá nhân hóa)",
-        value=st.session_state.get("customer_id", "2083331"),
-        key="agent_cid",
-    )
+    if not DEMO_MODE:
+        auth = st.session_state.get("agent_auth")
+        if auth:
+            col_user, col_logout = st.columns([4, 1])
+            col_user.caption(f"Đăng nhập: **{auth['username']}** (Keycloak, realm ecom)")
+            if col_logout.button("Đăng xuất", key="agent_logout"):
+                st.session_state.pop("agent_auth", None)
+                st.session_state.chat_history = []
+                st.rerun()
+        else:
+            st.caption(
+                "Agent lấy danh tính từ token đăng nhập. User mẫu: `buyer1` "
+                "(mật khẩu `KC_DEV_USER_PASSWORD` trong .env)."
+            )
+            with st.form("agent_login"):
+                username = st.text_input("Tài khoản", value="buyer1")
+                password = st.text_input("Mật khẩu", type="password")
+                if st.form_submit_button("Đăng nhập"):
+                    try:
+                        st.session_state.agent_auth = _login(username, password)
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Đăng nhập thất bại: {e}")
 
     # Display chat history
     for msg in st.session_state.chat_history:
@@ -707,10 +780,14 @@ with tab_agent:
                 response_text, tool_calls = "", []
                 placeholder = st.empty()
                 placeholder.markdown("_Đang suy nghĩ..._")
+                token = _agent_token()
                 try:
+                    if token is None:
+                        raise PermissionError("Cần đăng nhập để chat với agent.")
                     with requests.post(
                         f"{AGENT_URL}/chat/stream",
-                        json={"customer_id": agent_cid, "message": user_input},
+                        json={"message": user_input},
+                        headers={"Authorization": f"Bearer {token}"},
                         stream=True,
                         timeout=(
                             10,
@@ -742,6 +819,9 @@ with tab_agent:
                                     "message", "Lỗi không xác định."
                                 )
                                 placeholder.markdown(response_text)
+                except PermissionError as e:
+                    response_text = f"🔒 {e}"
+                    placeholder.markdown(response_text)
                 except requests.exceptions.ConnectionError:
                     response_text = "❌ Agent API chưa khởi động. Chạy: `make up PROFILES='ai agent llm-local'`"
                     placeholder.markdown(response_text)
