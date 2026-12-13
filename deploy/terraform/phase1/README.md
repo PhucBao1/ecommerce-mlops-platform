@@ -245,7 +245,7 @@ khi chạy, đúng nghĩa "chạy pipeline thật" thay vì hiển thị dữ li
 
 ```bash
 ssh -i your-key.pem ubuntu@$EC2_IP
-cd ~/repo/src/feature_store/feature_repo
+cd ~/repo/ml/feature_store/feature_repo
 feast apply   # cần: pip install feast (hoặc chạy trong venv/container tạm)
 ```
 
