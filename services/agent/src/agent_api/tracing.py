@@ -80,6 +80,12 @@ llm_cost_usd_total = Counter(
     ["model", "backend"],
 )
 
+# US-0.6 AC3: gateway từ chối vì key (service) hoặc end-user hết ngân sách
+llm_budget_exceeded_total = Counter(
+    "llm_budget_exceeded_total",
+    "LLM calls rejected by the gateway because a budget was exceeded",
+)
+
 search_cache_hit_total = Counter(
     "search_cache_hit_total",
     "Semantic cache hits for /search",

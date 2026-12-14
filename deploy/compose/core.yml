@@ -1,6 +1,6 @@
 # Profile core — không gắn `profiles:` nên luôn chạy.
-# Traefik, Postgres app (ADR-0008), Keycloak, Redis, Kafka, Schema Registry.
-# identity, llm-gateway thêm ở PR riêng của chúng.
+# Traefik, Postgres app (ADR-0008), Keycloak, LLM gateway, Redis, Kafka, Schema Registry.
+# identity thêm ở PR riêng.
 
 services:
   traefik:
@@ -112,6 +112,58 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+
+  # LLM gateway (ADR-0007, design doc llm-gateway): mọi lời gọi LLM qua đây bằng
+  # alias. Khóa nhà cung cấp (ANTHROPIC_API_KEY) chỉ nằm ở container này (A7).
+  llm-gateway:
+    image: ghcr.io/berriai/litellm-database:v1.110.4
+    container_name: llm-gateway
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY chưa được set trong .env}
+      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD:?LITELLM_DB_PASSWORD chưa được set trong .env}@postgres-app:5432/litellm_db
+      # Model chỉ khai trong config.yaml (không thêm/sửa qua UI) → config là nguồn sự thật
+      STORE_MODEL_IN_DB: "False"
+      OLLAMA_API_BASE: ${OLLAMA_API_BASE:-http://ollama:11434}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      VLLM_A_URL: ${VLLM_A_URL:-}
+      VLLM_B_URL: ${VLLM_B_URL:-}
+    volumes:
+      - ../llm-gateway/${LLM_GATEWAY_CONFIG:-config.yaml}:/app/config.yaml:ro
+    labels:
+      # UI quản trị (/ui) + API; service nội bộ gọi thẳng http://llm-gateway:4000
+      - traefik.enable=true
+      - traefik.http.routers.llm-gateway.rule=Host(`llm.${DOMAIN:-localhost}`)
+      - traefik.http.routers.llm-gateway.middlewares=admin-auth@file
+      - traefik.http.services.llm-gateway.loadbalancer.server.port=4000
+    depends_on:
+      postgres-app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  # Chạy một lần: đăng ký virtual key theo service (LITELLM_KEY_* trong .env) + ngân sách
+  llm-gateway-init:
+    image: ghcr.io/berriai/litellm-database:v1.110.4
+    container_name: llm-gateway-init
+    entrypoint: ["python", "/bootstrap_keys.py"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?}
+      LITELLM_KEY_AGENT_BUYER: ${LITELLM_KEY_AGENT_BUYER:-}
+      LITELLM_KEY_EVAL: ${LITELLM_KEY_EVAL:-}
+      LLM_BUDGET_AGENT_BUYER_USD: ${LLM_BUDGET_AGENT_BUYER_USD:-5.0}
+      LLM_BUDGET_EVAL_USD: ${LLM_BUDGET_EVAL_USD:-2.0}
+    volumes:
+      - ../llm-gateway/bootstrap_keys.py:/bootstrap_keys.py:ro
+    depends_on:
+      llm-gateway:
+        condition: service_healthy
+    restart: "no"
 
   redis:
     # redis-stack-server = Redis + RediSearch. LangGraph RedisSaver (checkpointer

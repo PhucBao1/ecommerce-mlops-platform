@@ -4,7 +4,7 @@
 #   = docker compose --env-file .env -f deploy/compose/compose.yml --profile ai --profile obs up -d
 #
 # Profile: core (không gắn profile, luôn chạy) · ai · data · obs · llm-local
-# Phụ: local-db (Postgres riêng của Airflow/MLflow khi không có RDS), vllm, cluster, dev
+# Phụ: local-db (Postgres riêng của Airflow/MLflow khi không có RDS), cluster, dev
 #
 # Chỉ Traefik publish cổng (80). Cần truy cập thẳng từ host (DVC → MinIO, Kafka,
 # Postgres) thì thêm override `ports.dev.yml`; EC2 dùng `ports.aws.yml`.

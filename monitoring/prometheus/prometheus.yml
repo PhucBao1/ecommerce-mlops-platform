@@ -46,6 +46,12 @@ scrape_configs:
       - targets:
           - agent-api:8003
 
+  # LLM gateway (LiteLLM): request, độ trễ, chi phí theo key/model (design doc llm-gateway 4.4)
+  - job_name: "llm-gateway"
+    metrics_path: /metrics/
+    static_configs:
+      - targets: ["llm-gateway:4000"]
+
   - job_name: "node-exporter"
 
     static_configs:

@@ -42,6 +42,7 @@ from agent_api.tracing import (
     LLMSpan,
     agent_fallback_total,
     conversation_summarized_total,
+    llm_budget_exceeded_total,
     llm_cost_usd_total,
     tool_call_total,
 )
@@ -215,9 +216,64 @@ _LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "60"))
 _LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "2"))
 
 
+# Câu cố định khi gateway báo hết ngân sách (US-0.6 AC3) — không fallback sang
+# trả lời bằng RAG như lỗi thường, vì gọi tiếp chỉ làm vượt ngân sách thêm.
+BUDGET_EXCEEDED_MESSAGE = "Hệ thống đang bận, bạn vui lòng thử lại sau ít phút nhé."
+
+
+def _llm_via_gateway() -> bool:
+    # Cờ rollback (design doc llm-gateway mục 6) — xoá cùng nhánh backend cũ ở lát 1
+    return os.getenv("LLM_VIA_GATEWAY", "true").lower() != "false"
+
+
+def _is_budget_exceeded(exc: Exception) -> bool:
+    """LiteLLM từ chối trước khi gọi nhà cung cấp khi key/end-user vượt ngân sách
+    (ADR-0007). Nhận theo nội dung lỗi vì mã HTTP khác nhau giữa ngân sách key và
+    end-user; client OpenAI chỉ đưa lên `APIStatusError` kèm thông điệp gốc."""
+    text = str(exc).lower()
+    return "budget" in text and ("exceeded" in text or "over budget" in text)
+
+
+class _GatewayChatModel(ChatOpenAI):
+    """ChatOpenAI giữ lại `usage.cost` mà LiteLLM gắn vào chunk usage cuối của stream.
+
+    Agent chỉ biết alias nên không tự tính được giá; LiteLLM tính theo model thật đã
+    phục vụ (kể cả khi fallback). Con số này đi vào cost_guard (ngân sách theo user) và
+    metric llm_cost_usd_total. langchain-openai bỏ trường lạ khi đổi usage → usage_metadata.
+    """
+
+    def _convert_chunk_to_generation_chunk(self, chunk, *args, **kwargs):
+        generation_chunk = super()._convert_chunk_to_generation_chunk(chunk, *args, **kwargs)
+        cost = (chunk.get("usage") or {}).get("cost") if isinstance(chunk, dict) else None
+        if generation_chunk is not None and cost is not None:
+            generation_chunk.message.response_metadata["litellm_cost_usd"] = float(cost)
+        return generation_chunk
+
+
 def _get_chat_model():
     """Trả về (model, backend, model_id) — backend/model_id để tag metric
     llm_request_total/llm_latency_seconds trong LLMSpan (xem agent_node)."""
+    if _llm_via_gateway():
+        # Một client OpenAI-compatible tới LiteLLM; model = alias, gateway chọn model
+        # thật, retry/fallback giữa các deployment (US-0.6). Tham số sinh giữ như
+        # nhánh vLLM/Ollama cũ (temperature 0.1: model nhỏ bám format tool-call).
+        alias = os.getenv("AGENT_LLM_MODEL", "chat-default")
+        return (
+            _GatewayChatModel(
+                model=alias,
+                base_url=f"{os.getenv('LLM_GATEWAY_URL', 'http://llm-gateway:4000').rstrip('/')}/v1",
+                api_key=os.getenv("LLM_GATEWAY_KEY", ""),
+                temperature=0.1,
+                max_tokens=300,
+                request_timeout=_LLM_TIMEOUT_SECONDS,
+                # Gateway đã retry + chuyển deployment; client chỉ thử lại lỗi mạng tới gateway
+                max_retries=1,
+                # usage trong chunk cuối của stream → LLMSpan đếm token như trước
+                stream_usage=True,
+            ),
+            "gateway",
+            alias,
+        )
     backend = os.getenv("AGENT_LLM_BACKEND", "ollama")
     if backend == "claude":
         model_id = os.getenv("CLAUDE_MODEL", "claude-haiku-4-5-20251001")
@@ -291,6 +347,14 @@ def _get_chat_model():
         backend,
         model_id,
     )
+
+
+def _end_user_kwargs(backend: str, state) -> dict:
+    """Trường `user` (sub của JWT — định danh giả, không phải PII) để gateway ghi chi
+    phí theo end-user (xem trên UI / `/customer/info`). Backend cũ không hiểu trường này."""
+    if backend == "gateway" and state.get("customer_id"):
+        return {"user": state["customer_id"]}
+    return {}
 
 
 def _make_tools(rag_pipeline=None):
@@ -515,9 +579,18 @@ def build_graph(rag_pipeline=None, checkpointer=None):
         )
         try:
             with llm_span:
-                async for chunk in active_model.astream(messages, config=config):
+                async for chunk in active_model.astream(
+                    messages, config=config, **_end_user_kwargs(backend, state)
+                ):
                     full_msg = chunk if full_msg is None else full_msg + chunk
         except Exception as exc:
+            if _is_budget_exceeded(exc):
+                llm_budget_exceeded_total.inc()
+                logger.warning(
+                    "llm_budget_exceeded",
+                    extra={"model": model_id, "customer_id": state.get("customer_id", "")},
+                )
+                return {"messages": [AIMessage(content=BUDGET_EXCEEDED_MESSAGE)]}
             logger.error(
                 "llm_call_failed",
                 extra={
@@ -567,6 +640,14 @@ def build_graph(rag_pipeline=None, checkpointer=None):
             completion_tokens = usage.get("output_tokens", 0)
             if prompt_tokens or completion_tokens:
                 llm_span.record_tokens(prompt_tokens, completion_tokens)
+            if backend == "gateway":
+                # Giá do LiteLLM tính theo model thật (kể cả sau fallback); ngân sách
+                # theo key (cả service) do gateway chặn, theo user vẫn ở cost_guard.
+                gateway_cost = full_msg.response_metadata.get("litellm_cost_usd")
+                if gateway_cost:
+                    llm_cost_usd_total.labels(model=model_id, backend=backend).inc(gateway_cost)
+                    record_cost(state.get("customer_id", "unknown"), gateway_cost)
+            elif prompt_tokens or completion_tokens:
                 try:
                     litellm_model_id = (
                         model_id if "/" in model_id else f"{backend}/{model_id}"
@@ -655,7 +736,9 @@ def build_graph(rag_pipeline=None, checkpointer=None):
             # model gốc (chưa bind_tools) — summarize không cần gọi tool, bind vào
             # chỉ tổ khiến model nhỏ tưởng phải gọi tool thay vì tóm tắt.
             result = await model.ainvoke(
-                [SystemMessage(content=instruction)], config=config
+                [SystemMessage(content=instruction)],
+                config=config,
+                **_end_user_kwargs(backend, state),
             )
             new_summary = (result.content or "").strip()
         except Exception as exc:
@@ -734,6 +817,17 @@ def _strip_cjk(text: str) -> tuple[str, bool]:
     return text[: m.start()], True
 
 
+def _node_reply_text(output) -> str:
+    """Câu trả lời dạng text (không gọi tool) trong output của một node, nếu có."""
+    messages = output.get("messages") if isinstance(output, dict) else None
+    if not messages:
+        return ""
+    last = messages[-1]
+    if isinstance(last, AIMessage) and not last.tool_calls and isinstance(last.content, str):
+        return last.content
+    return ""
+
+
 async def run_graph_stream(
     customer_id: str,
     message: str,
@@ -787,9 +881,23 @@ async def run_graph_stream(
     _LOOKAHEAD_LEN = 15
     stream_state = "detecting"
     lookahead_buffer = ""
+    # agent_node tự trả AIMessage khi LLM lỗi (câu fallback từ RAG, câu "đang bận" khi
+    # hết ngân sách) — không đi qua on_chat_model_stream nên trước đây client nhận
+    # câu trả lời rỗng. Theo dõi node "agent" có stream token nào không.
+    agent_node_streamed = False
 
     async for event in graph.astream_events(initial_state, config, version="v2"):
         kind = event["event"]
+
+        if kind == "on_chain_start" and event.get("name") == "agent":
+            agent_node_streamed = False
+        elif kind == "on_chain_end" and event.get("name") == "agent":
+            if not agent_node_streamed:
+                text = _node_reply_text(event["data"].get("output"))
+                clean, _ = _strip_cjk(text) if text else ("", False)
+                if clean:
+                    full_response += clean
+                    yield {"type": "token", "content": clean}
 
         if kind == "on_chat_model_start":
             stream_state = "detecting"
@@ -811,6 +919,7 @@ async def run_graph_stream(
             lookahead_buffer = ""
 
         if kind == "on_chat_model_stream":
+            agent_node_streamed = True
             content = event["data"]["chunk"].content
             # content is str (Ollama) or list of blocks (Claude)
             if isinstance(content, str) and content:
