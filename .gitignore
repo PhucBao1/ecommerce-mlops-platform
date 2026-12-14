@@ -142,6 +142,7 @@ ENV/
 env.bak/
 venv.bak/
 .venv/
+.venvs/
 env/
 
 .env.*

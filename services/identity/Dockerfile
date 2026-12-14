@@ -2,10 +2,18 @@ FROM python:3.10-slim
 
 WORKDIR /app
 
-COPY services/identity/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY packages/ecom_common /tmp/ecom_common
-RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
+# Deps từ uv.lock (REFACTOR_PLAN GĐ4). uv, pyproject gốc, lock, packages/ và pyproject của member
+# chỉ mount lúc cài → không nằm lại trong image; lớp này build lại khi chúng đổi.
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
+    PATH=/opt/venv/bin:$PATH
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.1,source=/uv,target=/bin/uv \
+    --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=pyproject.toml,target=/build/pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=/build/uv.lock \
+    --mount=type=bind,source=packages,target=/build/packages,rw \
+    --mount=type=bind,source=services/identity/pyproject.toml,target=/build/services/identity/pyproject.toml \
+    cd /build && uv sync --frozen --package identity --no-dev --no-editable
+WORKDIR /app
 
 COPY services/identity/src /app/src
 COPY services/identity/alembic.ini /app/alembic.ini

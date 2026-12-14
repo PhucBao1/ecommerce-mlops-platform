@@ -7,7 +7,7 @@ name = "ecom-events"
 version = "0.1.0"
 description = "Thư viện event dùng chung: envelope, schema Avro, outbox + relay, producer, consumer idempotent"
 requires-python = ">=3.10"
-# Ràng buộc lỏng như ecom_common: service pin phiên bản trong requirements.txt của nó.
+# Ràng buộc lỏng như ecom_common: phiên bản thật do pin của service quyết định.
 dependencies = [
     "ecom-common",
     "pydantic>=2.3",
@@ -22,7 +22,9 @@ postgres = ["psycopg[binary]>=3.1"]
 redis = ["redis>=5.0"]
 # tools/check_schemas.py dùng avro.compatibility (thư viện Apache Avro)
 check = ["avro>=1.11.3"]
-test = ["ecom-events[postgres,redis,check]", "pytest", "testcontainers[postgres]>=4.4"]
+
+[dependency-groups]
+dev = ["ecom-events[postgres,redis,check]", "pytest==8.3.4", "testcontainers[postgres]==4.9.0", "opentelemetry-sdk"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
