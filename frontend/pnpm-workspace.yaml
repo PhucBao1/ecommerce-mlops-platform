@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 10 không chạy script cài đặt của dependency trừ khi cho phép rõ
+onlyBuiltDependencies:
+  - sharp
+  - unrs-resolver

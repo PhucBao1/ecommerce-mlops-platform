@@ -1,0 +1,47 @@
+name: CI - Frontend
+
+# Design doc frontend-foundation mục 4.3, 6: lint, typecheck, test, build 3 app;
+# fail nếu OpenAPI đổi mà client TS chưa sinh lại.
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - "frontend/**"
+      - "docs/reference/openapi/**"
+      - ".github/workflows/ci_frontend.yml"
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - "frontend/**"
+      - "docs/reference/openapi/**"
+      - ".github/workflows/ci_frontend.yml"
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4  # đọc phiên bản từ packageManager trong package.json
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Client API khớp OpenAPI
+        run: |
+          pnpm gen:api
+          git diff --exit-code -- packages/api-client/src/generated \
+            || { echo "OpenAPI đổi mà chưa chạy 'pnpm gen:api'"; exit 1; }
+
+      - run: pnpm turbo run lint typecheck test build
