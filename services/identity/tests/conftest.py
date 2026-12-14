@@ -11,6 +11,14 @@ from identity_testkit import ISSUER, FakeJWKClient
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
 
+@pytest.fixture(autouse=True)
+def _single_process_prometheus(monkeypatch):
+    """Import feast (test service khác chạy cùng phiên pytest) đặt PROMETHEUS_MULTIPROC_DIR
+    → /metrics của identity trả rỗng. Service này chạy một process, bỏ biến đó."""
+    monkeypatch.delenv("PROMETHEUS_MULTIPROC_DIR", raising=False)
+    monkeypatch.delenv("PROMETHEUS_MULTIPROCESS_DIR", raising=False)
+
+
 @pytest.fixture(scope="session")
 def pg_url():
     tc = pytest.importorskip("testcontainers.postgres")
