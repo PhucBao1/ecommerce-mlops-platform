@@ -29,7 +29,7 @@ deploy/compose/
   data.yml                 # spark, airflow, dbt, minio, iceberg catalog, mlflow, metabase, kafka connect
   obs.yml                  # prometheus, grafana, alertmanager, jaeger, exporter
   llm-local.yml            # ollama
-  frontend.yml             # (frontend-foundation) storefront, seller, ops
+  frontend.yml             # storefront, seller, ops (profile frontend, frontend-foundation)
   ports.dev.yml            # override: cổng hạ tầng trên 127.0.0.1 (HOST_PORTS=1)
   ports.aws.yml            # override EC2: giữ cổng Security Group đang mở (8000–8003, 6379, 4317)
   initdb/01-databases.sh   # ADR-0008

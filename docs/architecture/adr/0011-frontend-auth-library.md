@@ -1,6 +1,6 @@
 # ADR-0011: Thư viện đăng nhập cho Next.js — next-auth v4 sau một lớp bọc
 
-Trạng thái: **Proposed** · Ngày: 12/12/2026
+Trạng thái: **Accepted** · Ngày: 12/12/2026
 Liên quan: [ADR-0005](0005-identity-provider-keycloak.md), [ADR-0001](0001-frontend-nextjs-typescript.md), design doc [frontend-foundation](../../design/frontend-foundation.md), [identity-and-auth](../../design/identity-and-auth.md)
 
 ## Bối cảnh
@@ -24,3 +24,6 @@ Lý do: cần thứ ổn định để bắt đầu; phần dùng chỉ là OIDC
 - Kiểm tra lại ADR này trước lát 2 (khi cần thêm luồng token cho agent ở BFF).
 - Spike lát 0: đăng nhập + refresh + đăng xuất (end-session Keycloak) trên Next.js bản đang dùng, chạy trong Docker.
 - Nguồn về tình trạng thư viện phần lớn là bài viết cộng đồng (📙); thông báo chính thức chỉ xác nhận việc chuyển giao duy trì.
+
+## Kết quả spike (14/12/2026)
+Chạy trong Docker với Next.js 16.5.1 + Keycloak 26.4.2: đăng nhập (PKCE), làm mới token trong `proxy.ts`, đăng xuất qua end-session, chặn vai trò đều chạy (frontend-foundation mục 4.2). next-auth 4.24.15 khai báo peer `next ^16`, tự `await context.params` của App Router. Ba app chỉ import `@ecom/auth`.

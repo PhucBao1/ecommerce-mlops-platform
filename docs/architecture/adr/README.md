@@ -13,8 +13,8 @@
 | [0007](0007-llm-gateway-litellm.md) | LLM gateway: LiteLLM Proxy | Accepted | 12/12/2026 |
 | [0008](0008-postgres-single-instance-db-per-service.md) | Một Postgres instance, mỗi service một database | Proposed | 12/12/2026 |
 | [0009](0009-checkout-saga-orchestration-outbox.md) | Checkout: saga điều phối + transactional outbox | Proposed | 12/12/2026 |
-| [0010](0010-frontend-monorepo-pnpm-turborepo.md) | Frontend monorepo: pnpm workspace + Turborepo | Proposed | 12/12/2026 |
-| [0011](0011-frontend-auth-library.md) | Thư viện đăng nhập Next.js: next-auth v4 sau lớp bọc `packages/auth` | Proposed | 12/12/2026 |
+| [0010](0010-frontend-monorepo-pnpm-turborepo.md) | Frontend monorepo: pnpm workspace + Turborepo | Accepted | 12/12/2026 |
+| [0011](0011-frontend-auth-library.md) | Thư viện đăng nhập Next.js: next-auth v4 sau lớp bọc `packages/auth` | Accepted | 12/12/2026 |
 | [0012](0012-data-sources-amazon-rees46-vispam.md) | Nguồn dữ liệu: Amazon Reviews 2023 + REES46 + ViSpamReviews, bỏ Tiki | Accepted | 13/12/2026 |
 | [0013](0013-money-in-usd.md) | Tiền trong hệ thống là cent USD; chỉ cổng VNPay quy đổi sang VND | Accepted | 13/12/2026 |
 | [0014](0014-data-platform-on-aws.md) | Dữ liệu đầy đủ trên S3; xử lý trên EC2 spot trước, EMR Serverless sau | Accepted | 13/12/2026 |
