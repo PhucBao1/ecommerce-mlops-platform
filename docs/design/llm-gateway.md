@@ -82,6 +82,13 @@ Theo ADR-0007 và COST.md: mỗi service một virtual key (`agent-buyer`, `agen
 - Xử lý lỗi hết ngân sách (theo ADR-0007, gateway từ chối trước khi gọi nhà cung cấp, mặc định HTTP 422 `budget_exceeded`) → agent trả câu "đang bận, thử lại sau" và log metric `llm_budget_exceeded_total`.
 - Embedding RAG (`dangvantuan/vietnamese-embedding` đang chạy trong process agent): **giữ nguyên ở lát 0** — chuyển qua `embed-default` chỉ khi có phục vụ embedding riêng (quyết định ở `agent-v2`).
 
+### 4.3a Thay đổi ở eval
+**Đã cài:** `ml/agent_eval/src/agent_eval/gateway.py` dựng client tương thích OpenAI tới `LLM_GATEWAY_URL` (mặc định `http://llm-gateway:4000`) bằng key `LITELLM_KEY_EVAL`, alias `judge` (`EVAL_JUDGE_ALIAS`). DeepEval (`GatewayJudge`, SDK `openai`) và RAGAS (`ChatOpenAI` trong `LangchainLLMWrapper`) dùng chung; `ml/agent_eval` không còn đọc `ANTHROPIC_API_KEY`, `AGENT_LLM_BACKEND`, `OLLAMA_URL`, `VLLM_URL`.
+- Chạy từ host qua `http://llm.localhost`: Traefik basicauth chiếm header `Authorization`, nên đặt `LLM_GATEWAY_BASIC_AUTH=user:pass` và key đi bằng header `x-litellm-api-key` (đã kiểm trên v1.110.4: `Authorization: Basic …` + `x-litellm-api-key` → 200). Cách này chỉ đủ cho RAGAS; DeepEval chạy cả graph agent (client agent dùng `Authorization: Bearer`) nên chạy trong mạng compose.
+- DeepEval đặt `LLM_GATEWAY_KEY` = key `eval` nếu chưa set, để chi phí của agent được chấm tính vào key `eval` chứ không vào `agent-buyer`.
+- Model thật: body response chỉ trả alias; lấy từ header `x-litellm-model-name` qua event hook của httpx (`GatewayUsage`), log MLflow `judge_alias`, `judge_model`, `judge_responses`, `judge_fallbacks` (cùng `agent_alias` ở DeepEval). `judge_fallbacks > 0` hoặc nhiều model trong `judge_model` nghĩa là số đo bị lẫn.
+- DeepEval luôn gửi `response_format` (`json_schema` khi có schema, ngược lại `json_object`); LiteLLM dịch sang dạng của từng provider. Test chỉ dùng mock transport; judge thật qua Ollama và Anthropic: kiểm khi làm (lần chạy eval đầu tiên).
+
 ### 4.4 Quan sát
 - Bật callback Prometheus/OTel của LiteLLM; dashboard: chi phí theo key, tỉ lệ fallback, độ trễ theo deployment. **Đã kiểm:** `callbacks: ["prometheus"]` chạy ở bản miễn phí v1.110.4 (`litellm_proxy_total_requests_metric_total`, `litellm_request_total_latency_metric_*`… gắn nhãn key alias, model group, deployment). `/metrics/` mặc định đòi key → đặt `require_auth_for_metrics_endpoint: false` (gateway không publish cổng); Prometheus job `llm-gateway`. Dashboard Grafana: chưa làm.
 - Tắt lưu nội dung prompt/response, chỉ giữ metadata (DATA_PRIVACY mục 4).
@@ -101,7 +108,7 @@ Chưa kiểm: Anthropic và vLLM thật (chưa có khóa API, chưa có GPU/EC2)
 
 ## 5. ML/AI (lớp 3)
 - Alias giúp eval so sánh model chỉ bằng cách đổi `model_name` (EVAL_PLAN mục 1): log alias + model thật vào MLflow.
-- Rủi ro: fallback sang model khác ngầm làm kết quả eval lẫn lộn → eval gọi deployment cụ thể (nhóm không có fallback).
+- Rủi ro: fallback sang model khác ngầm làm kết quả eval lẫn lộn → eval gọi deployment cụ thể (nhóm không có fallback). **Đã cài:** `judge` không nằm trong `fallbacks` nào của `config.yaml`/`config.aws.yaml` (test `ml/agent_eval/tests/test_gateway.py` giữ điều này), và eval log `judge_fallbacks` từ header `x-litellm-attempted-fallbacks`.
 
 ## 6. Vận hành (lớp 4)
 - Container `llm-gateway` (profile `core`), `litellm_db` trên Postgres app; `llm-gateway-init` chạy một lần đăng ký key. UI `http://llm.localhost/ui` (basicauth Traefik + master key). Đo: healthy vài giây sau khi Postgres sẵn sàng, RAM ~760 MiB. `nginx-vllm` và `deploy/nginx/vllm.conf` đã xoá.
@@ -118,7 +125,6 @@ Chưa kiểm: Anthropic và vLLM thật (chưa có khóa API, chưa có GPU/EC2)
 - Fallback viết trong agent (LangChain `with_fallbacks`): loại, mỗi service phải tự làm lại.
 
 ## 9. Câu hỏi mở
-- Eval (`ml/agent_eval`: deepeval, ragas) vẫn gọi thẳng Ollama/Anthropic → chuyển sang key `eval` + alias `judge` ở PR riêng.
 - `embed-default` chưa khai trong config (embedding RAG vẫn chạy trong process agent, mục 4.3).
 - Model API cụ thể cho `chat-default` và `judge`: chọn khi chạy eval đầu tiên, dựa trên giá tại thời điểm đó.
 

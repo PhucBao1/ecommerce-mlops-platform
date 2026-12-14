@@ -356,7 +356,7 @@ indexer.save("/app/artifacts/kb_index/")
 
 ### RAGAS (`eval/ragas_eval.py`)
 
-Đánh giá `RAGPipeline.search()` với 20 Vietnamese product queries. LLM judge: Claude Haiku.
+Đánh giá `RAGPipeline.search()` với 20 Vietnamese product queries. LLM judge: alias `judge` qua LLM gateway (model thật do `deploy/llm-gateway/config*.yaml` quyết định).
 
 | Metric | Ý nghĩa | Threshold tốt |
 |---|---|---|
@@ -364,20 +364,31 @@ indexer.save("/app/artifacts/kb_index/")
 | `answer_relevancy` | Context có trả lời đúng câu hỏi không? | ≥ 0.7 |
 | `context_precision` | Các context retrieved có liên quan không? | ≥ 0.7 |
 
+Judge của cả hai bộ eval gọi gateway bằng key `eval` (`agent_eval/gateway.py`):
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `LITELLM_KEY_EVAL` | — (bắt buộc) | Virtual key `eval` trong `.env` |
+| `LLM_GATEWAY_URL` | `http://llm-gateway:4000` | Từ host: `http://llm.localhost` |
+| `LLM_GATEWAY_BASIC_AUTH` | — | `user:pass` Traefik khi đi qua `llm.localhost` (chỉ RAGAS) |
+| `EVAL_JUDGE_ALIAS` | `judge` | Alias judge, nhóm không fallback |
+
 ```bash
-# Dùng Claude Haiku làm LLM judge
-ANTHROPIC_API_KEY=sk-ant-... \
-  python -m agent_eval.ragas_eval --prompt-version 1
+# Trong mạng compose (gateway nội bộ)
+python -m agent_eval.ragas_eval --prompt-version 1
+
+# Từ host qua Traefik
+LLM_GATEWAY_URL=http://llm.localhost LLM_GATEWAY_BASIC_AUTH=admin:... \
+  python -m agent_eval.ragas_eval
 
 # Neural reranker
-RERANKER_BACKEND=neural ANTHROPIC_API_KEY=sk-ant-... \
-  python -m agent_eval.ragas_eval
+RERANKER_BACKEND=neural python -m agent_eval.ragas_eval
 
 # Không log MLflow
 python -m agent_eval.ragas_eval --no-mlflow
 ```
 
-Kết quả log vào MLflow experiment `ragas_rag_eval`:
+Kết quả log vào MLflow experiment `ragas_rag_eval` (kèm param `judge_alias`, `judge_model` = model thật lấy từ header `x-litellm-model-name`):
 ```
 ragas_faithfulness:       0.82
 ragas_answer_relevancy:   0.79
@@ -386,7 +397,7 @@ ragas_context_precision:  0.74
 
 ### DeepEval (`eval/deepeval_eval.py`)
 
-Đánh giá toàn bộ agent flow (RAG + LLM response) với 10 test cases gồm cả **policy** và **product** queries. LLM judge: Ollama hoặc Claude (theo `AGENT_LLM_BACKEND`).
+Đánh giá toàn bộ agent flow (RAG + LLM response) với 10 test cases gồm cả **policy** và **product** queries. LLM judge: alias `judge` qua gateway; agent được chấm cũng gọi gateway (alias `AGENT_LLM_MODEL`, mặc định tính phí vào key `eval`).
 
 | Metric | Ý nghĩa |
 |---|---|
@@ -395,22 +406,18 @@ ragas_context_precision:  0.74
 | `ContextualRecallMetric` | Context có chứa expected answer không? |
 
 ```bash
-# Dùng Ollama local (cần ollama đang chạy)
+# Chạy trong mạng compose (graph agent cần gọi gateway bằng Bearer key)
 python -m agent_eval.deepeval_eval --prompt-version v1
-
-# Dùng Claude judge
-AGENT_LLM_BACKEND=claude ANTHROPIC_API_KEY=sk-ant-... \
-  python -m agent_eval.deepeval_eval --prompt-version v2
 ```
 
-Kết quả log vào MLflow experiment `agent_eval_deepeval`.
+Kết quả log vào MLflow experiment `agent_eval_deepeval` (kèm `agent_alias`, `judge_alias`, `judge_model`, `judge_fallbacks`).
 
 ### RAGAS vs DeepEval — khi nào dùng cái nào?
 
 | | RAGAS | DeepEval |
 |---|---|---|
 | Phạm vi | RAG retrieval only | Full agent (RAG + LLM response) |
-| LLM judge | Claude Haiku (tốt cho tiếng Việt) | Ollama hoặc Claude |
+| LLM judge | alias `judge` (gateway) | alias `judge` (gateway) |
 | Dùng khi | Tune RAG / reranker | Tune prompt, so sánh version |
 | CI gate | Kiểm tra retrieval recall | Kiểm tra answer quality |
 
