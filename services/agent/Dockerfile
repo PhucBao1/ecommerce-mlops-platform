@@ -30,6 +30,10 @@ COPY services/recsys/src /app/src
 COPY ml/recsys/src /app/src
 ENV PYTHONPATH=/app/src
 
+# Rule guardrail đầu vào (policy_engine). Thiếu file thì engine không áp rule nào → phải có trong image
+COPY configs/policies /app/configs/policies
+ENV POLICY_RULES_PATH=/app/configs/policies/input_rules.yaml
+
 # item_lookup.parquet is mounted at runtime via docker-compose volume
 # (excluded from build context by .dockerignore *.parquet rule)
 
