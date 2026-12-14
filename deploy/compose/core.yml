@@ -1,6 +1,6 @@
 # Profile core — không gắn `profiles:` nên luôn chạy.
-# Traefik, Postgres app (ADR-0008), Keycloak, LLM gateway, Redis, Kafka, Schema Registry.
-# identity thêm ở PR riêng.
+# Traefik, Postgres app (ADR-0008), Keycloak, identity, LLM gateway, Redis, Kafka, Schema Registry.
+# identity (hồ sơ người dùng) + job migrate.
 
 services:
   traefik:
@@ -111,6 +111,47 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+
+  # Hồ sơ người dùng (lát 0), ủy quyền cho agent (lát 2) — design doc identity-and-auth.
+  # Migration là job riêng (identity-migrate), service chỉ chạy khi migrate xong.
+  identity-migrate:
+    build:
+      context: ../..
+      dockerfile: services/identity/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/identity:latest
+    container_name: identity-migrate
+    command: ["alembic", "upgrade", "head"]
+    environment: &identity-env
+      IDENTITY_DATABASE_URL: postgresql+psycopg://identity:${IDENTITY_DB_PASSWORD:?IDENTITY_DB_PASSWORD chưa được set trong .env}@postgres-app:5432/identity_db
+    depends_on:
+      postgres-app:
+        condition: service_healthy
+    restart: "no"
+
+  identity:
+    image: ${ECR_REGISTRY:-ecommerce-local}/identity:latest
+    container_name: identity
+    environment:
+      <<: *identity-env
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      OIDC_AUDIENCE: identity
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    labels:
+      - traefik.enable=true
+      # /metrics chỉ cho Prometheus scrape nội bộ (identity:8000), không mở qua gateway công khai
+      - traefik.http.routers.identity.rule=Host(`api.${DOMAIN:-localhost}`) && PathPrefix(`/identity`) && !Path(`/identity/metrics`)
+      - traefik.http.routers.identity.middlewares=strip-api-prefix@file,ratelimit-default@file
+      - traefik.http.services.identity.loadbalancer.server.port=8000
+    depends_on:
+      identity-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     restart: unless-stopped
 
   # LLM gateway (ADR-0007, design doc llm-gateway): mọi lời gọi LLM qua đây bằng

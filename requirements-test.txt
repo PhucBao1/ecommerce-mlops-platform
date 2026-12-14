@@ -27,3 +27,4 @@ langchain-anthropic
 langchain-ollama
 langchain-openai
 litellm
+alembic  # services/identity: migration chạy trong test (Testcontainers)

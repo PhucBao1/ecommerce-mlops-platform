@@ -42,6 +42,11 @@ class Principal(BaseModel):
     seller_id: str | None = None
     actor: Actor
     scopes: list[str] = Field(default_factory=list)
+    # PII từ token (Keycloak giữ bản gốc) — chỉ service sở hữu hồ sơ (identity) dùng;
+    # không log, không đưa vào event (DATA_PRIVACY mục 3)
+    email: str | None = Field(default=None, repr=False)
+    name: str | None = Field(default=None, repr=False)
+    username: str | None = Field(default=None, repr=False)
 
     @property
     def is_agent(self) -> bool:
@@ -84,6 +89,9 @@ def principal_from_claims(claims: dict[str, Any]) -> Principal:
         seller_id=claims.get("seller_id"),
         actor=actor,
         scopes=(claims.get("scope") or "").split(),
+        email=claims.get("email"),
+        name=claims.get("name"),
+        username=claims.get("preferred_username"),
     )
 
 
@@ -184,6 +192,14 @@ def require_scope(*scopes: str):
         return principal
 
     return dependency
+
+
+def require_user_actor(principal: Principal = Depends(current_principal)) -> Principal:
+    """Chỉ user tự gọi (không phải token agent/service) — endpoint đọc/sửa dữ liệu cá nhân,
+    duyệt hành động của agent (threat A3)."""
+    if principal.actor.type != "user":
+        raise AuthError(403, "USER_TOKEN_REQUIRED", "Endpoint này chỉ nhận token của chính người dùng")
+    return principal
 
 
 def require_delegation(min_mode: int):
