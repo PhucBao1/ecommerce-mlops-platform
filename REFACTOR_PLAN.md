@@ -516,35 +516,26 @@ Thứ tự (mỗi mục = 1 PR nhỏ):
 **Mục tiêu:** cài nhanh, reproducible, CI chạy theo phần bị sửa.
 **Ước lượng:** 1–2 ngày · **Rủi ro:** trung bình
 
-- [ ] Chọn công cụ: **uv workspace** (đề xuất) — xem mục 10.
-- [ ] Root `pyproject.toml`:
-  ```toml
-  [tool.uv.workspace]
-  members = ["packages/*", "services/*", "pipelines/spark_jobs", "pipelines/crawler", "ml/*"]
+- [x] Chọn công cụ: **uv workspace** (uv 0.13.1) — xem mục 10.
+- [x] Root `pyproject.toml`: project ảo (`package = false`), `[tool.uv.workspace]` liệt kê rõ 12 member (không dùng glob: `ml/feature_store`, `ml/nlp` không phải package; `pipelines/crawler` đã gỡ cùng Tiki), `environments = ["sys_platform == 'linux'"]`, nguồn torch CPU, cấu hình pytest/ruff/mypy chung.
+- [x] Mỗi member có `pyproject.toml`, pin **chuyển nguyên** từ `requirements.txt` cũ (không đổi phiên bản trong PR này). Các service pin lệch nhau (fastapi 0.104/0.112/0.115, torch 2.1.1/2.1.2/2.3.1, feast 0.40/0.42, OpenTelemetry 1.21/1.27/1.28, python-json-logger 2.0/4.1…) → khai báo `conflicts` giữa các member: một `uv.lock`, uv giải riêng từng member. `package = …` trong `conflicts` uv ghi là thử nghiệm (có cảnh báo khi lock) — chấp nhận tới khi gom phiên bản (việc tiếp theo, rồi bỏ `conflicts`).
+- [x] ~~Optional groups `gpu`/`eval`~~: extra theo phần cứng không chạy cùng `conflicts` giữa member ảo (uv báo "conflicting indexes for torch") → `Dockerfile.gpu` cài từ lock rồi thay `torch==2.1.1+cu121`. Nhóm test là `[dependency-groups] dev` trong từng member (nhóm dev của các member phải tương thích nhau vì không khai báo xung đột theo nhóm).
+- [x] Xóa `requirements.txt`, `requirements-test.txt` ở gốc và 11 file con.
+- [x] Dockerfile service: `uv sync --frozen --package <member> --no-dev --no-editable` vào `/opt/venv` (chỉ chép pyproject gốc, `uv.lock`, `packages/` và pyproject của member → lớp deps cache theo lock; `ecom_common` cài từ lock, bỏ mẹo `pip install --no-deps`). Image Spark giữ Python hệ thống của base (pyspark có sẵn) → stage `uv export` + `pip install` (thêm lại index torch CPU vì export không ghi). Code service vẫn chép `src/` + `PYTHONPATH` tới khi gỡ import chéo (GĐ3).
+- [x] **CI mới** `ci_python.yml` (thay `ci_python_tests.yml`):
+  - Job `changes`: `dorny/paths-filter` theo member, tính cả import chéo (agent ← recsys_api, recsys; spark ← recsys; agent_eval ← agent_api). Đổi pyproject gốc / `uv.lock` / `ecom_common` / script test → chạy tất cả.
+  - Job `lint`: `uv lock --check` + `ruff check .`. ~~`ruff format --check`, `mypy`~~ → PR riêng (format cả repo là diff lớn thuần cơ học).
+  - Job `test` (matrix theo member đổi): `scripts/test_package.sh <member>` (cài đúng deps member, venv riêng). Spark: Java 17 + Iceberg jar; Redis service cho agent; `check_schemas.py` chạy trong job `ecom-events`.
+  - Job `dbt`: giữ `ci_dbt_tests.yml`.
+- [ ] **`docker_build.yml`** matrix theo service — **hoãn**: chỉ chạy khi push `main` (deploy EC2, hiện chưa có EC2) nên không kiểm được; Dockerfile đổi bên trong, `-f`/compose path không đổi.
+- [x] Bật `ruff` ở pre-commit thành chế độ chặn (ruff 0.17.7, cùng bản trong nhóm dev) với bộ quy tắc hiện đã sạch `E9, F63, F7, F82` (tương đương flake8 cũ). Bộ đích `E, F, I, B, UP, SIM` còn ~280 vi phạm → hook "chỉ báo"; sửa và bật chặn ở PR riêng.
+- [ ] Đo lại thời gian CI so với baseline — đo sau khi PR chạy trên GitHub.
 
-  [tool.ruff]
-  line-length = 100
-  target-version = "py310"
-  [tool.ruff.lint]
-  select = ["E", "F", "I", "B", "UP", "SIM"]
-
-  [tool.pytest.ini_options]
-  addopts = "-ra"
-  ```
-- [ ] Mỗi member có `pyproject.toml` với dependencies **đã pin** (chuyển từ các `requirements.txt` hiện có).
-- [ ] Optional groups: `[project.optional-dependencies] gpu = [...]`, `dev = [...]`, `eval = [...]`.
-- [ ] Xóa `requirements.txt`, `requirements-test.txt` ở gốc và các file con.
-- [ ] Dockerfile dùng `uv pip install --frozen` hoặc `uv sync --package <name>`.
-- [ ] **CI mới** (`ci.yml`):
-  - Job `changes`: `dorny/paths-filter` → xác định service nào đổi.
-  - Job `lint`: `ruff check .` + `ruff format --check .` + `mypy` (dần dần, bắt đầu từ `ecom_common`).
-  - Job `test` (matrix theo service đổi): chỉ cài deps của service đó.
-    - `spark_jobs`: thêm Java 17 + Iceberg jar (chuyển logic từ CI cũ).
-    - `agent_api`: thêm service container `redis-stack`.
-  - Job `dbt`: giữ `ci_dbt_tests.yml`, cập nhật path.
-- [ ] **`docker_build.yml`**: matrix theo service, chỉ build image có path thay đổi; tag `sha` + `latest`; cập nhật `-f` path và đường dẫn compose trong lệnh SSM deploy.
-- [ ] Bật `ruff` ở pre-commit thành chế độ chặn.
-- [ ] Đo lại thời gian CI so với baseline.
+#### Kết quả PR GĐ4 (14/12/2026)
+- Test từng member trong venv riêng = khớp môi trường chung cũ: ecom-common 39 (+6 skip), ecom-events 38, identity 9, agent-api 47 (+9 skip), recsys-api 7, stream-consumer 6, recsys-ml 11, agent-eval 12, spark-jobs 6 (Java 17 + Iceberg). Lộ ra 1 deps test thiếu bị môi trường chung che: `ecom_events` cần `opentelemetry-sdk`.
+- `uv lock` 399 gói. Image build bằng uv (uv và file khai báo chỉ mount lúc cài, không nằm lại trong image): identity 349 MB (cũ 359), stream-producer 690 MB (cũ 700), recsys-api và agent-api build + import được (torch `2.1.1+cpu`); nlp, stream-consumer kiểm tới hết bước cài deps (bước sau cần `artifacts/` từ DVC); Spark: `uv export` 71 gói, `pip install --dry-run` trên Python 3.10 giải được. Base image `tabulario/spark-iceberg` chưa build lại.
+- Venv của uv không có setuptools như Python hệ thống của `python:3.10-slim` → OpenTelemetry instrumentation 0.4x lỗi `pkg_resources`; mọi service pin `setuptools==79.0.1` (bản có sẵn trong image cũ).
+- Lệnh: `make test PKG=<member>` / `scripts/test_package.sh all`; `make lint`.
 
 **Điều kiện hoàn thành:** CI xanh; thay đổi 1 service chỉ chạy test/build service đó; thời gian CI giảm.
 
@@ -684,15 +675,16 @@ grep -rnE "src/|src\.|docker-compose\.|dbt_project|airflow/dags|spark/|terraform
 
 | Giai đoạn | Nội dung | Ước lượng | Rủi ro | Trạng thái |
 |---|---|---|---|---|
-| 0 | Baseline, sửa 2 bug path, dọn file rỗng, gitignore, Makefile | 0.5–1 ngày | Thấp | ☐ |
+| 0 | Baseline, sửa 2 bug path, dọn file rỗng, gitignore, Makefile | 0.5–1 ngày | Thấp | ☑ |
 | 1 | Package `ecom_common` (logging, tracing, redis, kafka, config) | 1–2 ngày | TB | ☑ (trừ kiểm Jaeger) |
-| 2 | Di chuyển thư mục + sửa import + sửa mọi path | 2–3 ngày | Cao | ☐ |
+| 2 | Di chuyển thư mục + sửa import + sửa mọi path | 2–3 ngày | Cao | ☑ |
 | 3 | Tách file lớn (main, graph, rag, reranker, crawler, streamlit) | 3–4 ngày | TB | ☐ |
-| 4 | uv workspace, pin deps, CI matrix + path filter, ruff | 1–2 ngày | TB | ☐ |
+| 4 | uv workspace, pin deps, CI matrix + path filter, ruff | 1–2 ngày | TB | ☑ (trừ docker_build matrix, ruff format, mypy, mở rộng quy tắc ruff) |
 | 5 | Compose, terraform, config tập trung, tài liệu | 1–2 ngày | TB | ☐ |
 | **Tổng** | | **~9–14 ngày công** | | |
 
 ### Bug phát hiện trong quá trình làm (ghi vào đây, sửa ở PR riêng)
+- [ ] `agent_api/policy_engine.py` → mặc định `POLICY_RULES_PATH` tính `Path(__file__).parents[4]` lúc import; trong image (`/app/src/agent_api/…`) không đủ 4 cấp → `IndexError`, agent-api không khởi động được trong Docker từ GĐ2 (`e399889`). Image cũng không chép `configs/policies`. Phát hiện khi build image ở GĐ4.
 - [x] `docker-compose.batch_prod.yml` → sai path `Dockerfile.airflow`
 - [x] `airflow/dags/ecommerce_pipeline.py` → gọi `tiki_crawl.py` không tồn tại
 - [x] `recsys_api/reranker.py` → `_get_ltr_model()` không gán `_ltr_model` (flake8 F824, CI đỏ)

@@ -1,6 +1,6 @@
 # Chiến lược kiểm thử (Test Strategy)
 
-> Trạng thái: Draft · Ngày: 12/12/2026 · Hiện trạng: pytest + `conftest.py`, `requirements-test.txt`, CI chạy test Python.
+> Trạng thái: Draft · Ngày: 12/12/2026 · Hiện trạng: pytest + `conftest.py`; deps theo uv workspace (mỗi member một môi trường, `scripts/test_package.sh <member>`), CI `ci_python.yml` chạy matrix theo member bị ảnh hưởng.
 
 ## 1. Kim tự tháp
 | Tầng | Công cụ | Phạm vi | Chạy khi |

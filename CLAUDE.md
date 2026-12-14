@@ -28,7 +28,7 @@ Dự án: sàn TMĐT mô phỏng (storefront / seller / ops) + nền tảng MLOp
 - **Dữ liệu trên AWS (ADR-0014):** dữ liệu đầy đủ ở S3, job nặng chạy trên EC2 spot cùng region; máy dev chạy mẫu nhỏ trên MinIO (`DATA_ENV=dev|aws`). Mỗi job Spark là script `spark-submit` độc lập, chạy lại được, để sau chuyển EMR Serverless không phải sửa logic.
 - **Checkout bắt buộc đăng nhập** ở lát 1; guest checkout nằm ở backlog.
 - Không commit `.env`, secret; pre-commit có gitleaks.
-- Python **3.10** (giữ theo REFACTOR_PLAN); tiền là số nguyên cent USD, trường `*_cents` (ADR-0013; chỉ provider VNPay quy đổi sang VND); thời gian ISO-8601 UTC.
+- Python **3.10** (giữ theo REFACTOR_PLAN); deps khai báo trong `pyproject.toml` của member uv workspace (không còn requirements.txt), sửa xong chạy `uv lock`; tiền là số nguyên cent USD, trường `*_cents` (ADR-0013; chỉ provider VNPay quy đổi sang VND); thời gian ISO-8601 UTC.
 
 ## Khi thay đổi thiết kế trong lúc code
 - Sửa design doc tương ứng **trong cùng PR**; đổi trạng thái doc `Draft → Implemented` khi xong.
@@ -47,7 +47,7 @@ Tìm cụm `kiểm khi làm` và `chưa research` trong `docs/design/` — đó 
 ## Lệnh hữu ích (sau lát 0)
 ```bash
 make up PROFILES="commerce frontend"     # compose theo profile (compose-and-gateway)
-uv run pytest -m "not e2e"
+make test PKG=agent-api                # test một member uv (all = tất cả); mỗi member một môi trường
 uv run python scripts/check_docs.py --require-slices 0,1,2,3,4,5
 cd frontend && pnpm dev
 ```
