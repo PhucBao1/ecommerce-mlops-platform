@@ -14,7 +14,7 @@ COMPOSE       := docker compose --env-file $(ENV_FILE) $(COMPOSE_FILES)
 PROFILE_FLAGS := $(foreach p,$(PROFILES),--profile $(p))
 TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
-CHECK_PROFILES := "" "ai" "data local-db" "obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster"
+CHECK_PROFILES := "" "ai" "data local-db" "obs" "frontend" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster frontend"
 
 .PHONY: help test lint fmt docs-check up down ps logs build compose-check traefik-users
 

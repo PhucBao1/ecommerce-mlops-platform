@@ -1,0 +1,4 @@
+{
+  "extends": "@ecom/config/tsconfig.base.json",
+  "include": ["src"]
+}

@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@import "@ecom/ui/styles.css";
+/* Tailwind v4 bỏ qua node_modules khi quét class → chỉ rõ gói ui */
+@source "../../node_modules/@ecom/ui/src";

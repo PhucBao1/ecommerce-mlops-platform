@@ -57,6 +57,7 @@ src/feature_store/feature_repo/data/
 !monitoring/grafana/dashboards/*.json
 !deploy/idp/*.json
 !docs/reference/openapi/*.json
+!frontend/**/*.json
 *.xlsx
 *.db
 *.sqlite3
