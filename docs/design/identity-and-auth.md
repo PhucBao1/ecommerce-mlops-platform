@@ -78,13 +78,21 @@ sequenceDiagram
 ### 4.4 Service `identity`
 | API | Mô tả |
 |---|---|
-| `GET /v1/users/me` | Hồ sơ (tên, email từ token + dữ liệu thêm) |
-| `PATCH /v1/users/me` | Sửa hồ sơ, địa chỉ |
+| `GET /v1/users/me` | Hồ sơ (tên, email từ token + dữ liệu thêm) — **đã làm (lát 0)** |
+| `PATCH /v1/users/me` | Sửa hồ sơ — **đã làm (lát 0)**: `display_name`, `phone`, `locale`; địa chỉ để lát 1 (checkout) |
 | `GET/PUT /v1/users/me/consents` | Đồng ý theo mục đích (DATA_PRIVACY mục 2) |
 | `POST /v1/users/me/delegations` | Tạo ủy quyền: `agent`, `mode` (1–4), `limits{max_order_cents, max_total_cents}`, `expires_at` |
 | `GET /v1/users/me/delegations`, `DELETE /v1/users/me/delegations/{id}` | Xem, thu hồi |
 | `GET /v1/delegations/active?user=&agent=` | Chỉ service account gọi; trả chế độ đang hiệu lực |
 | `DELETE /v1/users/me` | Xóa tài khoản → event `identity.user.deleted.v1` (lát 4) |
+
+**Đã cài (lát 0)** — `services/identity/` ([README](../../services/identity/README.md), OpenAPI [identity.json](../reference/openapi/identity.json)):
+- FastAPI + SQLAlchemy 2 (psycopg 3), DB `identity_db` trên `postgres-app` (ADR-0008); migration Alembic chạy bằng job `identity-migrate` (compose `service_completed_successfully`) trước service.
+- Bảng `users`: `user_id` (= `sub`), `display_name`, `phone`, `locale` (`vi`/`en`), `created_at`, `updated_at`. Tên/email/username **không lưu** — lấy từ token mỗi lần (Keycloak là nguồn). Dòng tạo lúc gọi lần đầu (`INSERT … ON CONFLICT DO NOTHING`, an toàn khi gọi song song).
+- `/me` chỉ nhận token của chính user (`require_user_actor` → 403 `USER_TOKEN_REQUIRED` với token agent/service). `PATCH` dùng `extra="forbid"`: gửi `user_id` → 422. `null` xóa `display_name`/`phone`.
+- Keycloak: resource client `identity`, mapper `aud identity` trên `storefront`, `seller`, `ops`, `dev-cli`. DB Keycloak có sẵn từ trước thì realm không import lại — xóa volume `keycloak_db` (hoặc thêm mapper trong UI) để token có `aud identity`.
+- Route `api.localhost/identity/...` (Traefik cắt prefix); `/metrics` chặn ở Traefik, Prometheus scrape nội bộ `identity:8000`.
+- Còn lại: consents, địa chỉ (lát 1); delegations, mandates, `require_delegation` (lát 2); xóa tài khoản (lát 4).
 
 Mandate (mở/đóng) cũng nằm ở identity — xem [delegation-and-mandates](delegation-and-mandates.md).
 
@@ -99,6 +107,7 @@ Bảng `delegations`: `id, user_id, agent_client, mode, max_order_cents, max_tot
   - Chỉ nhận RS256; bắt buộc có `exp`, `iat`, `iss`, `aud`, `sub`. Thiếu token → 401 `UNAUTHENTICATED`; token sai → 401 `INVALID_TOKEN`; không tải được JWKS → **503** (lỗi phía mình, không đổ cho client).
   - Actor theo `azp`: `agent-*` → agent làm thay `sub`; `svc-*` → service; còn lại → user.
   - `require_scope` chỉ áp cho token agent: token của app (user tự làm) không mang scope nghiệp vụ, user được giới hạn bằng `require_role`.
+  - `require_user_actor` (thêm cùng service `identity`): chỉ nhận actor `user` — endpoint "của chính tôi" không cho agent/service gọi thay. `Principal` mang thêm `email`, `name`, `username` từ token (`repr=False`, không log).
   - `install_auth_error_handler(app)` trả 401/403 dạng problem details (API_GUIDELINES mục 4).
   - `require_delegation` còn `NotImplementedError` — cài cùng service `identity` (delegations API).
 
