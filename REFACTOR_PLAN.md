@@ -684,7 +684,7 @@ grep -rnE "src/|src\.|docker-compose\.|dbt_project|airflow/dags|spark/|terraform
 | **Tổng** | | **~9–14 ngày công** | | |
 
 ### Bug phát hiện trong quá trình làm (ghi vào đây, sửa ở PR riêng)
-- [ ] `agent_api/policy_engine.py` → mặc định `POLICY_RULES_PATH` tính `Path(__file__).parents[4]` lúc import; trong image (`/app/src/agent_api/…`) không đủ 4 cấp → `IndexError`, agent-api không khởi động được trong Docker từ GĐ2 (`e399889`). Image cũng không chép `configs/policies`. Phát hiện khi build image ở GĐ4.
+- [x] `agent_api/policy_engine.py` → mặc định `POLICY_RULES_PATH` tính `Path(__file__).parents[4]` lúc import; trong image (`/app/src/agent_api/…`) không đủ 4 cấp → `IndexError`, agent-api không khởi động được trong Docker từ GĐ2 (`e399889`). Image cũng không chép `configs/policies`. Phát hiện khi build image ở GĐ4; sửa ở PR riêng (`slice-0/fix-agent-policy-path`): tìm file ở thư mục cha khi tạo engine, image chép `configs/policies`.
 - [x] `docker-compose.batch_prod.yml` → sai path `Dockerfile.airflow`
 - [x] `airflow/dags/ecommerce_pipeline.py` → gọi `tiki_crawl.py` không tồn tại
 - [x] `recsys_api/reranker.py` → `_get_ltr_model()` không gán `_ltr_model` (flake8 F824, CI đỏ)
