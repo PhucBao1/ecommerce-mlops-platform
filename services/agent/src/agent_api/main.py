@@ -16,6 +16,7 @@ from langgraph.checkpoint.redis import AsyncRedisSaver
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel
 
+from ecom_common.auth import Principal, current_principal, install_auth_error_handler
 from ecom_common.kafka import build_producer, flush_on_exit
 from ecom_common.logging import setup_json_logging
 from ecom_common.tracing import shutdown_tracing
@@ -151,6 +152,8 @@ app = FastAPI(
     version="2.0.0",
     lifespan=lifespan,
 )
+# 401/403 theo định dạng API_GUIDELINES mục 4 (ecom_common.auth)
+install_auth_error_handler(app)
 
 
 @app.middleware("http")
@@ -179,8 +182,10 @@ async def trace_middleware(request: Request, call_next):
 
 
 class ChatRequest(BaseModel):
-    customer_id: str
     message: str
+    # Bỏ qua — danh tính lấy từ JWT (`sub`), US-0.4. Giữ field để client cũ còn
+    # gửi không bị 422; sẽ xoá cùng endpoint /chat/stream (agent-v2).
+    customer_id: str | None = None
 
 
 class SearchResult(BaseModel):
@@ -194,11 +199,11 @@ class SearchResult(BaseModel):
 
 
 class FeedbackRequest(BaseModel):
-    customer_id: str
     product_id: str
     action: str  # "click" | "purchase" | "ignore"
     session_id: str | None = None
     source: str | None = None
+    customer_id: str | None = None  # bỏ qua, như ChatRequest
 
 
 # ------------------------------------------------------------------
@@ -207,8 +212,18 @@ class FeedbackRequest(BaseModel):
 
 
 @app.post("/chat/stream")
-async def chat_stream(request: ChatRequest, bg: BackgroundTasks, http_request: Request):
-    """Single streaming endpoint. LLM decides which tools to call."""
+async def chat_stream(
+    request: ChatRequest,
+    bg: BackgroundTasks,
+    http_request: Request,
+    principal: Principal = Depends(current_principal),
+):
+    """Single streaming endpoint. LLM decides which tools to call.
+
+    Danh tính = `sub` của JWT đã xác minh: lịch sử hội thoại, sở thích, budget,
+    thread LangGraph và tool get_recommendations (InjectedState) đều theo user này.
+    """
+    customer_id = principal.user_id
     if not check_ip_rate_limit(http_request):
         guardrail_block_total.labels(reason="ip_rate_limit").inc()
 
@@ -220,7 +235,7 @@ async def chat_stream(request: ChatRequest, bg: BackgroundTasks, http_request: R
     # Rate limit chặn số REQUEST, không chặn CHI PHÍ: 1 request context dài +
     # nhiều vòng tool-call tốn gấp hàng chục lần request thường, nên 60 req/phút
     # vẫn đủ đốt sạch budget. Kiểm tra chi phí đã tiêu hôm nay trước khi gọi LLM.
-    budget = check_budget(request.customer_id)
+    budget = check_budget(customer_id)
     if not budget.allowed:
         guardrail_block_total.labels(reason=budget.reason).inc()
 
@@ -238,7 +253,7 @@ async def chat_stream(request: ChatRequest, bg: BackgroundTasks, http_request: R
 
         return StreamingResponse(_policy_blocked(), media_type="text/event-stream")
 
-    guard = guardrails.check_input(request.message, request.customer_id)
+    guard = guardrails.check_input(request.message, customer_id)
     if not guard.allowed:
         guardrail_block_total.labels(reason=guard.reason).inc()
 
@@ -247,7 +262,7 @@ async def chat_stream(request: ChatRequest, bg: BackgroundTasks, http_request: R
 
         return StreamingResponse(_guard_blocked(), media_type="text/event-stream")
 
-    pref_context = memory_store.build_preference_context(request.customer_id)
+    pref_context = memory_store.build_preference_context(customer_id)
 
     # Ẩn SĐT/email/số thẻ TRƯỚC khi câu hỏi rời hệ thống sang LLM provider.
     safe_message = redact_pii(request.message)
@@ -296,7 +311,7 @@ async def chat_stream(request: ChatRequest, bg: BackgroundTasks, http_request: R
         else:
             try:
                 async for event in run_graph_stream(
-                    customer_id=request.customer_id,
+                    customer_id=customer_id,
                     message=safe_message,
                     pref_context=pref_context,
                     rag_pipeline=rag_pipeline,
@@ -308,7 +323,7 @@ async def chat_stream(request: ChatRequest, bg: BackgroundTasks, http_request: R
                     yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
             except Exception as exc:
                 logger.exception(
-                    "chat_stream_failed", extra={"customer_id": request.customer_id}
+                    "chat_stream_failed", extra={"customer_id": customer_id}
                 )
                 if cacheable and is_leader:
                     # Nhả lock sớm — follower khác không phải đợi hết TTL
@@ -330,7 +345,7 @@ async def chat_stream(request: ChatRequest, bg: BackgroundTasks, http_request: R
                 {"full_response": cleaned, "tool_calls": tool_calls},
             )
         bg.add_task(
-            _persist_memory, request.customer_id, request.message, cleaned, tool_calls
+            _persist_memory, customer_id, request.message, cleaned, tool_calls
         )
 
     return StreamingResponse(generate(), media_type="text/event-stream")
@@ -402,10 +417,11 @@ async def search(
 
 
 @app.post("/feedback")
-async def feedback(req: FeedbackRequest):
+async def feedback(req: FeedbackRequest, principal: Principal = Depends(current_principal)):
     """Receive user feedback (click/purchase/ignore) and publish to Kafka."""
+    customer_id = principal.user_id
     event = {
-        "customer_id": req.customer_id,
+        "customer_id": customer_id,
         "product_id": req.product_id,
         "action": req.action,
         "session_id": req.session_id,
@@ -414,7 +430,7 @@ async def feedback(req: FeedbackRequest):
     }
     _feedback_producer.produce(
         topic="agent_feedback",
-        key=req.customer_id,
+        key=customer_id,
         value=json.dumps(event, ensure_ascii=False).encode(),
     )
     # poll(0) không chặn — chỉ flush() lúc process tắt (atexit ở trên),
@@ -422,7 +438,7 @@ async def feedback(req: FeedbackRequest):
     _feedback_producer.poll(0)
     logger.info(
         "feedback_received",
-        extra={"customer_id": req.customer_id, "action": req.action},
+        extra={"customer_id": customer_id, "action": req.action},
     )
     return {"status": "ok"}
 

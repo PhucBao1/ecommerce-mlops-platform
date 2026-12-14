@@ -118,6 +118,11 @@ services:
       - LLM_MAX_RETRIES=${LLM_MAX_RETRIES:-2}
       - AGENT_SUMMARIZE_AFTER=${AGENT_SUMMARIZE_AFTER:-12}
       - AGENT_KEEP_RECENT=${AGENT_KEEP_RECENT:-6}
+      # /chat/stream, /feedback: danh tính từ JWT Keycloak (US-0.4). Token user
+      # có aud agent-buyer nhờ mapper trên client storefront/dev-cli.
+      # Issuer qua alias auth.<DOMAIN> trên Traefik → khớp `iss` trong token.
+      - OIDC_ISSUER=${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      - OIDC_AUDIENCE=agent-buyer
       # Bắt buộc — /admin/* fail-CLOSED nếu thiếu
       - ADMIN_API_KEY=${ADMIN_API_KEY:?ADMIN_API_KEY chưa được set trong .env}
       - IP_RATE_LIMIT_PER_MIN=${IP_RATE_LIMIT_PER_MIN:-60}

@@ -10,7 +10,7 @@ Hiện trạng (đọc `agent_api/graph.py`, `tools.py`, `main.py`, `memory.py`,
 |---|---|---|
 | Đồ thị | LangGraph `StateGraph`: summarize → router (luật regex) → kb_search / product_search / recommend / agent; checkpointer Redis | Giữ được |
 | Tool | 5 tool, **đều chỉ đọc** (tìm sản phẩm, gợi ý, lọc giá, chi tiết, KB) trên `item_lookup.parquet` | Không làm được việc gì thay user |
-| Danh tính | `customer_id` trong body; `thread_id = customer_id`; Redis `conv:{customer_id}`, `pref:{customer_id}` | **Ai biết `customer_id` người khác thì đọc được lịch sử và sở thích của họ** (A6) |
+| Danh tính | `customer_id` trong body; `thread_id = customer_id`; Redis `conv:{customer_id}`, `pref:{customer_id}` | **Ai biết `customer_id` người khác thì đọc được lịch sử và sở thích của họ** (A6). *Đã vá ở lát 0 (US-0.4): `/chat/stream`, `/feedback` lấy `customer_id` = `sub` của JWT, field trong body bị bỏ qua; vẫn một thread mỗi user tới khi có `conversations`* |
 | Stream | SSE tự chế `{"type": "token"|"blocked"|…}` | Không khớp giao thức của frontend mới |
 | Guardrail | Regex chặn injection ở input + `sanitize_retrieved_content` cho nội dung truy xuất; che PII trước khi gửi LLM; policy YAML chỉ kiểm input | Không có kiểm soát ở **hành động** |
 | Tool-call JSON | Qwen trên vLLM thỉnh thoảng sinh JSON tool-call thừa ký tự, parser của vLLM từ chối; README ghi cách triệt để là ép JSON theo schema, chưa làm | Với tool ghi, JSON sai = hành động sai |
