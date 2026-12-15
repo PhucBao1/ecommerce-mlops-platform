@@ -154,4 +154,6 @@ jobs:
       # US-0.7 AC4: schema event không được phá tương thích BACKWARD / xoá trường
       - name: Check event schema compatibility
         if: matrix.package == 'ecom-events'
+        env:
+          UV_PROJECT_ENVIRONMENT: .venvs/ecom-events  # venv test_package.sh vừa cài
         run: uv run --frozen --no-sync --package ecom-events python tools/check_schemas.py --base origin/${{ github.base_ref || 'dev' }}
