@@ -1,0 +1,18 @@
+{
+  "name": "ecom-frontend",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "gen:api": "pnpm --filter @ecom/api-client gen"
+  },
+  "devDependencies": {
+    "turbo": "2.11.14",
+    "typescript": "5.9.3"
+  }
+}

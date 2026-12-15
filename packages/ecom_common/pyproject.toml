@@ -7,8 +7,7 @@ name = "ecom-common"
 version = "0.1.0"
 description = "Thư viện nội bộ dùng chung: config, logging, tracing, Redis, Kafka, auth"
 requires-python = ">=3.10"
-# Ràng buộc lỏng: mỗi service pin phiên bản trong requirements.txt của nó.
-# Docker cài package này bằng `pip install --no-deps` để không kéo lệch pin của service.
+# Ràng buộc lỏng: phiên bản thật do pin của từng service quyết định (uv giải chung trong uv.lock).
 dependencies = [
     "pydantic>=2.3",
     "pydantic-settings>=2.1",
@@ -25,7 +24,9 @@ redis = ["redis>=5.0"]
 kafka = ["confluent-kafka>=2.3"]
 auth = ["pyjwt[crypto]>=2.8", "fastapi>=0.100"]
 all = ["ecom-common[logging,tracing,redis,kafka,auth]"]
-test = ["ecom-common[all]", "pytest", "pytest-asyncio", "fastapi", "httpx", "requests"]
+
+[dependency-groups]
+dev = ["ecom-common[all]", "pytest==8.3.4", "pytest-asyncio==0.24.0", "fastapi", "httpx==0.27.2", "requests"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

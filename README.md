@@ -59,7 +59,7 @@ Live demo recordings: recommendations + product search in [§V](#v-deploy-servin
 ## II. Project Structure
 
 ```txt
-├── services/                      # Mỗi service: src/<package>, tests/, Dockerfile, requirements.txt
+├── services/                      # Mỗi service: src/<package>, tests/, Dockerfile, pyproject.toml (member uv)
 │   ├── recsys/                    # recsys_api — FastAPI POST /recommend, /recommend/session
 │   ├── agent/                     # agent_api — LangGraph shopping agent, POST /chat/stream
 │   ├── nlp/                       # nlp_api — FastAPI POST /predict (PhoBERT)
@@ -209,9 +209,9 @@ cache write.
 
 Demo UI (Streamlit, chat + product search, run locally):
 ```bash
-pip install -r services/streamlit_app/requirements.txt
+uv sync --package streamlit-app
 RECSYS_URL=http://localhost:8001 AGENT_URL=http://localhost:8003 \
-  streamlit run services/streamlit_app/app.py
+  uv run --package streamlit-app streamlit run services/streamlit_app/app.py
 ```
 
 ![Streamlit demo — recommendations + product search](docs/image/recsys_demo.gif)
@@ -290,7 +290,7 @@ capacity is unavailable.
 
 | Workflow | Trigger | Contents |
 |---|---|---|
-| `ci_python_tests.yml` | PR → main | flake8 + pytest |
+| `ci_python.yml` | Push/PR → main, dev | `uv lock --check` + ruff; pytest theo member uv bị ảnh hưởng (matrix, môi trường riêng từng member) |
 | `ci_dbt_tests.yml` | PR → main | `dbt deps` + `dbt compile` (no live cluster needed) |
 | `docker_build.yml` | Push → main | Build service images → Trivy security scan → push to ECR → rolling deploy to EC2 via SSM |
 

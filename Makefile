@@ -1,7 +1,9 @@
-# Makefile tối thiểu (REFACTOR_PLAN GĐ0, cập nhật GĐ2; compose theo profile — compose-and-gateway).
+# Makefile tối thiểu (REFACTOR_PLAN GĐ0, cập nhật GĐ2, GĐ4 uv; compose theo profile — compose-and-gateway).
 # Xem lệnh: make help
 
 PYTHON  ?= python
+# Member uv workspace cần test (make test PKG=agent-api); mặc định chạy tất cả
+PKG     ?= all
 # .env ở gốc repo không tự nạp khi compose file nằm trong deploy/compose
 ENV_FILE ?= .env
 PROFILES ?=
@@ -14,21 +16,22 @@ COMPOSE       := docker compose --env-file $(ENV_FILE) $(COMPOSE_FILES)
 PROFILE_FLAGS := $(foreach p,$(PROFILES),--profile $(p))
 TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
-CHECK_PROFILES := "" "ai" "data local-db" "obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster"
+CHECK_PROFILES := "" "ai" "data local-db" "obs" "frontend" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster frontend"
 
 .PHONY: help test lint fmt docs-check up down ps logs build compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
-test:  ## chạy unit test
-	$(PYTHON) -m pytest
+test:  ## test theo member uv: make test [PKG=agent-api]
+	scripts/test_package.sh $(PKG)
 
-lint:  ## ruff check (chỉ báo)
-	ruff check services/ ml/ pipelines/ tools/ packages/ --exit-zero
+lint:  ## ruff check (chặn theo quy tắc trong pyproject.toml) + uv.lock khớp
+	uv lock --check
+	uv run --frozen ruff check .
 
 fmt:  ## ruff format
-	ruff format services/ ml/ pipelines/ tools/ packages/
+	uv run --frozen ruff format services/ ml/ pipelines/ tools/ packages/
 
 docs-check:  ## kiểm tài liệu
 	$(PYTHON) scripts/check_docs.py --require-slices 0,1,2,3,4,5

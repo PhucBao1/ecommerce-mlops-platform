@@ -1,3 +1,14 @@
+# Danh sách deps đã khóa của spark-jobs (uv.lock, REFACTOR_PLAN GĐ4). Image Spark giữ Python
+# hệ thống (pyspark có sẵn trong base) nên xuất requirements rồi cài bằng pip, không dùng venv.
+FROM python:3.10-slim AS deps
+COPY --from=ghcr.io/astral-sh/uv:0.13.1 /uv /bin/uv
+WORKDIR /build
+COPY pyproject.toml uv.lock ./
+COPY packages packages
+COPY pipelines/spark_jobs/pyproject.toml pipelines/spark_jobs/
+RUN uv export --frozen --package spark-jobs --no-dev --no-emit-workspace --no-hashes \
+      --no-header -o /requirements.txt
+
 FROM tabulario/spark-iceberg:latest
 
 # Chuyển sang quyền root để có thể ghi file vào thư mục /opt/spark/jars
@@ -24,9 +35,11 @@ ENV PYSPARK_PYTHON=python3
 ENV PYSPARK_DRIVER_PYTHON=python3
 
 # 👇 2. Cài đặt Python requirements bằng python3 -m pip (thay vì pip không)
-COPY pipelines/spark_jobs/requirements.txt /tmp/
+COPY --from=deps /requirements.txt /tmp/requirements.txt
 RUN python3 -m pip install --upgrade pip
-RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt
+# uv export không ghi index của torch bản CPU → khai báo lại cho pip
+RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt \
+      --extra-index-url https://download.pytorch.org/whl/cpu
 
 # =========================
 # SPARK CONFIG (QUAN TRỌNG)

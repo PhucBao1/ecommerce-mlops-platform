@@ -1,24 +1,79 @@
-[build-system]
-requires = ["setuptools>=61.0"]
-build-backend = "setuptools.build_meta"
-
+# Gốc uv workspace (REFACTOR_PLAN GĐ4). Một uv.lock cho mọi member.
+#   uv sync --package agent-api          # môi trường của một service (+ nhóm dev: pytest…)
+#   make test PKG=agent-api              # chạy test của member đó
+# Gốc là project ảo (không build), chỉ giữ cấu hình chung.
 [project]
-name = "ecommerce-pipeline"
+name = "ecommerce-mlops-platform"
 version = "0.1.0"
-description = "Ecommerce Data Pipeline and MLOps Project"
-authors = [
-    { name = "Bao", email = "bao@example.com" }
-]
-# Bạn có thể liệt kê thư viện ở đây, hoặc vẫn dùng requirements.txt như cũ đều được
+description = "Sàn TMĐT mô phỏng + nền tảng MLOps (monorepo)"
+requires-python = "==3.10.*"
 dependencies = []
 
-[tool.setuptools.packages.find]
-where = ["."]       # Bắt đầu tìm kiếm từ thư mục gốc
-include = ["src*"]  # Khai báo "src" là một package chính thức
+[dependency-groups]
+dev = ["ruff==0.17.7", "pytest==8.3.4"]
+
+[tool.uv]
+package = false
+# Linux là đủ: máy dev, Docker, CI đều Linux → lock nhỏ, giải nhanh
+environments = ["sys_platform == 'linux'"]
+# Các service đang pin phiên bản lệch nhau (fastapi 0.104/0.115, torch 2.1/2.3, feast 0.40/0.42,
+# OpenTelemetry 1.21/1.27/1.28…). Khai báo xung đột → uv giải riêng từng member trong cùng một
+# lock, không ép đổi phiên bản trong PR dời sang uv. Gom phiên bản về một bộ là việc riêng;
+# khi xong thì bỏ khối này. (`package = …` trong conflicts: uv ghi là tính năng thử nghiệm.)
+conflicts = [[
+    { package = "agent-api" },
+    { package = "agent-eval" },
+    { package = "identity" },
+    { package = "nlp-api" },
+    { package = "recsys-api" },
+    { package = "recsys-ml" },
+    { package = "spark-jobs" },
+    { package = "stream-consumer" },
+    { package = "stream-producer" },
+    { package = "streamlit-app" },
+]]
+
+[tool.uv.workspace]
+members = [
+    "packages/ecom_common",
+    "packages/ecom_events",
+    "services/agent",
+    "services/identity",
+    "services/nlp",
+    "services/recsys",
+    "services/stream_consumer",
+    "services/stream_producer",
+    "services/streamlit_app",
+    "ml/recsys",
+    "ml/agent_eval",
+    "pipelines/spark_jobs",
+]
+
+[tool.uv.sources]
+ecom-common = { workspace = true }
+ecom-events = { workspace = true }
+# torch bản CPU (image nhỏ); image GPU của recsys thay wheel cu121 trong Dockerfile.gpu
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["services", "ml", "pipelines", "packages/ecom_common/tests", "packages/ecom_events/tests"]
-pythonpath = [".", "packages/ecom_common/src", "packages/ecom_events/src", "services/recsys/src", "services/agent/src", "services/nlp/src", "services/stream_producer/src", "services/stream_consumer/src", "pipelines/spark_jobs/src", "ml/recsys/src", "ml/agent_eval/src"]  # Vẫn giữ lại cái này để pytest luôn nhận diện đúng đường dẫn
+# Code service chưa đóng gói (import chéo recsys_api ↔ recsys, GĐ3) → vẫn tìm qua pythonpath.
+pythonpath = [".", "packages/ecom_common/src", "packages/ecom_events/src", "services/recsys/src", "services/agent/src", "services/nlp/src", "services/stream_producer/src", "services/stream_consumer/src", "services/identity/src", "pipelines/spark_jobs/src", "ml/recsys/src", "ml/agent_eval/src"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+extend-exclude = ["frontend", "pipelines/dbt", "artifacts"]
+
+[tool.ruff.lint]
+# Chặn (pre-commit + CI): lỗi cú pháp/tên chưa định nghĩa — tương đương flake8 cũ.
+# Mở rộng sang E, F, I, B, UP, SIM cùng việc sửa ~280 chỗ ở PR riêng (REFACTOR_PLAN GĐ4).
+select = ["E9", "F63", "F7", "F82"]
 
 [tool.mypy]
 python_version = "3.10"
