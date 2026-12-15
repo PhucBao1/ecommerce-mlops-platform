@@ -3,6 +3,8 @@ import { getToken } from "next-auth/jwt";
 import { cookies, headers } from "next/headers";
 import { connection, NextResponse, type NextRequest } from "next/server";
 
+import { withTraceIdHeader } from "@ecom/telemetry";
+
 import { isSessionCookie } from "./cookie-chunks";
 import { authEnv, authOptions, sessionCookieName, useSecureCookies, type AppName } from "./config";
 import { needsRefresh, refreshAccessToken, type StoredToken } from "./token";
@@ -61,11 +63,12 @@ type Handler = (req: NextRequest, accessToken: string) => Promise<Response>;
 export function withAuth(app: AppName, handler: Handler) {
   return async (req: NextRequest): Promise<Response> => {
     if (!["GET", "HEAD"].includes(req.method) && !isSameOrigin(req)) {
-      return problem(403, "CSRF_ORIGIN_MISMATCH", "Request không đến từ chính app");
+      return withTraceIdHeader(problem(403, "CSRF_ORIGIN_MISMATCH", "Request không đến từ chính app"));
     }
     const accessToken = await getAccessToken(app);
-    if (!accessToken) return problem(401, "UNAUTHENTICATED", "Cần đăng nhập");
-    return handler(req, accessToken);
+    if (!accessToken) return withTraceIdHeader(problem(401, "UNAUTHENTICATED", "Cần đăng nhập"));
+    // US-0.8: BFF trả X-Trace-ID — cùng trace với span của service phía sau (traceparent qua fetch)
+    return withTraceIdHeader(await handler(req, accessToken));
   };
 }
 

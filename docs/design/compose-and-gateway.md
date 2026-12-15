@@ -76,6 +76,8 @@ Hết xung đột cổng 3000: các container vẫn nghe 3000 bên trong, nhưng
 ### 4.4 Gọi nội bộ
 Service gọi nhau bằng DNS compose (`http://catalog:8000`), **không** qua Traefik — giữ JWT gốc và tránh thêm một bước. Frontend BFF (route handler Next.js chạy server) cũng gọi nội bộ.
 
+Trace (US-0.8): service Python gửi OTLP gRPC tới `jaeger:4317`, frontend gửi OTLP HTTP tới `jaeger:4318` (`OTEL_EXPORTER_OTLP_ENDPOINT` trong `frontend.yml`); `traceparent` đi theo lời gọi nội bộ nên BFF và service nằm chung một trace, phản hồi mang `X-Trace-ID`. Jaeger thuộc profile `obs` (UI `jaeger.<DOMAIN>` sau basicauth); không bật `obs` thì exporter chỉ log lỗi kết nối. Traefik chưa bật tracing — trace bắt đầu ở BFF/service.
+
 ### 4.5 Postgres app (ADR-0008)
 Container `postgres-app` (image `pgvector/pgvector` cho `search_db`) + script `deploy/compose/initdb/01-databases.sh` tạo các database và user riêng (danh sách ADR-0008), thu quyền `CONNECT` của `PUBLIC` để user này không vào DB của service khác. Mật khẩu lấy từ biến `<SERVICE>_DB_PASSWORD`, truyền vào SQL qua `psql -v` (file `.sql` thuần không đọc được biến môi trường nên dùng `.sh`); để trống thì bỏ qua DB đó. Chỉ chạy khi volume trống. Đã kiểm: tạo `catalog_db`, `search_db` (+ `vector`), user `catalog` bị từ chối khi vào `search_db`.
 

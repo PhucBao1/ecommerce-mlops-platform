@@ -12,6 +12,7 @@ Thiết kế: [frontend-foundation](../docs/design/frontend-foundation.md) · đ
 | `packages/ui` | Token thiết kế (Tailwind 4), `AppHeader`, `Forbidden`, `AgentPanel` |
 | `packages/api-client` | Client TS sinh từ `docs/reference/openapi/*.json` |
 | `packages/config` | tsconfig, ESLint dùng chung |
+| `packages/telemetry` | `registerTelemetry` cho `instrumentation.ts` (OTel → Jaeger, chỉ lan truyền `traceparent` tới service nội bộ), `withTraceIdHeader` |
 
 Trình duyệt không bao giờ giữ access token: mọi lời gọi API đi qua route handler cùng origin (BFF), token nằm trong cookie phiên HTTP-only đã mã hóa.
 

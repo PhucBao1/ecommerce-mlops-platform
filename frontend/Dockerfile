@@ -14,6 +14,7 @@ COPY packages/auth/package.json packages/auth/
 COPY packages/ui/package.json packages/ui/
 COPY packages/api-client/package.json packages/api-client/
 COPY packages/config/package.json packages/config/
+COPY packages/telemetry/package.json packages/telemetry/
 RUN pnpm install --frozen-lockfile --filter "${APP}..."
 COPY . .
 RUN pnpm --filter "${APP}" build

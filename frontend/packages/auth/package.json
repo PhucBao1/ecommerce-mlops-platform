@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ecom/telemetry": "workspace:*",
     "next-auth": "4.24.15"
   },
   "peerDependencies": {

@@ -24,6 +24,7 @@ frontend/
   packages/api-client    # client TS sinh từ docs/reference/openapi/*.json
   packages/auth          # bọc next-auth (ADR-0011)
   packages/tracking      # SDK gửi event theo TRACKING_PLAN
+  packages/telemetry     # OpenTelemetry cho BFF (@vercel/otel), X-Trace-ID
   packages/config        # eslint, tsconfig, tailwind preset
   turbo.json  pnpm-workspace.yaml
 ```
@@ -66,6 +67,12 @@ Không. Khối gợi ý trên trang chủ (recsys) thuộc lát 1.
 - CI frontend: `pnpm turbo run lint typecheck test build` (chưa lọc theo thay đổi — 3 app build < 1 phút).
 - Phiên bản: Next.js 16.5.1, React 19.3, TypeScript 5.9 (eslint-config-next chưa nhận TS ≥ 6.1), Tailwind 4.3, pnpm 10.34 (corepack), Node 22.
 - Lỗi phía client gửi về OTel (*để lát 1*).
+
+### 6.1 Trace BFF → service (US-0.8, đã cài 15/12/2026)
+- Mỗi app có `src/instrumentation.ts` gọi `registerTelemetry("<app>")` của `@ecom/telemetry` (bọc `registerOTel` của `@vercel/otel` 2.3, theo hướng dẫn OpenTelemetry kèm Next.js 16.5). Exporter OTLP `http/protobuf` lấy từ env `OTEL_EXPORTER_OTLP_ENDPOINT` (compose: `http://jaeger:4318`).
+- **Đã kiểm khi làm:** `@vercel/otel` mặc định chỉ gắn `traceparent` cho URL deploy của Vercel → phải khai `fetch.propagateContextUrls`. Ta chỉ cho phép host nội bộ (tên container không dấu chấm, `localhost`) — trace id không lộ ra Keycloak hay nhà cung cấp ngoài.
+- **Đã kiểm khi làm:** Next.js dùng `@opentelemetry/api` cài trong repo (peer tuỳ chọn). Nếu bản đó có minor **cao hơn** bản mà `@vercel/otel` đăng ký TracerProvider global, API bỏ qua provider → Next không tạo span route (chỉ còn span `fetch`). `pnpm-workspace.yaml` ghim một bản (`overrides`, 1.9.1 — trong peer `<1.10` của `@vercel/otel`).
+- `withAuth` gắn `X-Trace-ID` (trace id của span route) vào mọi phản hồi BFF; service Python gắn cùng header qua `ecom_common.tracing.TraceIdHeaderMiddleware` (API_GUIDELINES). Mở Jaeger theo id này thấy span `executing api route (app) /api/me` → `fetch GET http://identity:8000/...` → span của identity trong một trace.
 
 ## 7. Bảo mật và quyền riêng tư
 - Token chỉ ở server; cookie `HttpOnly; Secure (EC2); SameSite=Lax`.

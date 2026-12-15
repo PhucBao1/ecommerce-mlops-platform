@@ -6,3 +6,9 @@ packages:
 onlyBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# Một bản @opentelemetry/api cho cả repo: Next (peer tuỳ chọn) và @vercel/otel phải cùng bản,
+# API bản minor mới hơn bỏ qua TracerProvider global do bản cũ đăng ký → Next không tạo span
+# (US-0.8). Nâng bản thì nâng ở đây, theo peer của @vercel/otel.
+overrides:
+  "@opentelemetry/api": 1.9.1

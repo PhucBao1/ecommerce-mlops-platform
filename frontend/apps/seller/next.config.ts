@@ -5,7 +5,7 @@ const config: NextConfig = {
   // Image Docker nhỏ: chỉ chép .next/standalone (frontend-foundation mục 6)
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname, "../.."),
-  transpilePackages: ["@ecom/ui", "@ecom/auth", "@ecom/api-client"],
+  transpilePackages: ["@ecom/ui", "@ecom/auth", "@ecom/api-client", "@ecom/telemetry"],
   poweredByHeader: false,
   async headers() {
     return [
