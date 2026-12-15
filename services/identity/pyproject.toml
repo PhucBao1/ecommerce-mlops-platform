@@ -1,0 +1,36 @@
+[project]
+name = "identity"
+version = "0.1.0"
+description = "Hồ sơ người dùng, ủy quyền cho agent"
+requires-python = "==3.10.*"
+# Pin chuyển nguyên từ requirements.txt cũ (REFACTOR_PLAN GĐ4); uv.lock khóa phần còn lại.
+dependencies = [
+    # Image cũ cài bằng pip vào Python hệ thống của python:3.10-slim (có sẵn setuptools 79.0.1);
+    # venv của uv thì không. Giữ lại: OpenTelemetry instrumentation 0.4x import pkg_resources.
+    "setuptools==79.0.1",
+    "ecom-common[logging,tracing,auth]",
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.32.1",
+    "pydantic==2.10.0",
+    "pydantic-settings==2.6.1",
+    "sqlalchemy==2.0.36",
+    "psycopg[binary]==3.2.3",
+    "alembic==1.14.0",
+    "prometheus-fastapi-instrumentator==7.0.0",
+    "pyjwt[crypto]==2.10.1",
+    "python-json-logger==2.0.7",
+    "opentelemetry-sdk==1.28.2",
+    "opentelemetry-exporter-otlp-proto-grpc==1.28.2",
+    "opentelemetry-instrumentation-fastapi==0.49b2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==8.3.4",
+    "httpx==0.27.2",
+    "testcontainers[postgres]==4.9.0",
+]
+
+[tool.uv]
+# Chưa đóng gói: code chạy qua PYTHONPATH (Docker) / pythonpath (pytest) tới khi xong import chéo ở GĐ3
+package = false

@@ -1,6 +1,6 @@
 # ADR-0010: Frontend monorepo — pnpm workspace + Turborepo
 
-Trạng thái: **Proposed** · Ngày: 12/12/2026
+Trạng thái: **Accepted** · Ngày: 12/12/2026
 Liên quan: ADR-0001; ARCHITECTURE_V2 mục 14
 
 ## Bối cảnh
@@ -19,3 +19,6 @@ Liên quan: ADR-0001; ARCHITECTURE_V2 mục 14
 ## Hệ quả
 - CI frontend dùng cache Turborepo; chỉ build app bị ảnh hưởng.
 - Đây là đề xuất dựa trên hiểu biết chung, **chưa research so sánh**; xác nhận trong design doc `frontend-foundation`.
+
+## Kết quả (14/12/2026)
+Đã dựng `frontend/` theo cấu trúc trên (pnpm 10.34, Turborepo 2.11); `packages/tracking` để US-0.9. Xem frontend-foundation mục 4.1, 6.

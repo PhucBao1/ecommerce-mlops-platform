@@ -52,3 +52,61 @@ def test_shutdown_swallows_errors(captured_provider):
     captured_provider["p"] = _P()
     tracing.shutdown_tracing()  # không raise
     captured_provider.pop("p")
+
+
+def test_setup_tracing_installs_trace_id_header(captured_provider):
+    app = FastAPI()
+    tracing.setup_tracing("identity", app=app, endpoint="http://otel-test:4317")
+    assert any(m.cls is tracing.TraceIdHeaderMiddleware for m in app.user_middleware)
+
+
+@pytest.fixture
+def traced_client():
+    """Provider riêng + exporter trong bộ nhớ (không gọi mạng), thứ tự middleware như setup_tracing."""
+    from fastapi.testclient import TestClient
+    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    app = FastAPI()
+
+    @app.get("/ping")
+    def ping():
+        return {"ok": True}
+
+    app.add_middleware(tracing.TraceIdHeaderMiddleware)
+    FastAPIInstrumentor.instrument_app(app, tracer_provider=provider)
+    yield TestClient(app), exporter
+    FastAPIInstrumentor.uninstrument_app(app)
+
+
+def test_us_0_8_ac1_response_has_trace_id_of_server_span(traced_client):
+    client, exporter = traced_client
+    r = client.get("/ping")
+    trace_id = r.headers["X-Trace-ID"]
+    assert len(trace_id) == 32
+    assert {format(s.context.trace_id, "032x") for s in exporter.get_finished_spans()} == {trace_id}
+
+
+def test_us_0_8_ac1_continues_caller_trace_from_traceparent(traced_client):
+    """BFF gửi traceparent → span của service nằm cùng trace, X-Trace-ID trả về đúng trace đó."""
+    client, _ = traced_client
+    caller_trace = "4bf92f3577b34da6a3ce929d0e0e4736"
+    r = client.get("/ping", headers={"traceparent": f"00-{caller_trace}-00f067aa0ba902b7-01"})
+    assert r.headers["X-Trace-ID"] == caller_trace
+
+
+def test_no_header_without_span():
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+    app.add_middleware(tracing.TraceIdHeaderMiddleware)
+
+    @app.get("/ping")
+    def ping():
+        return {}
+
+    assert "X-Trace-ID" not in TestClient(app).get("/ping").headers

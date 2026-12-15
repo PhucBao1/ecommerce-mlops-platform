@@ -1,0 +1,164 @@
+name: CI - Python
+
+# uv workspace (REFACTOR_PLAN GĐ4): mỗi member test trong môi trường riêng, chỉ chạy member bị
+# ảnh hưởng. Đổi pyproject gốc / uv.lock / ecom_common / workflow này → chạy tất cả.
+# Chạy cả push lẫn PR, có `dev`: push `main` là deploy (docker_build.yml), test phải chạy trước đó.
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+concurrency:
+  group: ci-python-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.1"
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.pick.outputs.packages }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          # Import chéo (GĐ3 sẽ gỡ): agent dùng recsys_api + recsys; recsys_api dùng recsys (SASRec);
+          # spark_jobs dùng recsys; agent_eval dùng agent_api.
+          filters: |
+            shared:
+              - pyproject.toml
+              - uv.lock
+              - packages/ecom_common/**
+              - configs/experiments/**
+              - scripts/test_package.sh
+              - .github/workflows/ci_python.yml
+            ecom-events:
+              - packages/ecom_events/**
+              - tools/check_schemas.py
+            agent-api:
+              - services/agent/**
+              - services/recsys/src/**
+              - ml/recsys/src/**
+              - configs/policies/**
+            identity:
+              - services/identity/**
+            tracking-ingest:
+              - services/tracking_ingest/**
+              - packages/ecom_events/**
+              - configs/experiments/**
+            recsys-api:
+              - services/recsys/**
+              - ml/recsys/src/**
+              - ml/feature_store/**
+            stream-consumer:
+              - services/stream_consumer/**
+              - ml/feature_store/**
+            recsys-ml:
+              - ml/recsys/**
+              - services/recsys/src/**
+            agent-eval:
+              - ml/agent_eval/**
+              - services/agent/src/**
+            spark-jobs:
+              - pipelines/spark_jobs/**
+              - ml/recsys/src/**
+
+      - id: pick
+        env:
+          CHANGES: ${{ steps.filter.outputs.changes }}
+        run: |
+          all='["ecom-common","ecom-events","agent-api","identity","tracking-ingest","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
+          if echo "$CHANGES" | jq -e 'index("shared")' > /dev/null; then
+            packages="$all"
+          else
+            packages=$(echo "$CHANGES" | jq -c '[.[] | select(. != "shared")]')
+          fi
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+          echo "Member cần test: $packages"
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.10"
+          enable-cache: true
+
+      - name: uv.lock khớp pyproject
+        run: uv lock --check
+
+      - name: Ruff (quy tắc trong pyproject.toml)
+        run: uv run --frozen ruff check .
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.changes.outputs.packages) }}
+
+    # Redis thật cho test cost_guard/rate limit của agent; thiếu thì test tự skip (xanh giả)
+    services:
+      redis:
+        image: redis/redis-stack-server:7.2.0-v11
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    env:
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ""
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # check_schemas.py so với nhánh gốc
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.10"
+          enable-cache: true
+
+      - name: Java 17 (Spark 3.4)
+        if: matrix.package == 'spark-jobs'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Iceberg runtime jar
+        if: matrix.package == 'spark-jobs'
+        run: |
+          # -f + retry: Maven Central đôi khi trả trang lỗi (từng nhận file 96 byte →
+          # 5 test Iceberg fail khó hiểu). Kiểm jar là zip hợp lệ để fail ngay ở bước này.
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/iceberg-spark-runtime.jar \
+            https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-3.4_2.12/1.4.3/iceberg-spark-runtime-3.4_2.12-1.4.3.jar
+          ls -lh /tmp/iceberg-spark-runtime.jar
+          python -m zipfile -t /tmp/iceberg-spark-runtime.jar > /dev/null
+          echo "ICEBERG_JAR=/tmp/iceberg-spark-runtime.jar" >> "$GITHUB_ENV"
+
+      - name: Pytest (${{ matrix.package }})
+        run: scripts/test_package.sh "${{ matrix.package }}" -- -v
+
+      # US-0.7 AC4: schema event không được phá tương thích BACKWARD / xoá trường
+      - name: Check event schema compatibility
+        if: matrix.package == 'ecom-events'
+        env:
+          UV_PROJECT_ENVIRONMENT: .venvs/ecom-events  # venv test_package.sh vừa cài
+        run: uv run --frozen --no-sync --package ecom-events python tools/check_schemas.py --base origin/${{ github.base_ref || 'dev' }}

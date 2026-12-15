@@ -1,0 +1,34 @@
+# Profile commerce — service nghiệp vụ của sàn (lát 1: catalog, search, cart-order, …).
+# Lát 0 mới có tracking-ingest (tối thiểu, design doc tracking-and-experiment mục 4.1).
+#   make up PROFILES="commerce frontend"
+
+services:
+  # Nhận event hành vi từ BFF, gửi Kafka track.*.v1. Không route qua Traefik: chỉ BFF gọi
+  # nội bộ (http://tracking-ingest:8000), trình duyệt gửi vào /api/track của storefront.
+  tracking-ingest:
+    build:
+      context: ../..
+      dockerfile: services/tracking_ingest/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/tracking-ingest:latest
+    container_name: tracking-ingest
+    profiles: [commerce]
+    environment:
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      OIDC_AUDIENCE: tracking-ingest
+      KAFKA_BOOTSTRAP_SERVERS: broker:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      # Dev: đăng ký schema lúc chạy. EC2 đặt false khi có bước đăng ký schema lúc deploy
+      SCHEMA_AUTO_REGISTER: ${SCHEMA_AUTO_REGISTER:-true}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    volumes:
+      - ../../configs/experiments:/app/configs/experiments:ro
+    depends_on:
+      schema-registry:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped

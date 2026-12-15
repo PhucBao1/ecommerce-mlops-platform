@@ -56,6 +56,9 @@ src/feature_store/feature_repo/data/
 *.json
 !monitoring/grafana/dashboards/*.json
 !deploy/idp/*.json
+!docs/reference/openapi/*.json
+!frontend/**/*.json
+!frontend/apps/*/src/lib/
 *.xlsx
 *.db
 *.sqlite3
@@ -140,6 +143,7 @@ ENV/
 env.bak/
 venv.bak/
 .venv/
+.venvs/
 env/
 
 .env.*
