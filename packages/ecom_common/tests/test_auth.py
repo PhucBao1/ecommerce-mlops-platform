@@ -174,6 +174,28 @@ def test_us_0_5_agent_actor_from_azp(client):
     assert body["scopes"] == ["cart:write"]
 
 
+def test_profile_claims_from_token():
+    p = auth.principal_from_claims(
+        {"sub": USER, "azp": "storefront", "email": "a@example.test", "name": "A B",
+         "preferred_username": "buyer1"}
+    )
+    assert (p.email, p.name, p.username) == ("a@example.test", "A B", "buyer1")
+    assert "a@example.test" not in repr(p)  # không lọt PII qua log repr
+
+
+def test_require_user_actor_rejects_agent(client):
+    c, app = client
+
+    @app.get("/profile")
+    def profile(p: auth.Principal = Depends(auth.require_user_actor)):
+        return {"user_id": p.user_id}
+
+    assert c.get("/profile", headers=bearer(make_token())).status_code == 200
+    r = c.get("/profile", headers=bearer(make_token(azp="agent-buyer", scope="cart:write")))
+    assert r.status_code == 403
+    assert r.json()["code"] == "USER_TOKEN_REQUIRED"
+
+
 def test_service_account_actor():
     p = auth.principal_from_claims({"sub": "sa-1", "azp": "svc-cart-order"})
     assert p.actor.type == "service"

@@ -2,27 +2,27 @@
 FROM python:3.10-slim AS base
 
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=0
+    PYTHONDONTWRITEBYTECODE=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
         gosu \
     && rm -rf /var/lib/apt/lists/*
 
-# Install grpcio binary wheel before requirements (avoids ~30min C++ compilation)
-RUN pip install --prefer-binary grpcio grpcio-tools
-
 RUN useradd --no-create-home --system --uid 1001 app
 
+# Deps từ uv.lock (REFACTOR_PLAN GĐ4). uv, pyproject gốc, lock, packages/ và pyproject của member
+# chỉ mount lúc cài → không nằm lại trong image; lớp này build lại khi chúng đổi.
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
+    PATH=/opt/venv/bin:$PATH
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.1,source=/uv,target=/bin/uv \
+    --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=pyproject.toml,target=/build/pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=/build/uv.lock \
+    --mount=type=bind,source=packages,target=/build/packages,rw \
+    --mount=type=bind,source=services/agent/pyproject.toml,target=/build/services/agent/pyproject.toml \
+    cd /build && uv sync --frozen --package agent-api --no-dev --no-editable
 WORKDIR /app
-
-# Requirements cached as separate layer — only rebuild when requirements.txt changes
-COPY services/agent/requirements.txt .
-RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install -r requirements.txt
-COPY packages/ecom_common /tmp/ecom_common
-RUN pip install --no-cache-dir --no-deps /tmp/ecom_common
 
 # agent_api dùng recsys_api.vector_store/reranker (import chéo, xử lý ở GĐ3)
 COPY services/agent/src /app/src

@@ -29,7 +29,7 @@ deploy/compose/
   data.yml                 # spark, airflow, dbt, minio, iceberg catalog, mlflow, metabase, kafka connect
   obs.yml                  # prometheus, grafana, alertmanager, jaeger, exporter
   llm-local.yml            # ollama
-  frontend.yml             # (frontend-foundation) storefront, seller, ops
+  frontend.yml             # storefront, seller, ops (profile frontend, frontend-foundation)
   ports.dev.yml            # override: cổng hạ tầng trên 127.0.0.1 (HOST_PORTS=1)
   ports.aws.yml            # override EC2: giữ cổng Security Group đang mở (8000–8003, 6379, 4317)
   initdb/01-databases.sh   # ADR-0008
@@ -67,7 +67,7 @@ labels:
 | `seller.localhost` | seller :3000 | |
 | `ops.localhost` | ops :3000 | |
 | `auth.localhost` | keycloak :8080 | Issuer OIDC phải cố định theo host này (identity-and-auth) |
-| `api.localhost/<service>` | service FastAPI | Prefix bị cắt trước khi tới service |
+| `api.localhost/<service>` | service FastAPI | Prefix bị cắt trước khi tới service. Đã có: `identity`, `agent`, `recsys`, `nlp`, `stream-producer` |
 | `llm.localhost` | llm-gateway :4000 | Chỉ mạng nội bộ dùng; host này cho UI admin, có xác thực |
 | `grafana.localhost`, `metabase.localhost`, `kafka.localhost`, `airflow.localhost`, `mlflow.localhost`, `traefik.localhost` | công cụ | Middleware `basicauth` (dev) → forward-auth Keycloak (sau) |
 
@@ -75,6 +75,8 @@ Hết xung đột cổng 3000: các container vẫn nghe 3000 bên trong, nhưng
 
 ### 4.4 Gọi nội bộ
 Service gọi nhau bằng DNS compose (`http://catalog:8000`), **không** qua Traefik — giữ JWT gốc và tránh thêm một bước. Frontend BFF (route handler Next.js chạy server) cũng gọi nội bộ.
+
+Trace (US-0.8): service Python gửi OTLP gRPC tới `jaeger:4317`, frontend gửi OTLP HTTP tới `jaeger:4318` (`OTEL_EXPORTER_OTLP_ENDPOINT` trong `frontend.yml`); `traceparent` đi theo lời gọi nội bộ nên BFF và service nằm chung một trace, phản hồi mang `X-Trace-ID`. Jaeger thuộc profile `obs` (UI `jaeger.<DOMAIN>` sau basicauth); không bật `obs` thì exporter chỉ log lỗi kết nối. Traefik chưa bật tracing — trace bắt đầu ở BFF/service.
 
 ### 4.5 Postgres app (ADR-0008)
 Container `postgres-app` (image `pgvector/pgvector` cho `search_db`) + script `deploy/compose/initdb/01-databases.sh` tạo các database và user riêng (danh sách ADR-0008), thu quyền `CONNECT` của `PUBLIC` để user này không vào DB của service khác. Mật khẩu lấy từ biến `<SERVICE>_DB_PASSWORD`, truyền vào SQL qua `psql -v` (file `.sql` thuần không đọc được biến môi trường nên dùng `.sh`); để trống thì bỏ qua DB đó. Chỉ chạy khi volume trống. Đã kiểm: tạo `catalog_db`, `search_db` (+ `vector`), user `catalog` bị từ chối khi vào `search_db`.

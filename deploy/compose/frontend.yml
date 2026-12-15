@@ -1,0 +1,89 @@
+# Profile frontend — storefront, seller, ops (design doc frontend-foundation).
+#   make up PROFILES="frontend"          # + "agent llm-local" để thử AgentPanel
+# Mỗi app nghe 3000 trong container, Traefik route theo host (compose-and-gateway mục 4.3).
+# BFF gọi service bằng DNS nội bộ; Keycloak qua alias auth.<DOMAIN> trên Traefik
+# để issuer trong token khớp với issuer trình duyệt thấy.
+
+x-frontend-env: &frontend-env
+  OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+  IDENTITY_URL: http://identity:8000
+  AGENT_URL: http://agent-api:8003
+  # US-0.8: @vercel/otel export OTLP http/protobuf; không bật profile obs thì chỉ log lỗi export
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
+x-frontend-build: &frontend-build
+  context: ../../frontend
+  dockerfile: Dockerfile
+
+services:
+  storefront:
+    build:
+      <<: *frontend-build
+      args: { APP: storefront }
+    image: ${ECR_REGISTRY:-ecommerce-local}/storefront:latest
+    container_name: storefront
+    profiles: [frontend]
+    environment:
+      <<: *frontend-env
+      NEXTAUTH_URL: http://shop.${DOMAIN:-localhost}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET_STOREFRONT:?NEXTAUTH_SECRET_STOREFRONT chưa được set trong .env}
+      OIDC_CLIENT_ID: storefront
+      OIDC_CLIENT_SECRET: ${KC_CLIENT_SECRET_STOREFRONT:?KC_CLIENT_SECRET_STOREFRONT chưa được set trong .env}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.storefront.rule=Host(`shop.${DOMAIN:-localhost}`)
+      - traefik.http.services.storefront.loadbalancer.server.port=3000
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      identity:
+        condition: service_healthy
+    restart: unless-stopped
+
+  seller:
+    build:
+      <<: *frontend-build
+      args: { APP: seller }
+    image: ${ECR_REGISTRY:-ecommerce-local}/seller:latest
+    container_name: seller
+    profiles: [frontend]
+    environment:
+      <<: *frontend-env
+      NEXTAUTH_URL: http://seller.${DOMAIN:-localhost}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET_SELLER:?NEXTAUTH_SECRET_SELLER chưa được set trong .env}
+      OIDC_CLIENT_ID: seller
+      OIDC_CLIENT_SECRET: ${KC_CLIENT_SECRET_SELLER:?KC_CLIENT_SECRET_SELLER chưa được set trong .env}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.seller.rule=Host(`seller.${DOMAIN:-localhost}`)
+      - traefik.http.services.seller.loadbalancer.server.port=3000
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      identity:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ops:
+    build:
+      <<: *frontend-build
+      args: { APP: ops }
+    image: ${ECR_REGISTRY:-ecommerce-local}/ops:latest
+    container_name: ops
+    profiles: [frontend]
+    environment:
+      <<: *frontend-env
+      NEXTAUTH_URL: http://ops.${DOMAIN:-localhost}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET_OPS:?NEXTAUTH_SECRET_OPS chưa được set trong .env}
+      OIDC_CLIENT_ID: ops
+      OIDC_CLIENT_SECRET: ${KC_CLIENT_SECRET_OPS:?KC_CLIENT_SECRET_OPS chưa được set trong .env}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.ops.rule=Host(`ops.${DOMAIN:-localhost}`)
+      - traefik.http.services.ops.loadbalancer.server.port=3000
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      identity:
+        condition: service_healthy
+    restart: unless-stopped

@@ -23,18 +23,23 @@ repos:
     hooks:
       - id: black
 
-  # Linting & Import Sorting (Giao hết cho Ruff đảm nhận)
+  # Linting & Import Sorting (Giao hết cho Ruff đảm nhận). Cùng phiên bản với ruff trong
+  # pyproject.toml gốc (nhóm dev) để pre-commit và CI cho cùng kết quả.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.5.0
+    rev: v0.17.7
     hooks:
+      # Chặn commit theo quy tắc trong pyproject.toml (REFACTOR_PLAN GĐ4)
       - id: ruff
-        # --fix: tự sửa lỗi linter, --select I: tự động sắp xếp import giống isort
+      - id: ruff
+        alias: ruff-isort
+        name: ruff (sắp import)
+        # --fix: tự sắp xếp import giống isort; chưa chặn tới khi bật nhóm I trong pyproject
         args: ["--fix", "--select", "I", "--exit-zero"]
-      # Rule mặc định của Ruff — chỉ báo, chưa chặn commit (REFACTOR_PLAN GĐ0)
+      # Bộ quy tắc đích (E, F, I, B, UP, SIM) — chỉ báo tới khi sửa xong ~280 chỗ ở PR riêng
       - id: ruff
         alias: ruff-report
         name: ruff (chỉ báo)
-        args: ["--exit-zero"]
+        args: ["--select", "E,F,I,B,UP,SIM", "--exit-zero"]
 
   # Type checking — disabled locally, runs in CI only
   # - repo: https://github.com/pre-commit/mirrors-mypy
