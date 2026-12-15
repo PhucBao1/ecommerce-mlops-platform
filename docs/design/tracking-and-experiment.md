@@ -1,6 +1,6 @@
 # Design doc: tracking-and-experiment
 
-Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 0 (gán nhóm tối thiểu), 1 (đầy đủ) · Service: tracking-ingest, experiment
+Trạng thái: Draft (phần lát 0 đã cài 15/12/2026: 4.1 tối thiểu, thư viện 4.3) · Ngày: 12/12/2026 · Lát cắt: 0 (gán nhóm tối thiểu), 1 (đầy đủ) · Service: tracking-ingest, experiment
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [TRACKING_PLAN](../product/TRACKING_PLAN.md), [PRODUCT_RESEARCH_2 Phần I](../../PRODUCT_RESEARCH_2.md), [ARCHITECTURE_V2 mục 11–12](../architecture/ARCHITECTURE_V2.md), [frontend-foundation](frontend-foundation.md) mục 4.4, [search](search.md), [recsys-v2](recsys-v2.md)
 
 ## 1. Bối cảnh và phạm vi
@@ -21,8 +21,16 @@ Người dùng cuối không thấy. Ops (lát 4) xem trang kết quả, trong �
 ### 4.1 tracking-ingest
 - `POST /v1/track` (gọi từ BFF, không công khai trực tiếp): nhận lô ≤ 50 event.
 - Kiểm tên event thuộc TRACKING_PLAN và thuộc tính theo schema Avro; event sai → đếm metric + bỏ (không làm hỏng cả lô).
-- Gắn: `user_id` (từ BFF), `session_id`, `experiment_assignments` (gọi experiment, cache theo session), `occurred_at` của client nhưng kẹp vào ±5 phút so với giờ server.
+- Gắn: `user_id` (từ JWT người dùng mà BFF đính kèm — không từ body), `session_id`, `experiment_assignments` (gọi experiment, cache theo session), `occurred_at` của client nhưng kẹp vào ±5 phút so với giờ server.
 - Gửi Kafka `track.*.v1` bằng `ecom_events.producer`. Spark streaming → `bronze.track_events` → dbt.
+
+**Đã cài ở lát 0 (US-0.9 AC1)** — `services/tracking_ingest`, compose profile `commerce`:
+- Body `{session_id, events: [{event, occurred_at, properties}]}` (`extra="forbid"` → `user_id` trong body là 422); 1–50 event, quá → 422. Trả 202 `{accepted, rejected: [{index, code}]}`.
+- Khách chưa đăng nhập: không token, `user_id = null`, `actor = {type: user, id: "anonymous"}`. Có token: phải `aud tracking-ingest` (mapper trên client `storefront`, `seller`, `ops`) và là của user — token agent → 403.
+- Kiểm: tên thuộc schema `track.*` có trong `ecom_events` (TRACKING_PLAN → schema → code); thuộc tính **ngoài** schema → bỏ event (`UNKNOWN_PROPERTY`) vì fastavro bỏ qua khoá thừa và đó là đường PII lọt vào; sai kiểu → `INVALID_PROPERTIES`.
+- Kafka key = `session_id`. Gán nhóm tính tại chỗ bằng `ecom_common.experiments` (chưa có experiment service — lát 1).
+- BFF: `frontend/packages/tracking` (`track()` kiểu chặt theo danh mục event, lô 20 event/5 giây, `sendBeacon` khi tab ẩn/đóng, cookie `ecom_sid` trượt 30 phút) → `POST /api/track` của storefront (`withOptionalAuth`: khách vẫn gửi được, có phiên thì đính token) → `tracking-ingest:8000`.
+- Chưa làm: `anonymous_id`, `surface`, `simulated` trong event (TRACKING_PLAN) — schema `track.page.viewed.v1` hiện chỉ có `page`, `referrer`; thêm khi có simulator REES46 (lát 1).
 
 ### 4.2 Khai báo thí nghiệm (`configs/experiments/*.yaml`)
 ```yaml
@@ -46,6 +54,7 @@ min_duration_days: 14
 - `bucket = int(sha256(salt + ":" + unit_id)[:8], 16) % 10000`; mỗi thí nghiệm có salt riêng → các thí nghiệm trực giao nhau (sửa lỗi md5 dùng chung).
 - API: `GET /v1/assignments?unit_id=&surface=` → danh sách `{experiment_id, variant}`; thuần tính toán từ cấu hình, cache trong process → p99 vài ms.
 - Thư viện `ecom_common.experiments` tính cục bộ được (không cần gọi mạng) cho service nóng như search/recsys; cấu hình đồng bộ từ experiment service.
+- **Đã cài ở lát 0 (US-0.9 AC2):** `ecom_common.experiments` — `assign(exp, unit_id)`, `assignments(exps, units, surface)`, `load_experiments(dir)`. Chọn biến thể bằng một bucket băm riêng (`salt + ":variant"`) để giảm `traffic_pct` không đổi tỉ lệ giữa các biến thể. Nạp cấu hình bỏ file bắt đầu bằng `_` (`_example.yaml`), trùng `id`/`salt` → lỗi; `salt` phải để trong ngoặc kép (YAML đọc salt toàn số thành int — gặp khi làm). Test: cùng user ra cùng biến thể; hai thí nghiệm khác salt qua kiểm chi-bình-phương 2×2 trên 20.000 user. API `GET /v1/assignments` (experiment service) để lát 1.
 - **Exposure:** service log `experiment.exposure.logged.v1` **tại thời điểm biến thể thực sự ảnh hưởng tới thứ người dùng thấy** (search trả kết quả theo ranker biến thể), không phải lúc gán nhóm. Phân tích chỉ tính user đã exposure.
 
 ### 4.4 Phân tích (job hằng ngày, dbt + Python)

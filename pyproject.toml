@@ -31,6 +31,7 @@ conflicts = [[
     { package = "stream-consumer" },
     { package = "stream-producer" },
     { package = "streamlit-app" },
+    { package = "tracking-ingest" },
 ]]
 
 [tool.uv.workspace]
@@ -44,6 +45,7 @@ members = [
     "services/stream_consumer",
     "services/stream_producer",
     "services/streamlit_app",
+    "services/tracking_ingest",
     "ml/recsys",
     "ml/agent_eval",
     "pipelines/spark_jobs",
@@ -63,7 +65,7 @@ explicit = true
 [tool.pytest.ini_options]
 testpaths = ["services", "ml", "pipelines", "packages/ecom_common/tests", "packages/ecom_events/tests"]
 # Code service chưa đóng gói (import chéo recsys_api ↔ recsys, GĐ3) → vẫn tìm qua pythonpath.
-pythonpath = [".", "packages/ecom_common/src", "packages/ecom_events/src", "services/recsys/src", "services/agent/src", "services/nlp/src", "services/stream_producer/src", "services/stream_consumer/src", "services/identity/src", "pipelines/spark_jobs/src", "ml/recsys/src", "ml/agent_eval/src"]
+pythonpath = [".", "packages/ecom_common/src", "packages/ecom_events/src", "services/recsys/src", "services/agent/src", "services/nlp/src", "services/stream_producer/src", "services/stream_consumer/src", "services/identity/src", "services/tracking_ingest/src", "pipelines/spark_jobs/src", "ml/recsys/src", "ml/agent_eval/src"]
 
 [tool.ruff]
 target-version = "py310"

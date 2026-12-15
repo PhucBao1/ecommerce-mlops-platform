@@ -8,6 +8,7 @@ x-frontend-env: &frontend-env
   OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
   IDENTITY_URL: http://identity:8000
   AGENT_URL: http://agent-api:8003
+  TRACKING_URL: http://tracking-ingest:8000
   # US-0.8: @vercel/otel export OTLP http/protobuf; không bật profile obs thì chỉ log lỗi export
   OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
 

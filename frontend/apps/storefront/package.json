@@ -13,6 +13,7 @@
     "@ecom/api-client": "workspace:*",
     "@ecom/auth": "workspace:*",
     "@ecom/telemetry": "workspace:*",
+    "@ecom/tracking": "workspace:*",
     "@ecom/ui": "workspace:*",
     "next": "16.5.1",
     "next-auth": "4.24.15",

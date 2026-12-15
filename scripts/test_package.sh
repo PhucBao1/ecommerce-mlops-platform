@@ -13,6 +13,7 @@ declare -A TESTS=(
   [ecom-events]="packages/ecom_events/tests"
   [agent-api]="services/agent/tests"
   [identity]="services/identity/tests"
+  [tracking-ingest]="services/tracking_ingest/tests"
   [recsys-api]="services/recsys/tests"
   [stream-consumer]="services/stream_consumer/tests"
   [recsys-ml]="ml/recsys/tests"

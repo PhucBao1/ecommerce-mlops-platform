@@ -54,6 +54,7 @@ frontend/
 - `track(eventName, props)` kiểm tên thuộc danh sách sinh từ TRACKING_PLAN (kiểu TS union) → sai tên là lỗi biên dịch.
 - Gom batch (tối đa 20 event hoặc 5 giây), gửi `POST /api/track` (route handler) → `tracking-ingest`. Dùng `navigator.sendBeacon` khi rời trang.
 - `session_id` sinh ở client (cookie 30 phút trượt); `user_id` do BFF gắn từ session, client không tự gửi.
+- **Đã cài (US-0.9, 15/12/2026):** danh mục event là interface `TrackEvents` viết tay, test so khớp tên + trường với file `.avsc` trong `ecom_events` (thay cho sinh từ TRACKING_PLAN — schema mới là nguồn máy đọc được). `PageViewTracker` (`@ecom/tracking/react`) đặt trong layout storefront, gửi `track.page.viewed.v1` mỗi lần đổi đường dẫn; `referrer` bỏ query/hash. `/api/track` công khai (proxy cho qua) và dùng `withOptionalAuth` của `@ecom/auth`. Chi tiết phía server: [tracking-and-experiment](tracking-and-experiment.md) mục 4.1.
 
 ### 4.5 AgentPanel nối agent hiện tại
 - Lát 0: route handler `/api/agent/chat` gọi `agent:8003/chat/stream`, đính token user (sau identity-and-auth), chuyển stream về trình duyệt. **Đã làm** trên storefront: body chỉ có `message` (≤ 2000 ký tự), lỗi upstream → 502 `AGENT_UNAVAILABLE`; `AgentPanel` (`@ecom/ui/agent-panel`) đọc sự kiện `token`/`tool_start`/`blocked`/`done`, `aria-live`, nút Dừng.

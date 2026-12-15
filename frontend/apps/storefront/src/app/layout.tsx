@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { getSession } from "@ecom/auth";
 import { SignInButton, SignOutButton } from "@ecom/auth/client";
+import { PageViewTracker } from "@ecom/tracking/react";
 import { AppHeader, buttonClass } from "@ecom/ui";
 
 import { APP } from "@/auth";
@@ -29,6 +30,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           }
         />
         {children}
+        <PageViewTracker />
       </body>
     </html>
   );

@@ -1,0 +1,34 @@
+[project]
+name = "tracking-ingest"
+version = "0.1.0"
+description = "Nhận event hành vi từ giao diện (qua BFF), gửi Kafka track.*.v1"
+requires-python = "==3.10.*"
+dependencies = [
+    # OpenTelemetry instrumentation 0.4x import pkg_resources (xem services/identity)
+    "setuptools==79.0.1",
+    "ecom-common[logging,tracing,auth,experiments]",
+    "ecom-events",
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.32.1",
+    "pydantic==2.10.0",
+    "pydantic-settings==2.6.1",
+    "confluent-kafka[schemaregistry]==2.14.0",
+    "fastavro==1.9.7",
+    "pyyaml==6.0.4",
+    "prometheus-fastapi-instrumentator==7.0.0",
+    "pyjwt[crypto]==2.10.1",
+    "python-json-logger==2.0.7",
+    "opentelemetry-sdk==1.28.2",
+    "opentelemetry-exporter-otlp-proto-grpc==1.28.2",
+    "opentelemetry-instrumentation-fastapi==0.49b2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==8.3.4",
+    "httpx==0.27.2",
+]
+
+[tool.uv]
+# Như các service khác: code chạy qua PYTHONPATH (Docker) / pythonpath (pytest)
+package = false

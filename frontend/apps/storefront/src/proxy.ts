@@ -2,7 +2,8 @@ import { createAuthProxy } from "@ecom/auth/proxy";
 
 import { APP } from "./auth";
 
-const PUBLIC = ["/login", "/403", "/api/logout"];
+// /api/track: khách chưa đăng nhập cũng được ghi nhận hành vi (TRACKING_PLAN)
+const PUBLIC = ["/login", "/403", "/api/logout", "/api/track"];
 
 export const proxy = createAuthProxy({
   app: APP,

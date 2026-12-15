@@ -73,6 +73,19 @@ export function withAuth(app: AppName, handler: Handler) {
 }
 
 /**
+ * Như `withAuth` nhưng cho khách chưa đăng nhập (token = null), ví dụ `/api/track`.
+ * Có phiên thì đính token để service lấy danh tính từ JWT, không từ body.
+ */
+export function withOptionalAuth(app: AppName, handler: (req: NextRequest, accessToken: string | null) => Promise<Response>) {
+  return async (req: NextRequest): Promise<Response> => {
+    if (!["GET", "HEAD"].includes(req.method) && !isSameOrigin(req)) {
+      return withTraceIdHeader(problem(403, "CSRF_ORIGIN_MISMATCH", "Request không đến từ chính app"));
+    }
+    return withTraceIdHeader(await handler(req, await getAccessToken(app)));
+  };
+}
+
+/**
  * POST /api/logout: xoá cookie phiên rồi chuyển sang end-session của Keycloak,
  * nếu không phiên SSO ở Keycloak còn và lần đăng nhập sau tự vào lại.
  */

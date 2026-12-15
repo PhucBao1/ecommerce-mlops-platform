@@ -1,0 +1,17 @@
+# Mẫu khai báo thí nghiệm (tracking-and-experiment mục 4.2). File bắt đầu bằng `_` không được nạp.
+# Thí nghiệm thật: chép thành `<id>.yaml`, sinh salt mới (`python -c "import secrets; print(secrets.token_hex(8))"`).
+# Đang chạy thì không đổi salt/allocation — chỉ được dừng (xoá file hoặc đặt traffic_pct thấp hơn cần ghi lý do).
+id: search-ranker-hybrid-v1
+hypothesis: Hybrid RRF tăng tỉ lệ tìm kiếm thành công so với chỉ từ khóa
+unit: user_id            # hoặc session_id cho khách chưa đăng nhập
+salt: "0000000000000000" # để trong ngoặc kép (YAML đọc salt toàn số thành int); mẫu — thí nghiệm thật sinh ngẫu nhiên
+allocation: {control: 50, treatment: 50}
+traffic_pct: 100
+surfaces: [storefront.search]
+metrics:
+  primary: search_success_rate
+  secondary: [search_ctr_at_10, zero_result_rate]
+  guardrails: {checkout_conversion: -1%, search_p95_ms: +20%}
+decision_rule: ship nếu primary tăng có ý nghĩa và không guardrail nào xấu đi quá ngưỡng
+start: 2027-01-05
+min_duration_days: 14

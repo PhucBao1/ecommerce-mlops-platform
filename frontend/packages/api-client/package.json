@@ -5,7 +5,7 @@
   "type": "module",
   "exports": { ".": "./src/index.ts" },
   "scripts": {
-    "gen": "openapi-typescript ../../../docs/reference/openapi/identity.json -o src/generated/identity.ts",
+    "gen": "openapi-typescript ../../../docs/reference/openapi/identity.json -o src/generated/identity.ts && openapi-typescript ../../../docs/reference/openapi/tracking-ingest.json -o src/generated/tracking-ingest.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -34,6 +34,7 @@ jobs:
               - pyproject.toml
               - uv.lock
               - packages/ecom_common/**
+              - configs/experiments/**
               - scripts/test_package.sh
               - .github/workflows/ci_python.yml
             ecom-events:
@@ -46,6 +47,10 @@ jobs:
               - configs/policies/**
             identity:
               - services/identity/**
+            tracking-ingest:
+              - services/tracking_ingest/**
+              - packages/ecom_events/**
+              - configs/experiments/**
             recsys-api:
               - services/recsys/**
               - ml/recsys/src/**
@@ -67,7 +72,7 @@ jobs:
         env:
           CHANGES: ${{ steps.filter.outputs.changes }}
         run: |
-          all='["ecom-common","ecom-events","agent-api","identity","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
+          all='["ecom-common","ecom-events","agent-api","identity","tracking-ingest","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
           if echo "$CHANGES" | jq -e 'index("shared")' > /dev/null; then
             packages="$all"
           else
