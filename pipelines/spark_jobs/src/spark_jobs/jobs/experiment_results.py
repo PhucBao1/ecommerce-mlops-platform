@@ -116,6 +116,9 @@ def _change(text) -> float:
 
 def analyze(events: DataFrame, config: dict, *, simulated: bool) -> dict | None:
     """Kết quả một thí nghiệm; None nếu chưa có exposure."""
+    if stopped_at := config.get("stopped_at"):
+        # Dừng rồi thì mọi người dùng cùng một bản; tính tiếp hành vi sau đó sẽ kéo hiệu ứng về 0
+        events = events.where(F.col("occurred_at") < F.lit(str(stopped_at)).cast("timestamp"))
     units, mixed = exposures(events, config["id"])
     units = units.cache()
     span = units.agg(F.min("first_at").alias("a"), F.max("last_at").alias("b")).first()
