@@ -263,8 +263,3 @@ def test_get_verifier_jwks_url_from_issuer(monkeypatch):
         assert v.jwk_client.uri == f"{ISSUER}/protocol/openid-connect/certs"
     finally:
         auth.get_verifier.cache_clear()
-
-
-def test_require_delegation_waits_for_identity():
-    with pytest.raises(NotImplementedError):
-        auth.require_delegation(2)

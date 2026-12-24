@@ -52,13 +52,13 @@ def test_us_1_5_ac2_personalization_can_be_turned_off(client):
 
 
 def test_us_0_4_ac2_user_id_in_body_rejected(client):
-    """Không nhận danh tính trong body: trường lạ (user_id) → 422, không đổi hồ sơ người khác."""
+    """Không nhận danh tính trong body: trường lạ (user_id) → 400, không đổi hồ sơ người khác."""
     client.get("/v1/users/me", headers=bearer(make_token(sub="victim")))
     r = client.patch(
         "/v1/users/me", json={"user_id": "victim", "display_name": "hacked"},
         headers=bearer(make_token(sub="attacker")),
     )
-    assert r.status_code == 422
+    assert r.status_code == 400
     victim = client.get("/v1/users/me", headers=bearer(make_token(sub="victim"))).json()
     assert victim["display_name"] is None
 
@@ -78,12 +78,12 @@ def test_agent_token_forbidden(client):
     assert client.patch("/v1/users/me", json={"display_name": "x"}, headers=bearer(agent)).status_code == 403
 
 
-def test_invalid_patch_values_422(client):
+def test_invalid_patch_values_400(client):
     h = bearer(make_token(sub="u-4"))
-    assert client.patch("/v1/users/me", json={"phone": "abc"}, headers=h).status_code == 422
-    assert client.patch("/v1/users/me", json={"locale": "fr"}, headers=h).status_code == 422
-    assert client.patch("/v1/users/me", json={"display_name": ""}, headers=h).status_code == 422
-    assert client.patch("/v1/users/me", json={"display_name": "x" * 101}, headers=h).status_code == 422
+    assert client.patch("/v1/users/me", json={"phone": "abc"}, headers=h).status_code == 400
+    assert client.patch("/v1/users/me", json={"locale": "fr"}, headers=h).status_code == 400
+    assert client.patch("/v1/users/me", json={"display_name": ""}, headers=h).status_code == 400
+    assert client.patch("/v1/users/me", json={"display_name": "x" * 101}, headers=h).status_code == 400
 
 
 def test_health_ready_metrics(client):

@@ -19,6 +19,14 @@ def _single_process_prometheus(monkeypatch):
     monkeypatch.delenv("PROMETHEUS_MULTIPROCESS_DIR", raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _mandate_secret(monkeypatch):
+    from identity.settings import get_settings
+
+    monkeypatch.setenv("MANDATE_SECRET", "chi-dung-trong-test")
+    get_settings.cache_clear()
+
+
 @pytest.fixture(scope="session")
 def pg_url():
     tc = pytest.importorskip("testcontainers.postgres")
@@ -41,27 +49,30 @@ def pg_url():
 
 @pytest.fixture
 def session_factory(pg_url):
-    from sqlalchemy import create_engine, text
+    from ecom_common.testing import truncate_all
+    from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
     engine = create_engine(pg_url)
-    with engine.begin() as conn:
-        conn.execute(text("TRUNCATE users"))
+    truncate_all(engine)
     yield sessionmaker(engine, expire_on_commit=False)
     engine.dispose()
 
 
 @pytest.fixture
-def client(session_factory):
+def client(session_factory, pg_url, monkeypatch):
     from ecom_common import auth
     from fastapi.testclient import TestClient
-    from identity.db import get_session
+    from identity.db import get_engine, get_session
     from identity.main import app
 
     def _session():
         with session_factory() as s:
             yield s
 
+    # /ready dùng engine của service, không qua dependency
+    monkeypatch.setenv("IDENTITY_DATABASE_URL", pg_url)
+    get_engine.cache_clear()
     app.dependency_overrides[get_session] = _session
     app.dependency_overrides[auth.get_verifier] = lambda: auth.JWTVerifier(
         ISSUER, "identity", jwk_client=FakeJWKClient()
