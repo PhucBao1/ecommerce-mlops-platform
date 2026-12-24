@@ -28,10 +28,25 @@ import yaml
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_POLICY_PATH = os.getenv(
-    "POLICY_RULES_PATH",
-    str(Path(__file__).parents[4] / "configs" / "policies" / "input_rules.yaml"),
-)
+_RULES_RELPATH = Path("configs") / "policies" / "input_rules.yaml"
+
+
+def default_policy_path() -> str:
+    """`POLICY_RULES_PATH` nếu có; không thì tìm `configs/policies/input_rules.yaml` ở các thư
+    mục cha của module (gốc repo khi chạy dev, `/app` trong image).
+
+    Không tính `Path(__file__).parents[4]` lúc import: trong image (`/app/src/agent_api/`)
+    không đủ 4 cấp → IndexError, agent-api không khởi động được.
+    """
+    env = os.getenv("POLICY_RULES_PATH")
+    if env:
+        return env
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / _RULES_RELPATH
+        if candidate.is_file():
+            return str(candidate)
+    # Không thấy: _load_rules ghi cảnh báo và không áp rule nào (như trước)
+    return str(_RULES_RELPATH)
 
 
 @dataclass
@@ -64,7 +79,8 @@ def _load_rules(policy_path: str) -> list[dict]:
 class PolicyEngine:
     """Evaluate input text against YAML-defined policy rules."""
 
-    def __init__(self, policy_path: str = _DEFAULT_POLICY_PATH):
+    def __init__(self, policy_path: str | None = None):
+        policy_path = policy_path or default_policy_path()
         self._policy_path = policy_path
         self._rules = _load_rules(policy_path)
 
