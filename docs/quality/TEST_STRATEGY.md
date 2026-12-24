@@ -9,7 +9,7 @@
 | Contract | OpenAPI diff (`oasdiff`), Schema Registry compatibility check | Không phá API/event | Mỗi PR |
 | Integration | pytest + Testcontainers (Postgres, Kafka, Redis) | Repository, outbox relay, consumer idempotent, saga các nhánh lỗi | Mỗi PR |
 | E2E | Playwright | Luồng: tìm → giỏ → checkout; agent đề xuất → duyệt → giỏ | Trước merge vào main, hằng đêm |
-| Load | k6 | search, recommend, checkout theo SLO | Trước khi chốt mỗi lát cắt |
+| Load | k6 (`make loadtest`) | search, recommend, trang sản phẩm, checkout theo SLO | Trước khi chốt mỗi lát cắt |
 | ML / data | Great Expectations, kiểm định offline (NDCG, Recall), eval agent | Dữ liệu và mô hình | Pipeline + `EVAL_PLAN.md` |
 | Security | test từ THREAT_MODEL, gitleaks, `pip-audit`, `pnpm audit`; quét Trivy (IaC, Dockerfile, image) **đã có** trong `docker_build.yml` — mở rộng sang image mới | | Mỗi PR |
 

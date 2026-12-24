@@ -250,6 +250,19 @@ services:
       - ../../data/dev/replay_sessions.jsonl:/data/replay_sessions.jsonl:ro
     restart: "no"
 
+  # make loadtest: đo theo docs/operations/slo/SLO.md
+  loadtest:
+    image: grafana/k6:1.4.0
+    profiles: [simulator]
+    environment:
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      SIMULATOR_CLIENT_SECRET: ${KC_CLIENT_SECRET_SIMULATOR:-}
+      SIMULATOR_USER_PASSWORD: ${SIMULATOR_USER_PASSWORD:-}
+    volumes:
+      - ../../tools/loadtest/slo.js:/slo.js:ro
+      - ../../data/dev/replay_sessions.jsonl:/data/replay_sessions.jsonl:ro
+    restart: "no"
+
   # make seed: tồn kho mô phỏng; biến thể đã có thì giữ nguyên số
   stock-load:
     image: ${ECR_REGISTRY:-ecommerce-local}/cart-order:latest

@@ -1,6 +1,6 @@
 # Design doc: catalog
 
-Trạng thái: Implemented (lát 1; điểm sao từ review chờ review service) · Ngày: 12/12/2026 · Lát cắt: 1 · Service: catalog
+Trạng thái: Implemented (lát 1) · Ngày: 12/12/2026 · Lát cắt: 1 · Service: catalog
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [data-foundation](data-foundation.md), [search](search.md), [checkout-saga](checkout-saga.md), [API_GUIDELINES](../architecture/API_GUIDELINES.md), [EVENT_GUIDELINES](../architecture/EVENT_GUIDELINES.md), [ADR-0008](../architecture/adr/0008-postgres-single-instance-db-per-service.md)
 
 ## 1. Bối cảnh và phạm vi

@@ -4,7 +4,7 @@ Dự án: sàn TMĐT mô phỏng (storefront / seller / ops) + nền tảng MLOp
 
 ## Trạng thái hiện tại (24/12/2026)
 - Lát 0: code xong, nằm ở các PR #13–#18 vào `dev` (chưa merge). Còn hoãn: US-0.10 AC2 (điểm eval), REFACTOR_PLAN GĐ3 và phần còn lại của GĐ4.
-- Lát 1: đang làm trên nhánh tích hợp `slice-1/integration` (chứa lát 0); PR của lát 1 mở vào nhánh này, xong mới mở một PR vào `dev`.
+- Lát 1: code xong trên nhánh tích hợp `slice-1/integration` (chứa lát 0), chưa merge vào `dev`. AC đạt/chưa đạt và số đo: `docs/operations/launches/slice-1.md`.
 - Chỉ chạy local, chưa có EC2. Model cũ (dữ liệu Tiki) không còn; test dùng artifact giả của `tools/scripts/make_fake_artifacts.py`.
 
 ## Đọc gì trước khi làm

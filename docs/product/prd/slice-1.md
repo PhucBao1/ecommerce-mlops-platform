@@ -1,6 +1,6 @@
 # PRD — Lát cắt 1: Mua hàng cơ bản
 
-> Trạng thái: Draft · Ngày: 12/12/2026 · Mốc phát hành: lát 1 · PR/FAQ: [storefront](../PRFAQ_storefront.md) · ROADMAP: [lát 1](../ROADMAP.md)
+> Trạng thái: Đã làm, chờ duyệt ([bảng chốt](../../operations/launches/slice-1.md)) · Ngày: 12/12/2026 · Mốc phát hành: lát 1 · PR/FAQ: [storefront](../PRFAQ_storefront.md) · ROADMAP: [lát 1](../ROADMAP.md)
 
 ## Mục tiêu và metric thành công
 - Người mua đi trọn: tìm → xem → giỏ → thanh toán giả lập → xem đơn (ROADMAP).
