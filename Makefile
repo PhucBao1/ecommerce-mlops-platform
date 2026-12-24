@@ -18,7 +18,7 @@ TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
 CHECK_PROFILES := "" "ai" "data local-db" "obs" "commerce" "frontend" "commerce frontend obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster commerce frontend"
 
-.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample seed compose-check traefik-users
+.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample seed e2e compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -84,3 +84,6 @@ $(TRAEFIK_USERS): $(ENV_FILE)
 	test -n "$$user" -a -n "$$pass" || { echo "Thiếu TRAEFIK_ADMIN_USER/TRAEFIK_ADMIN_PASSWORD trong $(ENV_FILE)"; exit 1; }; \
 	printf '%s:%s\n' "$$user" "$$(openssl passwd -apr1 "$$pass")" > $@; \
 	echo "Đã sinh $@ cho user $$user"
+
+e2e:  ## Playwright trên stack đang chạy (commerce + frontend, đã make seed)
+	cd frontend/e2e && set -a && . $(abspath $(ENV_FILE)) && set +a && pnpm e2e $(ARGS)

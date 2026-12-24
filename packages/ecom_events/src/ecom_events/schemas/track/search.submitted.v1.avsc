@@ -1,0 +1,12 @@
+{
+  "type": "record",
+  "name": "SearchSubmittedPayload",
+  "namespace": "ecom.events.track",
+  "doc": "track.search.submitted.v1 — gửi tìm kiếm. Không có câu truy vấn: nối với search.query.served.v1 (đã che PII) qua search_request_id (TRACKING_PLAN)",
+  "fields": [
+    {"name": "search_request_id", "type": "string"},
+    {"name": "ranker_version", "type": "string"},
+    {"name": "result_count", "type": "int"},
+    {"name": "filters", "type": {"type": "array", "items": "string"}, "doc": "Tên bộ lọc đang bật, không có giá trị: category | brand | price | in_stock | sort"}
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "extends": "@ecom/config/tsconfig.base.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["*.ts", "tests"]
+}

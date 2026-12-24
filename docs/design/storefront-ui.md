@@ -1,6 +1,6 @@
 # Design doc: storefront-ui
 
-Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 1 · Service: storefront (Next.js)
+Trạng thái: Implemented một phần (tìm → mua → đơn xong; gợi ý và viết đánh giá ở chặng sau) · Ngày: 12/12/2026 · Lát cắt: 1 · Service: storefront (Next.js)
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [frontend-foundation](frontend-foundation.md), [DESIGN_SYSTEM](../ui/DESIGN_SYSTEM.md), [TRACKING_PLAN](../product/TRACKING_PLAN.md), [PRFAQ_storefront](../product/PRFAQ_storefront.md), [search](search.md), [checkout-saga](checkout-saga.md), [recsys-v2](recsys-v2.md), [review](review.md)
 
 ## 1. Bối cảnh và phạm vi
@@ -33,7 +33,9 @@ Baymard Institute nghiên cứu khả dụng checkout lâu năm; họ thấy thi
 
 ## 4. Kỹ thuật (lớp 2)
 - Server component cho trang chủ, danh mục, PDP (render phía server, cache theo `revalidate` 60 s cho PDP; giá/tồn kho lấy động).
-- Route handler (BFF): `/api/cart/*`, `/api/checkout` (sinh `Idempotency-Key` phía server, lưu theo phiên checkout để bấm hai lần vẫn một đơn), `/api/track`.
+- Route handler (BFF): `/api/cart/*`, `/api/checkout`, `/api/orders/*`, `/api/suggest`, `/api/track`. `Idempotency-Key` do server sinh khi mở trang checkout và form giữ nguyên tới khi rời trang, nên bấm hai lần hay gửi lại vẫn một đơn.
+- Giỏ khách: cookie httpOnly `ecom_aid` (ngẫu nhiên 128 bit); BFF gọi cart-order bằng service account `svc-storefront`. Đăng nhập xong thì lần đọc giỏ đầu tiên gộp luôn, nên `/checkout` thấy đủ hàng ngay.
+- Trang đơn đang chờ thanh toán tự tải lại mỗi 2 giây, tối đa 1 phút, vì kết quả tới qua event.
 - Kết quả tìm kiếm đồng bộ với URL (`?q=&brand=`) để chia sẻ được và back/forward đúng.
 - Ảnh: `next/image` với domain được phép; placeholder khi chạy công khai (catalog mục 7).
 
@@ -41,7 +43,7 @@ Baymard Institute nghiên cứu khả dụng checkout lâu năm; họ thấy thi
 Hiển thị gợi ý và kết quả search theo biến thể thí nghiệm do backend quyết định; frontend không biết biến thể (trừ để log).
 
 ## 6. Vận hành (lớp 4)
-- E2E Playwright: tìm → mua → thấy đơn `CONFIRMED` (payment-sim `SIM_AUTO_PAY`); chạy cả với simulator.
+- E2E Playwright (`frontend/e2e`, `make e2e`): 10 ca trên stack thật, gồm mua thành công, thanh toán lỗi rồi trả lại, gửi trùng, hủy hoàn tiền, COD. Chưa chạy trong CI vì cần cả stack.
 - Đo Web Vitals (LCP, INP) gửi về OTel; mục tiêu LCP < 2,5 s trên PDP (*ngưỡng phổ biến, chưa research lại*).
 
 ## 7. Bảo mật và quyền riêng tư

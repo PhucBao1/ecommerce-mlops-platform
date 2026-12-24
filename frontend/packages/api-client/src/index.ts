@@ -4,6 +4,7 @@
  */
 import createClient from "openapi-fetch";
 
+import type { components as OrderComponents, paths as OrderPaths } from "./generated/cart-order";
 import type { components as CatalogComponents, paths as CatalogPaths } from "./generated/catalog";
 import type { components, paths as IdentityPaths } from "./generated/identity";
 import type { components as SearchComponents, paths as SearchPaths } from "./generated/search";
@@ -52,6 +53,37 @@ export function searchClient(baseUrl: string, sessionId?: string) {
   return createClient<SearchPaths>({
     baseUrl,
     headers: sessionId ? { "X-Session-Id": sessionId } : {},
+    cache: "no-store",
+  });
+}
+
+type OrderSchemas = OrderComponents["schemas"];
+export type Cart = OrderSchemas["CartOut"];
+export type CartLine = OrderSchemas["CartLine"];
+export type CheckoutRequest = OrderSchemas["CheckoutRequest"];
+export type OrderDetail = OrderSchemas["OrderDetail"];
+export type OrderSummary = OrderSchemas["OrderSummary"];
+export type OrderStatus = OrderDetail["status"];
+export type StockLevel = OrderSchemas["StockLevel"];
+
+/** Lỗi problem+json của mọi service (API_GUIDELINES mục 4). */
+export interface Problem {
+  code: string;
+  detail?: string;
+  errors?: { field: string; code: string; [key: string]: unknown }[];
+}
+
+/**
+ * `accessToken`: token của khách, hoặc token service account của BFF kèm `anonymousId` (giỏ khách
+ * chưa đăng nhập). Null chỉ dùng được cho `/v1/stock`.
+ */
+export function orderClient(baseUrl: string, accessToken: string | null, anonymousId?: string) {
+  return createClient<OrderPaths>({
+    baseUrl,
+    headers: {
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(anonymousId ? { "X-Anonymous-Id": anonymousId } : {}),
+    },
     cache: "no-store",
   });
 }

@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - e2e
 
 # pnpm 10 không chạy script cài đặt của dependency trừ khi cho phép rõ
 onlyBuiltDependencies:

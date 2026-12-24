@@ -10,6 +10,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/storefront/package.json apps/storefront/
 COPY apps/seller/package.json apps/seller/
 COPY apps/ops/package.json apps/ops/
+COPY e2e/package.json e2e/
 COPY packages/auth/package.json packages/auth/
 COPY packages/ui/package.json packages/ui/
 COPY packages/api-client/package.json packages/api-client/

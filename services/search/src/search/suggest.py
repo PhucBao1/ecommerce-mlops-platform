@@ -42,7 +42,8 @@ def suggest(session: Session, raw: str) -> list[Suggestion]:
             .group_by(Doc.brand).order_by(func.sum(Doc.rating_count).desc()).limit(2)):
         add(brand, "brand")
     for title in session.scalars(
-            select(Doc.title).where(active, Doc.title.ilike(f"%{like}%"))
+            # Khớp từ đầu một từ: gõ "loa" không ra "Floating"
+            select(Doc.title).where(active, Doc.title.ilike(f"{like}%") | Doc.title.ilike(f"% {like}%"))
             .order_by(Doc.title.ilike(f"{like}%").desc(), Doc.rating_count.desc()).limit(MAX_SUGGESTIONS)):
         add(" ".join(title.split()[:TITLE_WORDS]).rstrip(",-–|( "), "product")
     return list(out.values())
