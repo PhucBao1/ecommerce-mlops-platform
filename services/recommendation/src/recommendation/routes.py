@@ -12,8 +12,9 @@ from sqlalchemy.orm import Session
 
 from recommendation import events
 from recommendation.db import db
-from recommendation.engine import Engine, get_engine
+from recommendation.engine import Engine
 from recommendation.experiment import home_variant
+from recommendation.live import Live, get_live
 from recommendation.models import Activity, Item, Stock
 from recommendation.schemas import RecommendationRequest, Recommendations, RecommendedProduct
 
@@ -106,10 +107,10 @@ def recommend(body: RecommendationRequest, background: BackgroundTasks,
               x_session_id: Annotated[str | None, Header(max_length=64)] = None,
               x_visitor_id: Annotated[str | None, Header(max_length=64)] = None,
               principal: Principal | None = Depends(optional_principal), session: Session = Depends(db.session),
-              engine: Engine = Depends(get_engine)):
+              live: Live = Depends(get_live)):
     """Danh tính lấy từ token; khách thì theo `X-Session-Id` (cookie phiên, BFF chuyển vào)."""
     user_id = principal.user_id if principal and principal.actor.type != "service" else None
-    variant = None
+    engine, variant = live.current(), None
     if body.slot == "home.for_you":
         max_per_category, variant = home_variant(x_visitor_id)
         # Cả hai: những gì xem trước khi đăng nhập trong cùng phiên vẫn được tính
@@ -128,4 +129,5 @@ def recommend(body: RecommendationRequest, background: BackgroundTasks,
         items=[RecommendedProduct(product_id=engine.ids[i], score=round(s, 6), reason=r) for i, s, r in picks])
     background.add_task(events.served, response=response.model_dump(), user_id=user_id, session_id=x_session_id,
                         anonymous_id=x_visitor_id, choice=variant if picks else None)
+    background.add_task(live.refresh_if_stale)
     return response

@@ -63,7 +63,7 @@ Mô hình học từ hành vi nên hàng chưa ai xem bị xếp thấp, bị x�
 
 ## 4. Dự án đang xử lý tới đâu
 
-Đối chiếu với code ngày 24/12/2026:
+Đối chiếu với code ngày 24/12/2026, trước khi sửa. Hàng mới (trừ phần dành chỗ) và hàng thịnh hành **đã làm** cùng ngày: [recsys-v2](docs/design/recsys-v2.md) mục 5.4.
 
 | Vấn đề | Hiện tại | Đánh giá |
 |---|---|---|
@@ -153,8 +153,8 @@ Chưa tính khoảng tin cậy cho hai bảng này; các mức chênh nhỏ gi�
 
 | # | Việc | Vì sao | Khi nào |
 |---|---|---|---|
-| 1 | **Hàng mới vào được gợi ý:** service tính vector từ tiêu đề + danh mục khi nhận `catalog.product.upserted.v1`, mượn độ phổ biến của 20 món giống nhất; khối "tương tự" dùng cùng vector | Mục 4 và 5.4 | Trước khi người bán đăng hàng thật (US-3.1) |
-| 2 | **Hàng thịnh hành theo lượt mua thật** trên sàn, trộn với số nền từ Amazon khi còn ít đơn | Mục 4 | Cùng việc 1 |
+| 1 | **Hàng mới vào được gợi ý:** service tính vector từ tiêu đề + danh mục khi nhận `catalog.product.upserted.v1`, mượn độ phổ biến của 20 món giống nhất; khối "tương tự" dùng cùng vector | Mục 4 và 5.4 | **Đã làm** |
+| 2 | **Hàng thịnh hành theo lượt mua thật** trên sàn, trộn với số nền từ Amazon khi còn ít đơn | Mục 4 | **Đã làm** |
 | 3 | **Dành 1–2 chỗ cho hàng mới**, lên vòng hoặc dừng theo tỉ lệ bấm so với danh mục | Mục 5.4, [A3] | Sau việc 1, qua A/B |
 | 4 | **Chạy bóng** mô hình mới trước khi A/B: nhận cùng request, chỉ ghi kết quả | [A13] | Lần đổi mô hình tới |
 | 5 | **Dự báo nhu cầu:** thêm baseline Croston/TSB cho hàng bán thưa; chọn mô hình theo cả tỉ lệ đáp ứng đủ hàng, vì hạng theo sai số và hạng theo mức phục vụ có thể ngược nhau [A25]; thử hàm mất mát Tweedie cho p90 [A26] | US-3.5 | Lát 3 |

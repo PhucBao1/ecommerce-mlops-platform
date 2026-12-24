@@ -30,11 +30,12 @@ Trang chủ lấy tối đa 4 sản phẩm một danh mục lá. Metric: CTR the
 ### 4.2 Dữ liệu phục vụ (`recsys_db`)
 | Bảng | Từ event | Dùng để |
 |---|---|---|
-| `items` | `catalog.product.upserted.v1` | Tiêu đề trong lý do, chỉ gợi ý sản phẩm `ACTIVE` |
+| `items` | `catalog.product.upserted.v1` | Tiêu đề trong lý do, chỉ gợi ý sản phẩm `ACTIVE`; vector của hàng thêm sau lúc train (5.4) |
+| `purchases` | `order.order.confirmed.v1`, `.cancelled.v1` (nhóm consumer riêng `recommendation-purchases`) | Đếm người mua cho hàng thịnh hành |
 | `stock` | `inventory.stock.adjusted.v1`, `.reserved.v1`, `.released.v1` | Bỏ hàng hết |
 | `activity` | `track.product.viewed.v1`, `track.cart_item.added.v1`, `order.order.confirmed.v1`, `.cancelled.v1`, `review.review.submitted.v1` | Lịch sử của user hoặc phiên; sản phẩm đã xem, đã mua không gợi ý lại; chấm 1–2 sao thì bỏ khỏi gu |
 
-`activity` tự xóa sau 90 ngày. Event tới muộn không ghi đè bản mới (so `version`/`stock_version`).
+`activity` và `purchases` tự xóa sau 90 ngày. Event tới muộn không ghi đè bản mới (so `version`/`stock_version`).
 
 ### 4.3 Dữ liệu train
 - `make interactions` (Spark): 25.203.043 tương tác của 20.000 sản phẩm đang bán, từ 25,5 triệu dòng thô, ghi Parquet ở `data/dev/gold`. Đăng ký vào Iceberg làm cùng REES46.
@@ -77,13 +78,32 @@ Two-tower hơn thịnh hành 90 ngày **29%** về Recall@20, khoảng tin cậy
 ### 5.3 Việc sau
 - **LTR vs blend:** sau khi train lại trên Amazon, train lại LTR (LambdaMART) với đặc trưng giống blend, nhãn từ tương tác chia theo thời gian. So offline (NDCG@20, độ quan trọng đặc trưng — loại nếu một đặc trưng chiếm áp đảo như lần trước); đạt ngưỡng trên thì A/B `ranker = blend | ltr` qua experiment service, kiểm SRM. Không đạt: giữ blend, ghi kết quả vào MLflow và README.
 
-- **Hàng mới (chưa làm):** `engine.known` bỏ qua sản phẩm thêm sau lúc train, nên chúng không được gợi ý và trang của chúng không có khối "tương tự". Đề xuất: tính vector từ tiêu đề + danh mục khi có `catalog.product.upserted.v1`, mượn độ phổ biến của 20 món giống nhất, dành 1–2 chỗ có điều kiện dừng. Phải xong trước US-3.1. Số đo: [PRODUCT_RESEARCH_4](../../PRODUCT_RESEARCH_4.md) mục 5.4.
-- **Hàng thịnh hành (chưa làm):** đang cố định theo dữ liệu Amazon lúc train; cần theo lượt mua thật trên sàn.
+- **Dành 1–2 chỗ cho hàng mới ở trang chủ (chưa làm):** xếp chung theo điểm thì hàng mới gần như không lên nổi 20 món đầu (5.4). Cần điều kiện dừng và đo bằng A/B vì Recall chung giảm khoảng 4% ([PRODUCT_RESEARCH_4](../../PRODUCT_RESEARCH_4.md) mục 5.4).
+
+### 5.4 Hàng mới và hàng thịnh hành
+**Hàng thêm sau lúc train** được gợi ý mà không phải train lại:
+1. Consumer lưu tiêu đề, danh mục, ba tính năng đầu khi có `catalog.product.upserted.v1`.
+2. Job `embed-new-items` (worker, mỗi 10 giây) tính vector e5 cho món không có trong mô hình. Tách khỏi consumer để model lỗi không đẩy event vào DLQ. Nội dung đổi thì tính lại; chỉ đổi giá thì giữ.
+3. API đọc lại mỗi 30 giây (sau khi đã trả lời request, nên không ai phải chờ): vector gợi ý và độ phổ biến = trung bình 20 món giống nhất.
+
+Mô hình xuất trước ngày 24/12/2026 thiếu vector nội dung, service từ chối nạp và `/ready` báo lỗi: chạy lại `make train-recommendation`.
+
+Lần train sau, món đó có trong mô hình thì vector mượn tự hết tác dụng.
+
+| Khối | Hàng mới |
+|---|---|
+| Tương tự | Có khối trên trang của nó, và nó vào khối của món cùng nhánh danh mục |
+| Trang chủ | Xếp chung theo điểm, nên hiếm khi lên; xem nó thì gợi ý đổi theo nó |
+| Mua kèm | Không có, vì chưa ai mua chung |
+
+Vector trung bình nằm gần tâm nên trông gần với mọi món. Kiểm bằng cách giấu 2.000 trên 20.000 món của mô hình thật rồi đưa lại như hàng mới: chúng chiếm 27% khối "tương tự" dù chỉ là 10% catalog. Nhân lại độ dài vector trước khi chuẩn hóa thì còn 5%, và khối trên trang của chúng trùng với mô hình đầy đủ 68% (trước đó 61%).
+
+**Hàng thịnh hành** = số **người** mua trên sàn trong 30 ngày + 2.000 người mua giả định chia theo tỉ lệ của Amazon. Món đứng đầu của Amazon được cộng khoảng 7 người, nên sàn còn ít đơn thì gần như theo Amazon, đơn nhiều dần thì số thật lấn át. Số 2.000 là chọn tay, chưa đo. Đếm người chứ không đếm số lượng; đơn hủy không tính. Đơn của khách mô phỏng có tính.
 
 ## 6. Vận hành (lớp 4)
-- SLO < 150 ms (SLO.md). Đo trong container, 1.500 request, 4 luồng, cả stack chạy trên cùng máy: p99 của trang chủ 136 ms, sản phẩm tương tự 110 ms, mua kèm 119 ms. **Khác bản nháp:** không cache, vì đã nhanh và cache làm chậm việc bỏ hàng hết hoặc vừa mua.
+- SLO < 150 ms (SLO.md). Đo trong container, 1.500 request, 4 luồng, cả stack chạy trên cùng máy: p99 của trang chủ 136 ms, sản phẩm tương tự 110 ms, mua kèm 119 ms. Đo lại hai khối sau khi thêm hàng mới (5.4), máy ít việc hơn: trang chủ 90–100 ms, tương tự 60–70 ms, ngang bản trước đó. BLAS đặt một luồng; để tự chia luồng thì khối tương tự chậm gấp đôi. **Khác bản nháp:** không cache, vì đã nhanh và cache làm chậm việc bỏ hàng hết hoặc vừa mua.
 - `/ready` kiểm DB và artifact. Service gợi ý hỏng thì trang vẫn mở, chỉ thiếu khối gợi ý.
-- Metric: `recommendations_served_total{slot,strategy}`, `recommendations_empty_total{slot}`.
+- Metric: `recommendations_served_total{slot,strategy}`, `recommendations_empty_total{slot}`, `recommendation_new_items` (số hàng thêm sau lúc train đang được gợi ý).
 
 ## 7. Bảo mật và quyền riêng tư
 - User tắt cá nhân hóa (DATA_PRIVACY mục 2) → slot `home.for_you` trả hàng thịnh hành. Lựa chọn nằm ở identity, BFF đọc rồi gửi `personalize`; không đọc được thì coi như đã tắt.

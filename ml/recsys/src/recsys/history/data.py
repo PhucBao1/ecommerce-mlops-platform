@@ -24,6 +24,8 @@ class Items:
     leaf: np.ndarray    # danh mục sâu nhất, đã mã hóa
     branch: np.ndarray  # hai cấp danh mục đầu
     text: np.ndarray    # embedding nội dung, chuẩn hóa
+    leaf_names: np.ndarray    # tên theo mã, để service xếp danh mục cho hàng thêm sau
+    branch_names: np.ndarray
 
     @property
     def n(self) -> int:
@@ -31,6 +33,7 @@ class Items:
 
 
 def passage(row: dict) -> str:
+    """Giống hệt `ecom_common.embedding.product_passage`, nơi tính vector cho hàng mới."""
     return ". ".join([row["title"], " ".join(row["category_path"]), *row["features"][:3]])
 
 
@@ -47,9 +50,10 @@ def load_items(catalog: Path, embed, cache: Path) -> Items:
         np.savez(cache, key=key, text=text.astype(np.float32))
 
     def codes(depth):
-        return np.unique([" > ".join(r["category_path"][:depth]) for r in rows], return_inverse=True)[1]
+        return np.unique([" > ".join(r["category_path"][:depth]) for r in rows], return_inverse=True)
 
-    return Items(ids, [r["title"] for r in rows], codes(None), codes(2), text.astype(np.float32))
+    (leaf_names, leaf), (branch_names, branch) = codes(None), codes(2)
+    return Items(ids, [r["title"] for r in rows], leaf, branch, text.astype(np.float32), leaf_names, branch_names)
 
 
 @dataclass

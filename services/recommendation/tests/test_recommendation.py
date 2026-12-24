@@ -1,11 +1,14 @@
 """Service recommendation (US-1.5; design doc recsys-v2)."""
 
+import itertools
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from conftest import product
 from ecom_common.testing import assert_openapi_committed
 
 NOW = datetime.now(timezone.utc)
+ORDERS = itertools.count(1)
 
 
 def ids(response):
@@ -20,8 +23,18 @@ def viewed(emit, i, **kw):
     emit("track.product.viewed.v1", {"product_id": f"prd_{i}", "source": "browse"}, **kw)
 
 
-def order(emit, name, *items):
-    emit(f"order.order.{name}.v1", {"items": [{"product_id": f"prd_{i}"} for i in items]}, session=None)
+def order(emit, name, *items, order_id=None, **kw):
+    order_id = order_id or f"ord_{next(ORDERS)}"
+    emit(f"order.order.{name}.v1", {"order_id": order_id, "items": [{"product_id": f"prd_{i}"} for i in items]}, session=None, **kw)
+    return order_id
+
+
+def add_new(emit, title="Fresh A thing", key="new", **changes):
+    """Hàng thêm sau lúc train, đi qua consumer rồi job tính vector."""
+    from recommendation.consumers import embed_new_items
+
+    emit("catalog.product.upserted.v1", product(key, title=title, **changes))
+    return embed_new_items()
 
 
 def test_us_1_5_ac1_history_in_stock_not_bought(emit, recommend):
@@ -78,9 +91,109 @@ def test_similar_skips_out_of_stock_and_inactive(emit, recommend):
     stock(emit, 1, 5)
     stock(emit, 1, 0, version=3, kind="reserved")
     stock(emit, 1, 5, version=2, kind="released")  # tới muộn
-    emit("catalog.product.upserted.v1", {"product_id": "prd_2", "variant_id": "var_2", "title": "x", "status": "INACTIVE", "version": 2})
+    emit("catalog.product.upserted.v1", product(2, status="INACTIVE", version=2))
     assert ids(recommend("pdp.similar", product_id="prd_0")) == ["prd_3", "prd_4", "prd_5"]
     assert ids(recommend("pdp.similar", product_id="prd_unknown")) == []
+
+
+def test_new_product_is_recommended_without_retraining(emit, recommend, embedder):
+    assert add_new(emit) == 1
+    # Trang của nó có khối tương tự, và nó vào khối tương tự của món cùng loại
+    assert set(ids(recommend("pdp.similar", product_id="prd_new"))) == {f"prd_{i}" for i in range(6)}
+    assert "prd_new" in ids(recommend("pdp.similar", product_id="prd_0"))
+    assert ids(recommend("cart.complements", cart_product_ids=["prd_new"])) == []
+    # Người thích nhóm A thấy nó trước nhóm B
+    viewed(emit, 0)
+    shown = ids(recommend(user="u1", top_k=12))
+    assert "prd_new" in shown and shown.index("prd_new") < min(shown.index(f"prd_{i}") for i in range(6, 12) if f"prd_{i}" in shown)
+
+
+def test_viewing_a_new_product_personalizes(emit, recommend, embedder):
+    add_new(emit, title="Fresh B thing")
+    viewed(emit, "new")
+    r = recommend(user="u1", top_k=1)
+    assert r["strategy"] == "personalized" and int(ids(r)[0].removeprefix("prd_")) >= 6
+
+
+def test_new_product_vector_follows_content(emit, recommend, embedder, database):
+    from recommendation.models import Item
+
+    add_new(emit)
+    assert add_new(emit, version=2) == 0 and embedder.calls == 1  # chỉ đổi giá: giữ vector cũ
+    # Đổi nội dung: chưa tính lại thì không gợi ý theo nội dung cũ
+    emit("catalog.product.upserted.v1", product("new", title="Now B thing", version=3))
+    assert ids(recommend("pdp.similar", product_id="prd_new")) == []
+    from recommendation.consumers import embed_new_items
+    assert embed_new_items() == 1 and embedder.calls == 2
+    with database.factory() as s:
+        assert s.get(Item, "prd_0").embedding is None  # món có sẵn trong mô hình thì không tính
+
+
+def test_hidden_new_product_is_not_shown(emit, recommend, embedder):
+    add_new(emit)
+    emit("catalog.product.upserted.v1", product("new", title="Fresh A thing", status="HIDDEN", version=2))
+    assert "prd_new" not in ids(recommend("pdp.similar", product_id="prd_0"))
+
+
+def test_new_product_borrows_vector_and_popularity(model_dir):
+    import numpy as np
+    from recommendation.engine import BORROW_FROM, Engine, NewItem
+
+    rng = np.random.default_rng(0)
+    n, weight = 40, 0.1
+    count = np.arange(n)
+    unit = lambda x: (x / np.linalg.norm(x, axis=1, keepdims=True)).astype(np.float32)  # noqa: E731
+    base = Engine.load(model_dir)
+    text, vectors = unit(rng.normal(size=(n, 4))), unit(rng.normal(size=(n, 4)))
+    empty = np.full((n, 3), -1, np.int32)
+    engine = Engine([str(i) for i in range(n)], "v", base.arrays | {
+        "text": text, "item_vectors": vectors, "popularity": (weight * np.log1p(count)).astype(np.float32),
+        "leaf": np.zeros(n, int), "branch": np.zeros(n, int), "trending": np.ones(n, np.float32), "cohesion": np.ones(n, np.float32),
+        "complement": empty, "complement_score": empty.astype(np.float32)})
+    new = engine.with_new_items([NewItem("x", ["Shop", "C", "Unseen"], text[0]), NewItem("3", [], text[0])])
+    near = np.argsort(-(text @ text[0]))[:BORROW_FROM]
+    mean = vectors[near].mean(0)
+    assert new.ids[n:] == ["x"]  # "3" đã có trong mô hình
+    np.testing.assert_allclose(new.arrays["item_vectors"][n], mean / np.linalg.norm(mean), atol=1e-5)
+    assert new.arrays["cohesion"][n] == pytest.approx(np.linalg.norm(mean), abs=1e-5)  # để không chiếm khối tương tự
+    assert new.arrays["popularity"][n] == pytest.approx(weight * np.log1p(count[near].mean()), abs=1e-4)
+    assert new.arrays["leaf"][n] == 4 and new.arrays["branch"][n] == 2  # danh mục chưa từng thấy
+
+
+def test_trending_follows_real_buyers(emit, recommend):
+    """US-1.5 AC2: hàng thịnh hành theo người mua trên sàn, nền là số của Amazon."""
+    for user in range(6):
+        order(emit, "confirmed", 10, user=f"b{user}")
+    for _ in range(20):
+        order(emit, "confirmed", 0, user="fan")  # một người mua 20 lần vẫn là một người
+    order(emit, "confirmed", 3, user="old", occurred_at=NOW - timedelta(days=40))
+    r = recommend(user="new", top_k=12)
+    assert ids(r)[:2] == ["prd_10", "prd_11"]  # 10 + 6 > 11
+    scores = {i["product_id"]: i["score"] for i in r["items"]}
+    assert scores["prd_10"] == pytest.approx(16) and scores["prd_3"] == pytest.approx(3)
+    assert scores.get("prd_0", 1) == pytest.approx(1)
+
+
+def test_cancelled_order_is_not_trending(emit, recommend):
+    for user in range(6):
+        order(emit, "confirmed", 10, user=f"b{user}", order_id=f"o{user}")
+    # Hai topic đọc song song: có đơn mà event hủy tới trước
+    for user in range(6):
+        order(emit, "cancelled", 10, user=f"b{user}", order_id=f"o{user}")
+    order(emit, "cancelled", 10, user="late", order_id="o-late")
+    order(emit, "confirmed", 10, user="late", order_id="o-late")
+    assert ids(recommend(user="new", top_k=2)) == ["prd_11", "prd_10"]
+
+
+def test_refresh_failure_keeps_serving(emit, client, monkeypatch):
+    from recommendation.live import Live
+
+    monkeypatch.setenv("LIVE_REFRESH_SECONDS", "0")
+    called = []
+    monkeypatch.setattr(Live, "refresh", lambda self: called.append(1) or 1 / 0)
+    for _ in range(2):
+        assert client.post("/v1/recommendations", json={"slot": "home.for_you"}).status_code == 200
+    assert called
 
 
 def test_complements_add_up_over_cart(emit, recommend):
