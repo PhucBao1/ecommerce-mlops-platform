@@ -1,8 +1,80 @@
 # Profile commerce — service nghiệp vụ của sàn (lát 1: catalog, search, cart-order, …).
-# Lát 0 mới có tracking-ingest (tối thiểu, design doc tracking-and-experiment mục 4.1).
-#   make up PROFILES="commerce frontend"
+#   make up PROFILES="commerce frontend"   rồi   make seed   (nạp sản phẩm từ data/dev)
+# Mỗi service có DB: job <service>-migrate, API <service>, tiến trình nền <service>-worker
+# (relay outbox + consumer + job định kỳ).
+
+x-python-health: &python-health
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
+  interval: 10s
+  timeout: 5s
+  retries: 10
+  start_period: 10s
+
+x-kafka-env: &kafka-env
+  KAFKA_BOOTSTRAP_SERVERS: broker:29092
+  SCHEMA_REGISTRY_URL: http://schema-registry:8081
+  # Dev: đăng ký schema lúc chạy. EC2 đặt false khi có bước đăng ký schema lúc deploy
+  SCHEMA_AUTO_REGISTER: ${SCHEMA_AUTO_REGISTER:-true}
 
 services:
+  # ------------------------------------------------------------ catalog
+  catalog-migrate:
+    build:
+      context: ../..
+      dockerfile: services/catalog/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/catalog:latest
+    container_name: catalog-migrate
+    profiles: [commerce]
+    command: ["alembic", "upgrade", "head"]
+    environment: &catalog-env
+      CATALOG_DATABASE_URL: postgresql+psycopg://catalog:${CATALOG_DB_PASSWORD:-}@postgres-app:5432/catalog_db
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    depends_on:
+      postgres-app:
+        condition: service_healthy
+    restart: "no"
+
+  # Đọc công khai, không route qua Traefik ở lát 1: chỉ BFF và service nội bộ gọi
+  catalog:
+    image: ${ECR_REGISTRY:-ecommerce-local}/catalog:latest
+    container_name: catalog
+    profiles: [commerce]
+    environment: *catalog-env
+    depends_on:
+      catalog-migrate:
+        condition: service_completed_successfully
+    healthcheck: *python-health
+    restart: unless-stopped
+
+  catalog-worker:
+    image: ${ECR_REGISTRY:-ecommerce-local}/catalog:latest
+    container_name: catalog-worker
+    profiles: [commerce]
+    command: ["python", "-m", "catalog.worker"]
+    environment:
+      <<: [*catalog-env, *kafka-env]
+    depends_on:
+      catalog-migrate:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # make seed: nạp tập con Amazon (data/dev) và ghi tồn kho mô phỏng cho cart-order
+  catalog-import:
+    image: ${ECR_REGISTRY:-ecommerce-local}/catalog:latest
+    profiles: [seed]
+    command: ["python", "-m", "catalog.importer", "--subset", "/data/catalog_subset.parquet",
+              "--max-rank", "${CATALOG_SIZE:-2000}", "--stock-out", "/data/initial_stock.csv"]
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"  # ghi CSV vào thư mục của máy host
+    environment: *catalog-env
+    volumes:
+      - ../../data/dev:/data
+    restart: "no"
+
+  # ------------------------------------------------------------ tracking-ingest
   # Nhận event hành vi từ BFF, gửi Kafka track.*.v1. Không route qua Traefik: chỉ BFF gọi
   # nội bộ (http://tracking-ingest:8000), trình duyệt gửi vào /api/track của storefront.
   tracking-ingest:
@@ -15,20 +87,12 @@ services:
     environment:
       OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
       OIDC_AUDIENCE: tracking-ingest
-      KAFKA_BOOTSTRAP_SERVERS: broker:29092
-      SCHEMA_REGISTRY_URL: http://schema-registry:8081
-      # Dev: đăng ký schema lúc chạy. EC2 đặt false khi có bước đăng ký schema lúc deploy
-      SCHEMA_AUTO_REGISTER: ${SCHEMA_AUTO_REGISTER:-true}
+      <<: *kafka-env
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
     volumes:
       - ../../configs/experiments:/app/configs/experiments:ro
     depends_on:
       schema-registry:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
+    healthcheck: *python-health
     restart: unless-stopped

@@ -50,6 +50,10 @@ jobs:
             nlp-api:
               - services/nlp/**
               - tools/scripts/make_fake_artifacts.py
+            catalog:
+              - services/catalog/**
+              - packages/ecom_events/**
+              - configs/data/**
             identity:
               - services/identity/**
             tracking-ingest:
@@ -78,7 +82,7 @@ jobs:
         env:
           CHANGES: ${{ steps.filter.outputs.changes }}
         run: |
-          all='["ecom-common","ecom-events","agent-api","nlp-api","identity","tracking-ingest","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
+          all='["ecom-common","ecom-events","agent-api","nlp-api","catalog","identity","tracking-ingest","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
           if echo "$CHANGES" | jq -e 'index("shared")' > /dev/null; then
             packages="$all"
           else

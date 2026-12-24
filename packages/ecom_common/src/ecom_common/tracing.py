@@ -1,6 +1,7 @@
 """OpenTelemetry — gộp `agent_api/tracing.py::setup_tracing` và đoạn inline trong recsys_api."""
 
 import logging
+import os
 
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
@@ -46,9 +47,11 @@ def setup_tracing(service_name: str, app=None, endpoint: str | None = None) -> t
     """
     endpoint = endpoint or get_settings().otel_exporter_otlp_endpoint
     provider = TracerProvider(resource=Resource.create({"service.name": service_name}))
-    provider.add_span_processor(
-        BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint, insecure=True))
-    )
+    # Biến chuẩn của OTel: "none" = vẫn có span và trace_id nhưng không gửi đi (test, CI)
+    if os.getenv("OTEL_TRACES_EXPORTER", "otlp").lower() != "none":
+        provider.add_span_processor(
+            BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint, insecure=True))
+        )
     trace.set_tracer_provider(provider)
     if app is not None:
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor

@@ -13,6 +13,7 @@ declare -A TESTS=(
   [ecom-events]="packages/ecom_events/tests"
   [agent-api]="services/agent/tests"
   [nlp-api]="services/nlp/tests"
+  [catalog]="services/catalog/tests"
   [identity]="services/identity/tests"
   [tracking-ingest]="services/tracking_ingest/tests"
   [recsys-api]="services/recsys/tests"
@@ -36,6 +37,8 @@ fi
 paths="${TESTS[$pkg]:-}"
 [[ -n "$paths" ]] || { echo "Member '$pkg' chưa có test (xem bảng TESTS)"; exit 0; }
 
+# Không có Jaeger lúc test: exporter chờ retry tới cả phút khi pytest thoát
+export OTEL_TRACES_EXPORTER="${OTEL_TRACES_EXPORTER:-none}"
 export UV_PROJECT_ENVIRONMENT="${UV_PROJECT_ENVIRONMENT:-.venvs/$pkg}"
 echo "== $pkg: $paths (venv $UV_PROJECT_ENVIRONMENT)"
 # --frozen: dùng đúng uv.lock, không tự sửa lock (CI fail nếu lock cũ)
