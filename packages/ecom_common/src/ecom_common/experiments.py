@@ -7,13 +7,14 @@ Mỗi thí nghiệm một `salt` riêng → phân nhóm của các thí nghiệm
 
 import hashlib
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal, NamedTuple
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 BUCKETS = 10_000
 
-Unit = Literal["user_id", "session_id"]
+# anonymous_id: cookie dài hạn của trình duyệt, không đổi khi khách đăng nhập giữa chừng
+Unit = Literal["user_id", "session_id", "anonymous_id"]
 
 
 class Experiment(BaseModel):
@@ -26,6 +27,10 @@ class Experiment(BaseModel):
     allocation: dict[str, int]
     traffic_pct: float = Field(default=100, gt=0, le=100)
     surfaces: list[str] = []
+    # Dừng thí nghiệm: `stopped` (mọi người về mặc định); giữ file để còn phân tích
+    status: Literal["running", "stopped"] = "running"
+    # Tham số của từng biến thể, ví dụ {control: {ranker: keyword-v1}}
+    params: dict[str, dict[str, Any]] = {}
 
     @field_validator("allocation")
     @classmethod
@@ -33,6 +38,22 @@ class Experiment(BaseModel):
         if len(v) < 2 or any(p <= 0 for p in v.values()) or sum(v.values()) != 100:
             raise ValueError("allocation cần ≥ 2 biến thể, mỗi biến thể > 0, tổng 100")
         return v
+
+    @model_validator(mode="after")
+    def _params_match_variants(self) -> "Experiment":
+        if self.params and set(self.params) != set(self.allocation):
+            raise ValueError("params phải có đủ và chỉ có các biến thể trong allocation")
+        return self
+
+
+class Choice(NamedTuple):
+    """Biến thể mà một đơn vị nhận được, đủ để áp dụng và ghi exposure."""
+
+    experiment_id: str
+    variant: str
+    unit: str
+    unit_id: str
+    params: dict[str, Any]
 
 
 def bucket(salt: str, unit_id: str) -> int:
@@ -72,7 +93,16 @@ def assignments(
     return out
 
 
-def load_experiments(directory: str | Path) -> list[Experiment]:
+def choose(experiments: list[Experiment], experiment_id: str, units: dict[str, str | None]) -> Choice | None:
+    """Biến thể của một thí nghiệm; None (dùng mặc định) nếu không chạy hoặc không có đơn vị."""
+    for exp in experiments:
+        if exp.id == experiment_id and (unit_id := units.get(exp.unit)):
+            variant = assign(exp, unit_id)
+            return variant and Choice(exp.id, variant, exp.unit, unit_id, exp.params.get(variant, {}))
+    return None
+
+
+def load_experiments(directory: str | Path, *, include_stopped: bool = False) -> list[Experiment]:
     """Đọc `*.yaml` (bỏ file bắt đầu bằng `_`, ví dụ mẫu). Trùng id/salt → ValueError."""
     import yaml
 
@@ -85,4 +115,4 @@ def load_experiments(directory: str | Path) -> list[Experiment]:
         values = [getattr(e, field) for e in exps]
         if len(values) != len(set(values)):
             raise ValueError(f"Trùng {field} giữa các thí nghiệm")
-    return exps
+    return [e for e in exps if include_stopped or e.status == "running"]

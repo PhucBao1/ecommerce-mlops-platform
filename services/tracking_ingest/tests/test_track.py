@@ -127,5 +127,5 @@ def test_health_ready_metrics(client, monkeypatch, tmp_path):
     assert client.get("/health").json() == {"status": "ok"}
     assert client.get("/ready").json() == {"status": "ready"}
     post(client, [page_view()])
-    assert 'tracking_events_total{event="track.page.viewed.v1",outcome="accepted"}' in client.get("/metrics").text
+    assert 'tracking_events_total{event="track.page.viewed.v1",outcome="accepted",simulated="false"}' in client.get("/metrics").text
     get_settings.cache_clear()

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from search import events
 from search.db import db
+from search.experiment import ranker_for
 from search.models import SearchDocument as Doc
 from search.ranking import RANKERS, Filters, rank
 from search.schemas import (
@@ -91,6 +92,7 @@ def search(
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
     page_token: str | None = None,
     x_session_id: Annotated[str | None, Header(max_length=64)] = None,
+    x_visitor_id: Annotated[str | None, Header(max_length=64)] = None,
     session: Session = Depends(db.session),
 ) -> SearchResponse:
     started = time.perf_counter()
@@ -101,7 +103,7 @@ def search(
     low = min_price_cents if min_price_cents is not None else query.min_price_cents
     high = max_price_cents if max_price_cents is not None else query.max_price_cents
     filters = Filters(category_id, tuple(brand or ()), low, high, in_stock)
-    ranker = get_settings().default_ranker
+    ranker, variant = ranker_for(x_visitor_id, x_session_id)
     assert ranker in RANKERS, ranker
     after = decode_token(page_token, 1)
     offset = after[0] if after else 0
@@ -131,7 +133,8 @@ def search(
     if not docs:
         EMPTY.labels(ranker).inc()
     background.add_task(
-        events.query_served, search_request_id=response.search_request_id, session_id=x_session_id, query=q,
+        events.query_served, search_request_id=response.search_request_id, session_id=x_session_id,
+        anonymous_id=x_visitor_id, choice=variant, query=q,
         english=query.english, ranker=ranker, product_ids=[d.product_id for d in page], total=len(docs),
         offset=offset, latency_ms=round((time.perf_counter() - started) * 1000))
     return response

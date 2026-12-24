@@ -126,6 +126,32 @@ def test_served_event_is_masked_and_matches_schema(client, index, monkeypatch):
     assert "0912345678" not in str(envelope.payload) and envelope.payload["product_ids"][0] == "prd_1"
 
 
+def test_ranker_experiment_logs_exposure(client, index, monkeypatch):
+    """US-1.13: ranker theo nhóm của cookie khách; exposure ghi đúng ranker đã dùng."""
+    from ecom_events import registry
+    from search import events
+    from search.settings import get_settings
+
+    sent = []
+    monkeypatch.setenv("PUBLISH_EVENTS", "true")
+    get_settings.cache_clear()
+    monkeypatch.setattr(events, "get_producer", lambda: type("P", (), {
+        "send": lambda self, envelope, key: (registry.encode(envelope), sent.append(envelope))})())
+    index(HEADPHONES)
+    rankers = {}
+    for i in range(12):
+        sent.clear()
+        body = client.get("/v1/search", params={"q": "sony"}, headers={"X-Visitor-Id": f"v-{i}"}).json()
+        served, exposure = sent
+        assert exposure.topic == "experiment.exposure.logged.v1" and exposure.payload["unit_id"] == f"v-{i}"
+        assert served.experiment_assignments == exposure.experiment_assignments
+        rankers[exposure.payload["variant"]] = body["ranker_version"]
+    assert rankers == {"control": "keyword-v1", "treatment": "hybrid-v1"}
+    sent.clear()
+    assert find(client, "sony").json()["ranker_version"] == "hybrid-v1"
+    assert len(sent) == 1  # không có cookie khách: không vào thí nghiệm
+
+
 def test_bad_input(client):
     assert find(client, "").status_code == 400
     assert find(client, "a" * 201).status_code == 400

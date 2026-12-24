@@ -27,6 +27,11 @@ class ExperimentAssignment(BaseModel):
     variant: str
 
 
+# Simulator đặt tiền tố này cho mọi ID nó tạo. ID người dùng thật do Keycloak sinh (UUID) nên không trùng;
+# suy từ ID thì event do saga phát sau này (không còn request gốc) vẫn mang cờ đúng.
+SIMULATED_PREFIX = "sim-"
+
+
 class Envelope(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -39,6 +44,8 @@ class Envelope(BaseModel):
     actor: Actor
     user_id: str | None = None
     session_id: str | None = None
+    anonymous_id: str | None = None
+    simulated: bool = False
     experiment_assignments: list[ExperimentAssignment] = []
     payload: dict[str, Any]
 
@@ -71,6 +78,7 @@ def build_envelope(
     actor: Actor,
     user_id: str | None = None,
     session_id: str | None = None,
+    anonymous_id: str | None = None,
     experiment_assignments: list[ExperimentAssignment] | None = None,
     occurred_at: datetime | None = None,
     event_id: str | None = None,
@@ -89,6 +97,8 @@ def build_envelope(
         actor=actor,
         user_id=user_id,
         session_id=session_id,
+        anonymous_id=anonymous_id,
+        simulated=any((i or "").startswith(SIMULATED_PREFIX) for i in (user_id, session_id, anonymous_id)),
         experiment_assignments=experiment_assignments or [],
         payload=payload,
     )

@@ -26,7 +26,7 @@ POST /recommend  {"customer_id": "12345", "top_k": 5}
         ├─► Redis cache hit?
         │   └── YES → return (~5ms)  [source: "redis_cache"]
         │
-        ├─► A/B routing: MD5(customer_id) % 100
+        ├─► A/B: ecom_common.experiments (recsys-diversity-v1)
         │   ├── < 10  → "experiment" (diversity_limit=2)
         │   └── >= 10 → "control"    (diversity_limit=3)
         │
@@ -127,7 +127,7 @@ curl -X POST http://localhost:8001/recommend \
 |---|---|---|
 | `recommendations` | List[Item] | Danh sách sản phẩm gợi ý |
 | `source` | str | `"redis_cache"` / `"faiss"` / `"qdrant"` / `"trending"` |
-| `experiment_group` | str | `"control"` / `"experiment"` |
+| `experiment_group` | str | `"control"` / `"treatment"` |
 | `trace_id` | str | OpenTelemetry trace ID |
 
 **Item schema:**
@@ -172,7 +172,7 @@ Prometheus scrape endpoint.
 
 ```
 1. Redis cache hit? → return ngay (~5ms)
-2. A/B routing: MD5(customer_id) — 10% "experiment", 90% "control"
+2. A/B: `configs/experiments/recsys-diversity-v1.yaml` — 10% "treatment", 90% "control"
    - control: diversity_limit=3
    - experiment: diversity_limit=2
 3. Feast.get_online_features (retry 2x, exp backoff):

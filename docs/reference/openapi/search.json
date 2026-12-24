@@ -164,6 +164,23 @@
               ],
               "title": "X-Session-Id"
             }
+          },
+          {
+            "name": "x-visitor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Visitor-Id"
+            }
           }
         ],
         "responses": {

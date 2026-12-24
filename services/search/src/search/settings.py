@@ -14,6 +14,7 @@ class SearchSettings(BaseSettings):
     terms_file: str = "configs/search/vi_en_terms.yaml"
     result_cache_ttl: int = 60
     default_ranker: str = "hybrid-v1"
+    experiments_dir: str = "configs/experiments"
     # Tắt được khi chạy không có Kafka (test, đo offline)
     publish_events: bool = True
     schema_auto_register: bool = False

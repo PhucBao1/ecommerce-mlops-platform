@@ -13,6 +13,7 @@ class RecommendationSettings(BaseSettings):
     # Thư mục do `recsys.history.train` xuất: model.npz, items.json, metadata.json
     model_dir: str = "/app/model"
     publish_events: bool = True
+    experiments_dir: str = "configs/experiments"
     activity_retention_days: int = 90
 
 

@@ -180,6 +180,7 @@ export interface operations {
             };
             header?: {
                 "x-session-id"?: string | null;
+                "x-visitor-id"?: string | null;
             };
             path?: never;
             cookie?: never;

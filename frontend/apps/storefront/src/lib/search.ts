@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 
 import { searchClient, type SearchResponse } from "@ecom/api-client";
 
+import { VISITOR_COOKIE } from "@/lib/visitor";
+
 const url = () => process.env.SEARCH_URL ?? "http://search:8000";
 
 export const SEARCH_SORTS = {
@@ -63,8 +65,8 @@ export function searchHref(params: SearchParams, change: Partial<SearchParams> =
 
 /** Null khi service từ chối tham số (400), ví dụ page_token cũ. */
 export async function search(p: SearchParams): Promise<SearchResponse | null> {
-  const sessionId = (await cookies()).get("ecom_sid")?.value;
-  const { data, response } = await searchClient(url(), sessionId).GET("/v1/search", {
+  const jar = await cookies();
+  const { data, response } = await searchClient(url(), jar.get("ecom_sid")?.value, jar.get(VISITOR_COOKIE)?.value).GET("/v1/search", {
     params: {
       query: {
         q: p.q,

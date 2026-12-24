@@ -18,6 +18,7 @@ WORKDIR /app
 COPY services/recommendation/src /app/src
 COPY services/recommendation/alembic.ini /app/alembic.ini
 COPY services/recommendation/migrations /app/migrations
+COPY configs/experiments /app/configs/experiments
 
 
 ENV PYTHONPATH=/app/src

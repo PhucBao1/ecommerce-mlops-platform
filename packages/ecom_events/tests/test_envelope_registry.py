@@ -103,3 +103,20 @@ def test_us_0_7_ac3_producer_does_not_fall_back_to_json(make_envelope):
     with pytest.raises(Exception):
         EventProducer(kafka, dead).send(make_envelope(), key="s-1")
     assert kafka.messages == []
+
+
+def test_simulated_is_derived_from_ids():
+    """US-1.14 AC2: event do saga phát sau cũng mang cờ, vì suy từ ID chứ không từ request."""
+    from ecom_common.experiments import Choice
+    from ecom_events.envelope import Actor, build_envelope
+    from ecom_events.exposure import build_exposure
+
+    payload = {"page": "/", "referrer": None}
+    actor = Actor(type="user", id="anonymous")
+    real = build_envelope("track.page.viewed.v1", payload, producer="t", actor=actor, session_id="s-1")
+    fake = build_envelope("track.page.viewed.v1", payload, producer="t", actor=actor, session_id="s-1", user_id="sim-7")
+    assert (real.simulated, fake.simulated) == (False, True)
+    exposure = build_exposure(Choice("e", "control", "anonymous_id", "sim-v1", {}), surface="storefront.search",
+                              producer="search", anonymous_id="sim-v1")
+    assert exposure.simulated and exposure.experiment_assignments[0].variant == "control"
+    assert registry.decode(exposure.topic, registry.encode(exposure))["payload"]["unit_id"] == "sim-v1"

@@ -25,6 +25,8 @@
 | `actor` | record `{type: user|agent|system, id, on_behalf_of}` | ✓ | Phân biệt người bấm và agent bấm hộ |
 | `user_id` | string? | | Khi có |
 | `session_id` | string? | | Bắt buộc với `track.*` |
+| `anonymous_id` | string | | Cookie dài hạn của trình duyệt; đơn vị của thí nghiệm trên storefront |
+| `simulated` | bool | ✓ | `true` khi do simulator sinh; `build_envelope` tự suy từ ID có tiền tố `sim-` |
 | `experiment_assignments` | array `{experiment_id, variant}` | | Gắn bởi tracking-ingest hoặc service |
 | `payload` | record theo từng event | ✓ | |
 
@@ -57,7 +59,7 @@
 | `review.review.submitted.v1` | review | fraud (lát 4), catalog (điểm sao), recommendation (bỏ sản phẩm chấm 1–2 sao); nlp (sentiment) **tới hết lát 3** | 1 |
 | `review.review.moderated.v1` | review | **nlp (sentiment), Feast từ lát 4** — chỉ review đã qua kiểm rủi ro; Iceberg, notification | 4 |
 | `recsys.recommendation.served.v1` | recommendation | Iceberg, experiment | 1 |
-| `experiment.exposure.logged.v1` | experiment / service | Iceberg | 1 |
+| `experiment.exposure.logged.v1` | search, recommendation | Iceberg | 1 |
 | `track.*.v1` (xem `TRACKING_PLAN.md`) | tracking-ingest | Iceberg; recommendation (`product.viewed`, `cart_item.added`) | 1 |
 | `agent.action.proposed.v1` / `.approved.v1` / `.rejected.v1` / `.executed.v1` | agent | Iceberg, notification (`proposed` mang cờ `user_connected`) | 2 |
 | `agent.feedback.given.v1` | agent | Iceberg, recsys | 2 |

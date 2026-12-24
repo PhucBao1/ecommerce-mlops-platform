@@ -72,7 +72,9 @@ data_pipeline/
 │   ├── bronze_to_silver.py      # Job chính Airflow gọi hàng ngày
 │   ├── 02_lang_detect.py        # Language detection (filter tiếng Việt)
 │   ├── inference_job.py         # Batch PhoBERT inference → Gold predictions
-│   └── ab_significance.py       # A/B test statistical significance
+│   ├── land_events.py           # Kafka → bronze.events
+│   ├── rees46_backfill.py       # Hành vi REES46 → silver/gold + báo cáo phễu
+│   └── experiment_results.py    # Kết quả A/B: SRM, khoảng tin cậy theo đơn vị
 ├── quality/
 │   └── expectations.py          # Great Expectations validation suite
 ├── spark/

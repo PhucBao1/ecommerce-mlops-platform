@@ -36,6 +36,7 @@ jobs:
               - uv.lock
               - packages/ecom_common/**
               - configs/experiments/**
+              - tools/check_experiments.py
               - scripts/test_package.sh
               - .github/workflows/ci_python.yml
             ecom-events:
@@ -70,6 +71,13 @@ jobs:
             recommendation:
               - services/recommendation/**
               - packages/ecom_events/**
+            experiment:
+              - services/experiment/**
+              - packages/ecom_events/**
+              - configs/experiments/_example.yaml
+              - configs/experiments/home-diversity-v1.yaml
+              - configs/experiments/recsys-diversity-v1.yaml
+              - configs/experiments/search-ranker-hybrid-v1.yaml
             identity:
               - services/identity/**
             tracking-ingest:
@@ -98,7 +106,7 @@ jobs:
         env:
           CHANGES: ${{ steps.filter.outputs.changes }}
         run: |
-          all='["ecom-common","ecom-events","agent-api","nlp-api","catalog","search","payment-sim","cart-order","review","recommendation","identity","tracking-ingest","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
+          all='["ecom-common","ecom-events","agent-api","nlp-api","catalog","search","payment-sim","cart-order","review","recommendation","experiment","identity","tracking-ingest","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
           if echo "$CHANGES" | jq -e 'index("shared")' > /dev/null; then
             packages="$all"
           else
@@ -188,3 +196,10 @@ jobs:
         env:
           UV_PROJECT_ENVIRONMENT: .venvs/ecom-events  # venv test_package.sh vừa cài
         run: uv run --frozen --no-sync --package ecom-events python tools/check_schemas.py --base origin/${{ github.base_ref || 'dev' }}
+
+      # Thí nghiệm đang chạy chỉ được dừng, không được sửa (tracking-and-experiment mục 6)
+      - name: Check running experiments are unchanged
+        if: matrix.package == 'ecom-common'
+        env:
+          UV_PROJECT_ENVIRONMENT: .venvs/ecom-common
+        run: uv run --frozen --no-sync --package ecom-common python tools/check_experiments.py --base origin/${{ github.base_ref || 'dev' }}

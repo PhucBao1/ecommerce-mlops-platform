@@ -8,6 +8,7 @@ import { getAccessToken } from "@ecom/auth";
 import { APP } from "@/auth";
 import { getProducts } from "@/lib/catalog";
 import { getMyProfile } from "@/lib/profile";
+import { VISITOR_COOKIE } from "@/lib/visitor";
 
 export type RecoInput = Partial<Omit<RecommendationRequest, "personalize">> & Pick<RecommendationRequest, "slot" | "top_k">;
 
@@ -26,8 +27,9 @@ export async function getRecommendations(input: RecoInput): Promise<Reco | null>
     const token = await getAccessToken(APP);
     // Chỉ trang chủ dùng lịch sử. Không đọc được lựa chọn của khách thì coi như đã tắt (DATA_PRIVACY)
     const personalize = input.slot !== "home.for_you" || !token || ((await getMyProfile())?.personalization ?? false);
-    const sessionId = (await cookies()).get("ecom_sid")?.value;
-    const { data } = await recommendationClient(process.env.RECOMMENDATION_URL ?? "http://recommendation:8000", token, sessionId)
+    const jar = await cookies();
+    const [sessionId, visitorId] = [jar.get("ecom_sid")?.value, jar.get(VISITOR_COOKIE)?.value];
+    const { data } = await recommendationClient(process.env.RECOMMENDATION_URL ?? "http://recommendation:8000", token, sessionId, visitorId)
       .POST("/v1/recommendations", { body: { cart_product_ids: [], ...input, personalize }, signal: AbortSignal.timeout(2000) });
     if (!data) return null;
     const reasons = new Map(data.items.map((i) => [i.product_id, i.reason]));

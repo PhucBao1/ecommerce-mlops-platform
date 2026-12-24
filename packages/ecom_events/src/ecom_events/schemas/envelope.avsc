@@ -20,6 +20,8 @@
     }},
     {"name": "user_id", "type": ["null", "string"], "default": null},
     {"name": "session_id", "type": ["null", "string"], "default": null, "doc": "Bắt buộc với track.*"},
+    {"name": "anonymous_id", "type": ["null", "string"], "default": null, "doc": "Cookie dài hạn của trình duyệt; đơn vị của thí nghiệm trên storefront"},
+    {"name": "simulated", "type": "boolean", "default": false, "doc": "Do tools/simulator sinh; phân tích người dùng thật phải loại"},
     {"name": "experiment_assignments", "type": {"type": "array", "items": {
       "type": "record", "name": "ExperimentAssignment", "namespace": "ecom.events",
       "fields": [

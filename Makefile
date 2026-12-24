@@ -18,7 +18,7 @@ TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
 CHECK_PROFILES := "" "ai" "data local-db" "obs" "commerce" "frontend" "commerce frontend obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster commerce frontend"
 
-.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation seed e2e compose-check traefik-users
+.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results seed e2e compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -75,6 +75,13 @@ interactions:  ## Spark: tương tác Amazon → data/dev/gold (cần make sampl
 train-recommendation:  ## train model gợi ý trên CPU → data/models/recommendation (cần make interactions)
 	UV_PROJECT_ENVIRONMENT=.venvs/recsys-ml uv sync --frozen --package recsys-ml --quiet
 	PYTHONPATH=ml/recsys/src .venvs/recsys-ml/bin/python -u -m recsys.history.train $(ARGS)
+
+land-events:  ## event từ Kafka → Iceberg local (stack chạy với HOST_PORTS=1)
+	scripts/spark_local.sh land_events.py --bootstrap localhost:9092 --registry http://localhost:8081 \
+	  --warehouse data/dev/warehouse --checkpoint data/dev/checkpoints/land_events
+
+experiment-results:  ## kết quả A/B: make experiment-results [ARGS=--simulated]
+	scripts/spark_local.sh experiment_results.py --warehouse data/dev/warehouse --out data/dev/experiment_results $(ARGS)
 
 seed:  ## nạp sản phẩm, tồn kho, review từ data/dev: make seed [CATALOG_SIZE=20000]
 	HOST_UID=$$(id -u) HOST_GID=$$(id -g) $(COMPOSE) --profile commerce --profile seed run --rm catalog-import

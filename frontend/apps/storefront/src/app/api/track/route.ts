@@ -4,6 +4,7 @@ import { trackingClient, type TrackBatch } from "@ecom/api-client";
 import { withOptionalAuth } from "@ecom/auth";
 
 import { APP } from "@/auth";
+import { VISITOR_COOKIE } from "@/lib/visitor";
 
 const trackingUrl = () => process.env.TRACKING_URL ?? "http://tracking-ingest:8000";
 
@@ -17,6 +18,6 @@ export const POST = withOptionalAuth(APP, async (req, token) => {
     return NextResponse.json({ code: "INVALID_BODY" }, { status: 400 });
   }
   // Chuyển nguyên body: tracking-ingest tự kiểm (extra="forbid", user_id trong body → 422)
-  const { data, error, response } = await trackingClient(trackingUrl(), token).POST("/v1/track", { body });
+  const { data, error, response } = await trackingClient(trackingUrl(), token, req.cookies.get(VISITOR_COOKIE)?.value).POST("/v1/track", { body });
   return NextResponse.json(data ?? error, { status: response.status });
 });

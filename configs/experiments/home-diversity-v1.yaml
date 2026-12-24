@@ -1,0 +1,18 @@
+id: home-diversity-v1
+hypothesis: Giới hạn 2 sản phẩm mỗi danh mục (thay vì 4) làm khối gợi ý trang chủ được bấm nhiều hơn
+status: running
+unit: anonymous_id
+salt: "2e64460d73e3a497"
+allocation: {control: 50, treatment: 50}
+traffic_pct: 100
+surfaces: [storefront.home]
+params:
+  control: {max_per_category: 4}
+  treatment: {max_per_category: 2}
+metrics:
+  primary: reco_ctr
+  secondary: [gmv_per_unit]
+  guardrails: {order_conversion: -1%}
+decision_rule: ship nếu primary tăng có ý nghĩa và không guardrail nào xấu đi quá ngưỡng
+start: 2026-12-24
+min_duration_days: 14
