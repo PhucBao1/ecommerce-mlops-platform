@@ -321,6 +321,54 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # ------------------------------------------------------------ recommendation
+  # Model train trên máy: make train-recommendation → data/models/recommendation (không commit)
+  recommendation-migrate:
+    build:
+      context: ../..
+      dockerfile: services/recommendation/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/recommendation:latest
+    container_name: recommendation-migrate
+    profiles: [commerce]
+    command: ["alembic", "upgrade", "head"]
+    environment: &recommendation-env
+      <<: *kafka-env
+      RECSYS_DATABASE_URL: postgresql+psycopg://recsys:${RECSYS_DB_PASSWORD:-}@postgres-app:5432/recsys_db
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      OIDC_AUDIENCE: recommendation
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    depends_on:
+      postgres-app:
+        condition: service_healthy
+    restart: "no"
+
+  # Không route qua Traefik: chỉ BFF storefront gọi
+  recommendation:
+    image: ${ECR_REGISTRY:-ecommerce-local}/recommendation:latest
+    container_name: recommendation
+    profiles: [commerce]
+    environment: *recommendation-env
+    volumes:
+      - ../../data/models/recommendation:/app/model:ro
+    depends_on:
+      recommendation-migrate:
+        condition: service_completed_successfully
+    healthcheck: *python-health
+    restart: unless-stopped
+
+  recommendation-worker:
+    image: ${ECR_REGISTRY:-ecommerce-local}/recommendation:latest
+    container_name: recommendation-worker
+    profiles: [commerce]
+    command: ["python", "-m", "recommendation.worker"]
+    environment: *recommendation-env
+    depends_on:
+      recommendation-migrate:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    restart: unless-stopped
+
   # ------------------------------------------------------------ tracking-ingest
   # Nhận event hành vi từ BFF, gửi Kafka track.*.v1. Không route qua Traefik: chỉ BFF gọi
   # nội bộ (http://tracking-ingest:8000), trình duyệt gửi vào /api/track của storefront.

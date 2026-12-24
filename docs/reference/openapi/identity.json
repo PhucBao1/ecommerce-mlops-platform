@@ -156,6 +156,10 @@
             "type": "string",
             "title": "Locale"
           },
+          "personalization": {
+            "type": "boolean",
+            "title": "Personalization"
+          },
           "roles": {
             "items": {
               "type": "string"
@@ -194,6 +198,7 @@
           "display_name",
           "phone",
           "locale",
+          "personalization",
           "roles",
           "seller_id",
           "created_at",
@@ -242,6 +247,17 @@
               }
             ],
             "title": "Locale"
+          },
+          "personalization": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personalization"
           }
         },
         "additionalProperties": false,
@@ -272,13 +288,6 @@
           "type": {
             "type": "string",
             "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
           }
         },
         "type": "object",

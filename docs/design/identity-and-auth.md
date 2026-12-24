@@ -35,7 +35,7 @@ Theo [Keycloak — Configuring and using token exchange](https://www.keycloak.or
 | `storefront`, `seller`, `ops` | confidential (BFF Next.js giữ secret phía server) | Authorization Code + PKCE |
 | `agent-buyer`, `agent-seller`, `agent-data` | confidential, bật Standard token exchange | Đổi token user → token cho agent |
 | `svc-<service>` | confidential, service account | Gọi service-to-service (client credentials) — thêm cùng service tương ứng |
-| `cart-order`, `catalog`, `review`, `warehouse` | không cấp token | Chỉ làm audience cho scope nghiệp vụ |
+| `cart-order`, `catalog`, `review`, `recommendation`, `warehouse` | không cấp token | Chỉ làm audience cho scope nghiệp vụ |
 | `dev-cli` | public, password grant | **Chỉ realm dev**: script và test tích hợp lấy token user; realm production không có |
 
 Vai trò realm: `buyer`, `seller`, `ops`, `admin`. `seller_id` là thuộc tính user → mapper đưa vào token.
@@ -79,8 +79,8 @@ sequenceDiagram
 | API | Mô tả |
 |---|---|
 | `GET /v1/users/me` | Hồ sơ (tên, email từ token + dữ liệu thêm) — **đã làm (lát 0)** |
-| `PATCH /v1/users/me` | Sửa hồ sơ — **đã làm (lát 0)**: `display_name`, `phone`, `locale`; địa chỉ để lát 1 (checkout) |
-| `GET/PUT /v1/users/me/consents` | Đồng ý theo mục đích (DATA_PRIVACY mục 2) |
+| `PATCH /v1/users/me` | Sửa hồ sơ — **đã làm (lát 0)**: `display_name`, `phone`, `locale`, `personalization` (lát 1); địa chỉ nằm trong đơn hàng |
+| `GET/PUT /v1/users/me/consents` | Đồng ý theo mục đích (DATA_PRIVACY mục 2). Lát 1 mới có một mục đích là `personalization`, nằm ngay trong hồ sơ; tách ra endpoint này khi thêm `marketing`, `agent_memory` |
 | `POST /v1/users/me/delegations` | Tạo ủy quyền: `agent`, `mode` (1–4), `limits{max_order_cents, max_total_cents}`, `expires_at` |
 | `GET /v1/users/me/delegations`, `DELETE /v1/users/me/delegations/{id}` | Xem, thu hồi |
 | `GET /v1/delegations/active?user=&agent=` | Chỉ service account gọi; trả chế độ đang hiệu lực |
@@ -88,7 +88,7 @@ sequenceDiagram
 
 **Đã cài (lát 0)** — `services/identity/` ([README](../../services/identity/README.md), OpenAPI [identity.json](../reference/openapi/identity.json)):
 - FastAPI + SQLAlchemy 2 (psycopg 3), DB `identity_db` trên `postgres-app` (ADR-0008); migration Alembic chạy bằng job `identity-migrate` (compose `service_completed_successfully`) trước service.
-- Bảng `users`: `user_id` (= `sub`), `display_name`, `phone`, `locale` (`vi`/`en`), `created_at`, `updated_at`. Tên/email/username **không lưu** — lấy từ token mỗi lần (Keycloak là nguồn). Dòng tạo lúc gọi lần đầu (`INSERT … ON CONFLICT DO NOTHING`, an toàn khi gọi song song).
+- Bảng `users`: `user_id` (= `sub`), `display_name`, `phone`, `locale` (`vi`/`en`), `personalization` (mặc định bật), `created_at`, `updated_at`. Tên/email/username **không lưu** — lấy từ token mỗi lần (Keycloak là nguồn). Dòng tạo lúc gọi lần đầu (`INSERT … ON CONFLICT DO NOTHING`, an toàn khi gọi song song).
 - `/me` chỉ nhận token của chính user (`require_user_actor` → 403 `USER_TOKEN_REQUIRED` với token agent/service). `PATCH` dùng `extra="forbid"`: gửi `user_id` → 422. `null` xóa `display_name`/`phone`.
 - Keycloak: resource client `identity`, mapper `aud identity` trên `storefront`, `seller`, `ops`, `dev-cli`; resource client `tracking-ingest` + mapper `aud tracking-ingest` trên `storefront`, `seller`, `ops` (US-0.9). DB Keycloak có sẵn từ trước thì realm không import lại — xóa volume `keycloak_db` (hoặc thêm mapper trong UI) để token có `aud identity`.
 - Route `api.localhost/identity/...` (Traefik cắt prefix); `/metrics` chặn ở Traefik, Prometheus scrape nội bộ `identity:8000`.

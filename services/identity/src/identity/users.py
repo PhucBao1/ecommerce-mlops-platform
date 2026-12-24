@@ -31,6 +31,7 @@ class UserProfile(BaseModel):
     display_name: str | None
     phone: str | None
     locale: str
+    personalization: bool
     roles: list[str]
     seller_id: str | None
     created_at: datetime
@@ -45,6 +46,7 @@ class UserProfilePatch(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=100)
     phone: str | None = Field(default=None, pattern=_PHONE_PATTERN)
     locale: Literal["vi", "en"] | None = None
+    personalization: bool | None = None
 
 
 def _ensure_user(session: Session, user_id: str) -> User:
@@ -62,6 +64,7 @@ def _to_profile(user: User, principal: Principal) -> UserProfile:
         display_name=user.display_name,
         phone=user.phone,
         locale=user.locale,
+        personalization=user.personalization,
         roles=[r for r in principal.roles if r in ("buyer", "seller", "ops", "admin")],
         seller_id=principal.seller_id,
         created_at=user.created_at,
@@ -87,8 +90,9 @@ def patch_me(
 ) -> UserProfile:
     user = _ensure_user(session, principal.user_id)
     changes = body.model_dump(exclude_unset=True)
-    if changes.get("locale", "") is None:
-        changes.pop("locale")  # locale bắt buộc có giá trị
+    for required in ("locale", "personalization"):
+        if changes.get(required, "") is None:
+            changes.pop(required)
     if changes:
         for field, value in changes.items():
             setattr(user, field, value)

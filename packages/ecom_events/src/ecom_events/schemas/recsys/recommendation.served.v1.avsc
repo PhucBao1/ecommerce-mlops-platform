@@ -1,0 +1,34 @@
+{
+  "type": "record",
+  "name": "RecommendationServedPayload",
+  "namespace": "ecom.events.recsys",
+  "doc": "recsys.recommendation.served.v1 — service đã trả một khối gợi ý.",
+  "fields": [
+    {
+      "name": "recommendation_id",
+      "type": "string"
+    },
+    {
+      "name": "slot",
+      "type": "string",
+      "doc": "home.for_you | pdp.similar | cart.complements"
+    },
+    {
+      "name": "strategy",
+      "type": "string",
+      "doc": "personalized | trending | similar | complements"
+    },
+    {
+      "name": "model_version",
+      "type": "string"
+    },
+    {
+      "name": "product_ids",
+      "type": {
+        "type": "array",
+        "items": "string"
+      },
+      "doc": "theo thứ tự hiển thị"
+    }
+  ]
+}

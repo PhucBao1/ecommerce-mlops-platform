@@ -21,7 +21,7 @@
 | Truy cập, xem, nhận bản sao | Xuất JSON dữ liệu của tôi | identity (gom từ các service) | 4 |
 | Chỉnh sửa | Sửa hồ sơ, địa chỉ | identity | 1 |
 | Yêu cầu xóa | Xóa tài khoản: xóa/ẩn danh hóa trong 30 ngày, phát event `identity.user.deleted.v1` cho mọi service | tất cả | 4 |
-| Hạn chế / phản đối xử lý | Tắt cá nhân hóa → recsys trả gợi ý phổ biến | recsys | 2 |
+| Hạn chế / phản đối xử lý | Tắt "Gợi ý theo sở thích" ở trang hồ sơ → trang chủ trả hàng thịnh hành; không đọc được lựa chọn thì coi như đã tắt | identity, storefront, recommendation | 1 |
 
 ## 3. Phân loại dữ liệu
 | Mức | Ví dụ | Quy tắc |

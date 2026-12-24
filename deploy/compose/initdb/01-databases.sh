@@ -36,6 +36,7 @@ create_db search_db       search       "${SEARCH_DB_PASSWORD:-}" vector
 create_db order_db        cart_order   "${ORDER_DB_PASSWORD:-}"
 create_db payment_db      payment      "${PAYMENT_DB_PASSWORD:-}"
 create_db review_db       review       "${REVIEW_DB_PASSWORD:-}"
+create_db recsys_db       recsys       "${RECSYS_DB_PASSWORD:-}"
 create_db experiment_db   experiment   "${EXPERIMENT_DB_PASSWORD:-}"
 create_db notification_db notification "${NOTIFICATION_DB_PASSWORD:-}"
 create_db agent_db        agent        "${AGENT_DB_PASSWORD:-}"
