@@ -15,7 +15,7 @@ class FakeCatalog:
 
     def variants(self, ids):
         return {v: {"variant_id": v, "product_id": v.replace("var", "prd"), "title": v, "thumbnail_url": None,
-                    "seller_id": "s-1", "category_id": "home", "price_cents": self.prices[v]}
+                    "seller_id": "s-1", "category_id": "home", "category_ids": ["root", "home"], "price_cents": self.prices[v]}
                 for v in ids if v in self.prices}
 
 
@@ -68,10 +68,37 @@ class FakeDelegations:
 
 
 class FakeMandates:
-    """identity `:verify-cart`: khớp giá đã duyệt trong `approved`."""
+    """identity: `:verify-cart` khớp giá trong `approved`; `:authorize` một đơn mỗi hạn mức trong `limits`."""
 
     def __init__(self):
         self.approved: dict[str, int] = {}
+        self.limits: dict[str, int] = {}
+        self.used: dict[str, str] = {}  # hạn mức → đơn
+        self.calls: list[dict] = []
+        self.down = self.crash_after = False
+
+    def authorize(self, mandate_id, *, order_id, user_id, agent, items):
+        from cart_order.clients import MandateUnavailable
+        from ecom_common.problems import ProblemError
+
+        self.calls.append({"order_id": order_id, "agent": agent, "items": items})
+        if self.down:
+            raise MandateUnavailable("down")
+        if self.used.get(mandate_id, order_id) != order_id:
+            raise ProblemError(403, "MANDATE_USED", "Đã dùng")
+        if sum(i["unit_price_cents"] * i["quantity"] for i in items) > self.limits.get(mandate_id, 0):
+            raise ProblemError(403, "MANDATE_VIOLATED", "Vượt hạn mức", errors=[{"field": "mandate", "code": "ORDER_LIMIT"}])
+        self.used[mandate_id] = order_id
+        if self.crash_after:
+            raise MandateUnavailable("mất phản hồi")
+        return {"mandate_id": f"mnd_{order_id[4:]}", "address": ADDRESS}
+
+    def release(self, order_id, user_id):
+        from cart_order.clients import MandateUnavailable
+
+        if self.down:
+            raise MandateUnavailable("down")
+        self.used = {m: o for m, o in self.used.items() if o != order_id}
 
     def verify_cart(self, mandate_id, user_id, items):
         from ecom_common.problems import ProblemError
@@ -129,7 +156,7 @@ def mandates():
 
 @pytest.fixture
 def client(database, idp, catalog, payments, delegations, mandates, monkeypatch):
-    from cart_order import clients, saga
+    from cart_order import agent_checkout, clients, saga
     from cart_order.main import app
     from cart_order.models import Stock
     from ecom_common.delegation import get_delegations
@@ -144,6 +171,7 @@ def client(database, idp, catalog, payments, delegations, mandates, monkeypatch)
     app.dependency_overrides[clients.get_mandates] = lambda: mandates
     app.dependency_overrides[get_delegations] = lambda: delegations
     monkeypatch.setattr(saga, "get_payments", lambda: payments)
+    monkeypatch.setattr(agent_checkout, "get_mandates", lambda: mandates)
     return TestClient(app)
 
 

@@ -69,6 +69,13 @@ class CheckoutRequest(Input):
         default=None, description="Giỏ do trợ lý chọn mà khách đã duyệt (chế độ 3); giỏ hoặc giá đã đổi → 409, phải duyệt lại")
 
 
+class AgentCheckoutRequest(Input):
+    """Chế độ 4. Địa chỉ và cách trả tiền nằm trong mandate, agent không gửi được."""
+
+    mandate_id: Annotated[str, StringConstraints(pattern=r"^mnd_[0-9a-f]{32}$")]
+    expected_total_cents: int = Field(ge=0)
+
+
 class CheckoutResult(BaseModel):
     order_id: str
     status: OrderStatus
@@ -108,6 +115,8 @@ class OrderDetail(OrderSummary):
     refund_status: Literal["NONE", "PENDING", "DONE"]
     cancel_reason: str | None
     cancellable: bool
+    placed_by_agent: bool
+    mandate_id: str | None
     expires_at: datetime | None
     history: list[StatusChange]
 

@@ -1169,11 +1169,6 @@
           "payment_method": {
             "type": "string",
             "title": "Payment Method"
-          },
-          "ship_to_address_id": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{1,40}$",
-            "title": "Ship To Address Id"
           }
         },
         "additionalProperties": false,
@@ -1183,8 +1178,7 @@
           "user_id",
           "agent",
           "items",
-          "payment_method",
-          "ship_to_address_id"
+          "payment_method"
         ],
         "title": "AuthorizeRequest",
         "description": "Người gọi là service account nên khách và agent phải nêu rõ, lấy từ token agent mà cart-order nhận."
@@ -1194,13 +1188,18 @@
           "mandate_id": {
             "type": "string",
             "title": "Mandate Id"
+          },
+          "address": {
+            "$ref": "#/components/schemas/ShipTo"
           }
         },
         "type": "object",
         "required": [
-          "mandate_id"
+          "mandate_id",
+          "address"
         ],
-        "title": "Authorized"
+        "title": "Authorized",
+        "description": "Địa chỉ đi thẳng từ identity sang cart-order; agent không thấy và không chọn được (A6)."
       },
       "CartItem": {
         "properties": {
@@ -1755,6 +1754,34 @@
           "reason"
         ],
         "title": "ReleaseRequest"
+      },
+      "ShipTo": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line"
+          },
+          "province": {
+            "type": "string",
+            "title": "Province"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "phone",
+          "line",
+          "province"
+        ],
+        "title": "ShipTo"
       },
       "UserProfile": {
         "properties": {

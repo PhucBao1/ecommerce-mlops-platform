@@ -70,16 +70,47 @@ class Payments:
         return {p["order_id"]: p for p in response.json()["items"]}
 
 
+CART_KEYS = ("variant_id", "product_id", "title", "unit_price_cents", "quantity")
+
+
+class MandateUnavailable(Exception):
+    """Không rõ identity đã nhận hay chưa; hỏi lại bằng cùng mã đơn là an toàn."""
+
+
 class Mandates:
     def __init__(self, http: ServiceClient):
         self._http = http
 
+    def authorize(self, mandate_id: str, *, order_id: str, user_id: str, agent: str, items: list[dict]) -> dict:
+        """Xin đặt đơn trong hạn mức. Trả mandate đóng và địa chỉ giao; bị từ chối thì ném lỗi kèm lý do."""
+        body = {"order_id": order_id, "user_id": user_id, "agent": agent, "payment_method": "cod",
+                "items": [{k: i[k] for k in (*CART_KEYS, "category_ids")} for i in items]}
+        try:
+            # Idempotency-Key chỉ để client được phép thử lại; identity chống trùng theo order_id
+            response = self._http.request("POST", f"/v1/mandates/{mandate_id}:authorize", idempotency_key=order_id, json=body)
+        except httpx.HTTPError as exc:
+            raise MandateUnavailable(type(exc).__name__) from exc
+        if response.is_success:
+            return response.json()
+        problem = response.json() if response.status_code in (403, 404, 409) else {}
+        if problem.get("code") in (None, "SERVICE_TOKEN_REQUIRED"):
+            raise MandateUnavailable(f"HTTP {response.status_code}")
+        raise ProblemError(response.status_code, problem["code"], problem["detail"], errors=problem.get("errors"))
+
+    def release(self, order_id: str, user_id: str) -> None:
+        try:
+            response = self._http.request("POST", f"/v1/mandates/by-order/{order_id}:release", idempotency_key=order_id,
+                                          json={"user_id": user_id, "reason": "ORDER_NOT_PLACED"})
+        except httpx.HTTPError as exc:
+            raise MandateUnavailable(type(exc).__name__) from exc
+        if not response.is_success:
+            raise MandateUnavailable(f"HTTP {response.status_code}")
+
     def verify_cart(self, mandate_id: str, user_id: str, items: list[dict]) -> None:
         """Giỏ sắp đặt đúng là giỏ khách đã duyệt; không thì ném lỗi của identity (US-2.4 AC2)."""
-        keys = ("variant_id", "product_id", "title", "unit_price_cents", "quantity")
         try:
             response = self._http.request("POST", f"/v1/mandates/{mandate_id}:verify-cart",
-                                          json={"user_id": user_id, "items": [{k: i[k] for k in keys} for i in items]})
+                                          json={"user_id": user_id, "items": [{k: i[k] for k in CART_KEYS} for i in items]})
         except httpx.HTTPError as exc:
             raise ProblemError(503, "MANDATE_UNAVAILABLE", "Chưa kiểm được giỏ đã duyệt, thử lại sau",
                                headers={"Retry-After": "5"}) from exc

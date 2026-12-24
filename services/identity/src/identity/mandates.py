@@ -76,7 +76,6 @@ class AuthorizeRequest(Input):
     agent: str = Field(max_length=40)
     items: list[CartItem] = Field(min_length=1, max_length=50)
     payment_method: str
-    ship_to_address_id: Id
 
 
 class VerifyCartRequest(Input):
@@ -112,8 +111,20 @@ class MandateList(BaseModel):
     items: list[MandateOut]
 
 
+class ShipTo(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    full_name: str
+    phone: str
+    line: str
+    province: str
+
+
 class Authorized(BaseModel):
+    """Địa chỉ đi thẳng từ identity sang cart-order; agent không thấy và không chọn được (A6)."""
+
     mandate_id: str
+    address: ShipTo
 
 
 def _now() -> datetime:
@@ -226,7 +237,12 @@ def _decide(session: Session, mandate_id: str, principal: Principal, status: str
         if not _usable(delegation, 4 if m.kind == "open" else 3):
             raise ProblemError(403, "DELEGATION_MODE", "Chế độ của trợ lý đã đổi, hãy tạo lại")
         m.approved_at = _now()
-        if m.kind == "closed":
+        if m.kind == "open":
+            # Một hạn mức có hiệu lực tại một thời điểm: khách và agent luôn nói về cùng một phiếu
+            for old in session.scalars(select(Mandate).where(
+                    Mandate.delegation_id == delegation.id, Mandate.kind == "open", Mandate.status == "APPROVED").with_for_update()):
+                _move(session, old, "REVOKED", principal.user_id, "SUPERSEDED")
+        else:
             m.expires_at = min(m.approved_at + APPROVED_CART_LIFETIME, delegation.expires_at)
     _move(session, m, status, principal.user_id)
     session.commit()
@@ -253,7 +269,6 @@ def _violations(m: Mandate, delegation: Delegation, body: AuthorizeRequest, tota
         "CATEGORY": c.category_ids is not None and any(not set(c.category_ids) & set(i.category_ids) for i in body.items),
         "PRODUCT": c.product_ids is not None and any(i.product_id not in c.product_ids for i in body.items),
         "PAYMENT_METHOD": body.payment_method not in c.payment_methods,
-        "ADDRESS": body.ship_to_address_id != c.ship_to_address_id,
     }
     return [code for code, broken in checks.items() if broken]
 
@@ -261,7 +276,7 @@ def _violations(m: Mandate, delegation: Delegation, body: AuthorizeRequest, tota
 REASONS = {
     "ORDER_LIMIT": "tổng đơn vượt hạn mức mỗi đơn", "TOTAL_LIMIT": "vượt tổng hạn mức",
     "CATEGORY": "có món ngoài danh mục cho phép", "PRODUCT": "có món ngoài danh sách cho phép",
-    "PAYMENT_METHOD": "phương thức thanh toán không được phép", "ADDRESS": "sai địa chỉ giao hàng",
+    "PAYMENT_METHOD": "phương thức thanh toán không được phép",
 }
 
 
@@ -276,10 +291,12 @@ def authorize(mandate_id: str, body: AuthorizeRequest, session: Session = Depend
     delegation, m = _lock(session, mandate_id, body.user_id)
     items = [i.model_dump() for i in body.items]
     digest, total = cart_hash(items), sum(i.unit_price_cents * i.quantity for i in body.items)
+    address = session.get(Address, m.constraints["ship_to_address_id"]) if m.kind == "open" else None
     existing = session.scalar(select(Mandate).where(Mandate.order_id == body.order_id))
-    if existing:
+    if existing and address:
         if existing.status == "USED" and (existing.parent_id, existing.cart_hash) == (m.id, digest):
-            return Authorized(mandate_id=existing.id)
+            return Authorized(mandate_id=existing.id, address=ShipTo.model_validate(address))
+    if existing:
         raise ProblemError(409, "ORDER_ALREADY_DECIDED", "Đơn này đã được xử lý với mandate khác hoặc đã hủy")
     if m.kind != "open" or m.status != "APPROVED":
         session.commit()
@@ -289,6 +306,9 @@ def authorize(mandate_id: str, body: AuthorizeRequest, session: Session = Depend
     if not _usable(delegation, 4) or delegation.agent_client != body.agent:
         DENIED.labels("DELEGATION_MODE").inc()
         raise ProblemError(403, "DELEGATION_MODE", "Trợ lý không còn quyền tự đặt đơn")
+    if address is None or address.user_id != body.user_id:
+        DENIED.labels("ADDRESS_GONE").inc()
+        raise ProblemError(409, "ADDRESS_GONE", "Địa chỉ giao hàng trong hạn mức không còn, hãy tạo hạn mức mới")
     if broken := _violations(m, delegation, body, total):
         for code in broken:
             DENIED.labels(code).inc()
@@ -303,7 +323,7 @@ def authorize(mandate_id: str, body: AuthorizeRequest, session: Session = Depend
     if m.used_orders >= m.constraints["max_orders"]:
         _move(session, m, "USED", body.agent)
     session.commit()
-    return Authorized(mandate_id=closed.id)
+    return Authorized(mandate_id=closed.id, address=ShipTo.model_validate(address))
 
 
 @router.post("/mandates/{mandate_id}:verify-cart", status_code=204, dependencies=[Depends(require_service("svc-cart-order"))])

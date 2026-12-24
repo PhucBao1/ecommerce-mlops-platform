@@ -29,7 +29,7 @@ class AgentSettings(BaseSettings):
     embedding_model_dir: str = "data/models/multilingual-e5-small"
     embedding_threads: int = 1
 
-    agent_prompt_version: str = "v1"
+    agent_prompt_version: str = "v2"
     max_steps: int = 8  # số lần gọi model mỗi lượt (A8)
     history_turns: int = 10
     # Tắt là chỉ còn chế độ tư vấn, kể cả khi khách đã bật chế độ cao hơn

@@ -145,11 +145,13 @@ def get_variants(ids: str = Query(description="Tối đa 100 ID, cách nhau dấ
     """Giá và thông tin hiện tại theo lô — cart-order dùng cho giỏ và checkout."""
     wanted = _ids(ids)
     rows = session.execute(
-        select(Product, Variant, _thumbnail().label("thumbnail")).join(Variant)
+        select(Product, Variant, _thumbnail().label("thumbnail"), Category.path).join(Variant)
+        .join(Category, Category.id == Product.category_id)
         .where(Product.status == "ACTIVE", Variant.id.in_(wanted)))
     found = {v.id: VariantSummary(variant_id=v.id, price_cents=v.price_cents, product_id=p.id, title=p.title,
-                                  thumbnail_url=t, seller_id=p.seller_id, category_id=p.category_id)
-             for p, v, t in rows}
+                                  thumbnail_url=t, seller_id=p.seller_id, category_id=p.category_id,
+                                  category_ids=path.split("/"))
+             for p, v, t, path in rows}
     return VariantList(items=[found[i] for i in wanted if i in found])
 
 

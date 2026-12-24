@@ -11,6 +11,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from cart_order import stock
+from cart_order.agent_checkout import release_mandates
 from cart_order.clients import PaymentUnavailable, get_payments
 from cart_order.db import db
 from cart_order.models import OPEN, Order
@@ -158,6 +159,7 @@ def cleanup() -> None:
 
 
 JOBS = {
+    "release-mandates": (30, release_mandates),
     "expire-orders": (60, expire_orders),
     "settle-payments": (15, settle_payments),
     "simulate-shipping": (15, simulate_shipping),

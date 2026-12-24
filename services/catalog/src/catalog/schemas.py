@@ -90,6 +90,7 @@ class VariantSummary(VariantPrice):
     thumbnail_url: str | None
     seller_id: str | None
     category_id: str
+    category_ids: list[str]  # từ gốc tới lá, để kiểm hạn mức danh mục của mandate
 
 
 class VariantList(BaseModel):

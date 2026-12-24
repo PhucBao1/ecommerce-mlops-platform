@@ -68,6 +68,10 @@ class VariantArgs(Args):
     variant_id: VariantId
 
 
+class CheckoutArgs(Args):
+    variant_ids: list[VariantId] = Field(description="Đúng những món khách nhờ mua lần này, phải trùng với cả giỏ")
+
+
 @dataclass
 class ToolContext:
     api: CustomerApi
@@ -277,6 +281,48 @@ def propose_cart(ctx: ToolContext, _: NoArgs, action: Action) -> ToolResult:
     return ToolResult({"approved": True, "next": "Khách ĐÃ duyệt giỏ này. Việc còn lại là khách tự bấm Thanh toán trên thẻ; bạn không đặt hàng được."})
 
 
+def _limits(ctx: ToolContext) -> dict:
+    mandate = ctx.api.purchase_mandate()
+    if mandate is None:
+        raise ToolError("Khách chưa có hạn mức nào đang hiệu lực (chưa tạo, đã dùng hết hoặc hết hạn). "
+                        "Mời khách bấm Đổi trong khung trợ lý để tạo hạn mức.", "NO_ACTIVE_LIMIT")
+    return mandate
+
+
+def get_purchase_limits(ctx: ToolContext, _: NoArgs) -> ToolResult:
+    m = _limits(ctx)
+    c, categories = m["constraints"], None
+    if c["category_ids"]:
+        names = {x["id"]: x["name"] for x in ctx.api.call("catalog", "GET", "/v1/categories", params={"max_level": 2})["items"]}
+        categories = [names.get(i, i) for i in c["category_ids"]]
+    return ToolResult({
+        "max_per_order": usd(c["max_order_cents"]), "budget_left": usd(c["max_total_cents"] - m["used_cents"]),
+        "orders_left": c["max_orders"] - m["used_orders"], "allowed_categories": categories or "mọi danh mục",
+        "allowed_product_ids": c["product_ids"] or "mọi sản phẩm", "payment": "trả tiền khi nhận hàng", "expires_at": m["expires_at"]})
+
+
+def preview_checkout(ctx: ToolContext, a: CheckoutArgs) -> tuple[dict, str]:
+    mandate, cart = _limits(ctx), _cart(ctx)
+    if not cart["items"]:
+        raise ToolError("Giỏ đang trống, thêm món khách cần trước.", "CART_EMPTY")
+    in_cart = {i["variant_id"]: i["title"] for i in cart["items"]}
+    if extra := [t[:80] for v, t in in_cart.items() if v not in a.variant_ids]:
+        # Đặt đơn là đặt cả giỏ: không mua kèm thứ khách bỏ vào từ trước mà không nhờ mua
+        raise ToolError("Giỏ còn món ngoài yêu cầu: " + clean_external("; ".join(extra), 300)
+                        + ". Hỏi khách có mua luôn không hay bỏ ra.", "CART_HAS_OTHER_ITEMS")
+    if set(a.variant_ids) - set(in_cart):
+        raise ToolError("Có món chưa nằm trong giỏ. Gọi view_cart để xem lại.", "NOT_IN_CART")
+    return {"items": [_line(i["title"], i["unit_price_cents"], i["quantity"], product_id=i["product_id"]) for i in cart["items"]],
+            "total_cents": cart["total_cents"]}, mandate["id"]
+
+
+def checkout(ctx: ToolContext, _: CheckoutArgs, action: Action) -> ToolResult:
+    """Server kiểm lại hạn mức, giá, tồn kho; địa chỉ lấy từ mandate nên không đi qua model."""
+    o = ctx.api.call("cart-order", "POST", "/v1/checkout:by-mandate", scope="checkout:request", idempotency_key=idempotency_key(action.id),
+                     json={"mandate_id": action.mandate_id, "expected_total_cents": action.preview["total_cents"]})
+    return ToolResult({"order_id": o["order_id"], "status": o["status"], "total": usd(o["total_cents"]), "payment": "trả tiền khi nhận hàng"})
+
+
 def _order(o: dict) -> dict:
     return {"order_id": o["id"], "status": o["status"], "total": usd(o["total_cents"]), "created_at": o["created_at"],
             "items": [{"product_id": i["product_id"], "variant_id": i["variant_id"], "title": clean_external(i["title"], 160),
@@ -315,6 +361,11 @@ TOOLS = {t.name: t for t in (
          OrderArgs, cancel_order, 2, preview_cancel, lambda a: a.order_id, always_ask=True),
     Tool("propose_cart", "Đưa cả giỏ hiện tại cho khách duyệt một lần, khi đã gom xong đồ khách nhờ chọn.",
          NoArgs, propose_cart, 3, preview_cart_proposal, lambda _: "cart", always_ask=True),
+    Tool("get_purchase_limits", "Hạn mức khách đã duyệt để bạn tự đặt đơn: số tiền, danh mục, số đơn còn lại, hạn dùng.",
+         NoArgs, get_purchase_limits, 4),
+    # Không hỏi lại: khách đã duyệt trước bằng hạn mức, và cart-order kiểm từng đơn với hạn mức đó
+    Tool("checkout", "Đặt đơn cho cả giỏ, trả tiền khi nhận hàng, trong hạn mức khách đã duyệt. Chỉ dùng khi khách nhờ mua.",
+         CheckoutArgs, checkout, 4, preview_checkout, lambda _: "order"),
 )}
 
 

@@ -55,6 +55,7 @@ class Order(Base):
     id: Mapped[str] = mapped_column(primary_key=True)
     user_id: Mapped[str]
     checkout_key: Mapped[str]
+    mandate_id: Mapped[str | None]  # mandate đóng, chỉ đơn do agent đặt
     status: Mapped[str]
     total_cents: Mapped[int]
     currency: Mapped[str] = mapped_column(default="USD")
@@ -73,6 +74,17 @@ class Order(Base):
     version: Mapped[int] = mapped_column(default=1)
 
     history: Mapped[list["OrderStatusHistory"]] = relationship(order_by="OrderStatusHistory.id")
+
+
+class MandateHold(Base):
+    """Ghi trước khi xin phép identity. Không có đơn đi kèm thì job trả lại hạn mức cho khách."""
+
+    __tablename__ = "mandate_holds"
+
+    order_id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[str]
+    status: Mapped[str] = mapped_column(default="PENDING")
+    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
 
 
 class OrderStatusHistory(Base):

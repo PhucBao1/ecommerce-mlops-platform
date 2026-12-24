@@ -83,6 +83,7 @@ class FakeShop:
         self.calls, self.exchanges, self.replies = [], [], {}
         self.mode, self.memory = 1, False
         self.cart, self.mandates, self.seen_keys = {}, {}, set()
+        self.orders = []
         self.products = {i: product(i) for i in ("prd_1", "prd_2")}
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -110,10 +111,16 @@ class FakeShop:
                 {"variant_id": v, "product_id": p["id"], "title": p["title"], "price_cents": p["price_cents"]}] if p else []})
         if path == "/v1/mandates/cart":
             items = json.loads(request.content)["items"]
-            m = {"id": f"mnd_{len(self.mandates)}", "status": "PENDING_APPROVAL",
+            m = {"id": f"mnd_{len(self.mandates)}", "kind": "closed", "status": "PENDING_APPROVAL",
                  "total_cents": sum(i["unit_price_cents"] * i["quantity"] for i in items)}
             self.mandates[m["id"]] = m
             return httpx.Response(201, json=m)
+        if path == "/v1/checkout:by-mandate":
+            body = json.loads(request.content)
+            self.orders.append(body)
+            return httpx.Response(201, json={"order_id": "ord_1", "status": "CONFIRMED", "total_cents": body["expected_total_cents"]})
+        if path == "/v1/categories":
+            return httpx.Response(200, json={"items": [{"id": "cat_1", "name": "Electronics"}]})
         if path == "/v1/users/me/mandates":
             return httpx.Response(200, json={"items": list(self.mandates.values())})
         if path == "/v1/search":

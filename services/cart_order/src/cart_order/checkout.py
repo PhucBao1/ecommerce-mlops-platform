@@ -34,12 +34,11 @@ router = APIRouter(prefix="/v1/checkout", tags=["checkout"])
 def _snapshot(wanted: dict[str, int], infos: dict[str, dict]) -> list[dict]:
     return [{"variant_id": v, "product_id": infos[v]["product_id"], "title": infos[v]["title"],
              "thumbnail_url": infos[v]["thumbnail_url"], "seller_id": infos[v]["seller_id"],
-             "category_id": infos[v]["category_id"], "unit_price_cents": infos[v]["price_cents"], "quantity": q}
+             "category_id": infos[v]["category_id"], "category_ids": infos[v]["category_ids"], "unit_price_cents": infos[v]["price_cents"], "quantity": q}
             for v, q in wanted.items()]
 
 
-def _priced_cart(session: Session, user_id: str, body: CheckoutRequest, catalog: Catalog,
-                 mandates: Mandates) -> tuple[dict[str, int], list[dict], int]:
+def priced_cart(session: Session, user_id: str, expected_total_cents: int, catalog: Catalog, check=None) -> tuple[dict[str, int], list[dict], int]:
     wanted = quantities(session, Owner(user_id=user_id))
     open_orders = session.scalar(select(func.count()).select_from(Order).where(
         Order.user_id == user_id, Order.status.in_(OPEN)))
@@ -56,9 +55,9 @@ def _priced_cart(session: Session, user_id: str, body: CheckoutRequest, catalog:
                            errors=[{"field": v, "code": "UNAVAILABLE"} for v in gone])
     items = _snapshot(wanted, infos)
     total = sum(i["unit_price_cents"] * i["quantity"] for i in items)
-    if body.mandate_id:
-        mandates.verify_cart(body.mandate_id, user_id, items)
-    if total != body.expected_total_cents:
+    if check:
+        check(items)
+    if total != expected_total_cents:
         # US-1.7 AC3: khách phải thấy giá mới trước khi đặt
         raise ProblemError(409, "PRICE_CHANGED", "Giá vừa thay đổi, vui lòng xem lại tổng tiền",
                            errors=[{"field": "total_cents", "code": "PRICE_CHANGED", "value": total}])
@@ -70,13 +69,38 @@ def _result(order: Order) -> CheckoutResult:
                           payment_redirect_url=order.payment_url)
 
 
+def create_order(session: Session, order: Order, wanted: dict[str, int]) -> ProblemError | None:
+    """Tạo đơn, giữ hàng, trừ giỏ trong transaction đang mở. Hết hàng: đơn thành `REJECTED` và trả lỗi để caller ném."""
+    owner, actor = Owner(user_id=order.user_id), Actor(**order.actor)
+    cart = get_or_create(session, owner, lock=True)
+    if quantities(session, owner) != wanted:
+        raise ProblemError(409, "CART_CHANGED", "Giỏ hàng vừa thay đổi, vui lòng xem lại")
+    session.add(order)
+    session.flush()
+    record(session, order, actor)
+    savepoint = session.begin_nested()
+    short = stock.reserve(session, order)
+    if short:
+        savepoint.rollback()  # nhả mọi dòng đã giữ của đơn này
+        transition(session, order, "REJECTED", actor, "OUT_OF_STOCK")
+        return ProblemError(409, "OUT_OF_STOCK", "Một số sản phẩm không đủ hàng", errors=[
+            {"field": v, "code": "OUT_OF_STOCK", "available": left} for v, left in short.items()])
+    savepoint.commit()
+    session.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
+    if order.payment_method == "cod":
+        confirm(session, order, actor)
+    return None
+
+
 def _place(session: Session, body: CheckoutRequest, key: str, principal: Principal, catalog: Catalog, mandates: Mandates,
            request: dict) -> None:
     """Bước 1–2. Ném lỗi hết hàng sau khi đã lưu đơn `REJECTED`."""
     user_id = principal.user_id
     scope = f"checkout:{user_id}"
     try:
-        wanted, items, total = _priced_cart(session, user_id, body, catalog, mandates)
+        wanted, items, total = priced_cart(
+            session, user_id, body.expected_total_cents, catalog,
+            (lambda found: mandates.verify_cart(body.mandate_id, user_id, found)) if body.mandate_id else None)
     except ProblemError:
         # Request trùng khóa vừa xong và đã lấy hàng khỏi giỏ: trả kết quả của nó, không báo giỏ trống
         if find_key(session, key, scope=scope, request=request):
@@ -87,33 +111,16 @@ def _place(session: Session, body: CheckoutRequest, key: str, principal: Princip
     if not claim.is_new:
         session.commit()
         return
-    owner = Owner(user_id=user_id)
-    cart = get_or_create(session, owner, lock=True)
-    if quantities(session, owner) != wanted:
-        raise ProblemError(409, "CART_CHANGED", "Giỏ hàng vừa thay đổi, vui lòng xem lại")
-    actor = Actor(type="user", id=user_id)
     order = Order(id=f"ord_{uuid.uuid4().hex}", user_id=user_id, checkout_key=key, status="PENDING", total_cents=total,
                   currency="USD", items_snapshot=items, shipping=body.address.model_dump(), version=1, refund_status="NONE",
-                  payment_method=body.payment_method, actor=actor.model_dump(),
+                  payment_method=body.payment_method, actor=Actor(type="user", id=user_id).model_dump(),
                   expires_at=datetime.now(timezone.utc) + timedelta(minutes=get_settings().reservation_minutes))
-    session.add(order)
-    session.flush()
-    record(session, order, actor)
-    savepoint = session.begin_nested()
-    short = stock.reserve(session, order)
-    if short:
-        savepoint.rollback()  # nhả mọi dòng đã giữ của đơn này
-        transition(session, order, "REJECTED", actor, "OUT_OF_STOCK")
-        error = ProblemError(409, "OUT_OF_STOCK", "Một số sản phẩm không đủ hàng", errors=[
-            {"field": v, "code": "OUT_OF_STOCK", "available": left} for v, left in short.items()])
+    error = create_order(session, order, wanted)
+    if error:
         save_response(session, claim, 409, error.body())
-        session.commit()
-        raise error
-    savepoint.commit()
-    session.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
-    if order.payment_method == "cod":
-        confirm(session, order, actor)
     session.commit()
+    if error:
+        raise error
 
 
 def _start_payment(session: Session, order_id: str, payments: Payments) -> Order:
