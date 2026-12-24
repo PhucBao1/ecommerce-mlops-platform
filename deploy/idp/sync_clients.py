@@ -22,8 +22,8 @@ def read_env(path: Path) -> dict[str, str]:
     return {k: v.strip().strip('"') for k, v in lines}
 
 
-def call(url: str, data: bytes, headers: dict[str, str]) -> dict:
-    request = urllib.request.Request(url, data=data, headers=headers, method="POST")
+def call(url: str, data: bytes | None, headers: dict[str, str]) -> dict | list:
+    request = urllib.request.Request(url, data=data, headers=headers, method="GET" if data is None else "POST")
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response)
 
@@ -46,9 +46,16 @@ def main() -> None:
         "grant_type": "password", "client_id": "admin-cli",
         "username": env.get("KEYCLOAK_ADMIN_USER") or "admin", "password": env["KEYCLOAK_ADMIN_PASSWORD"],
     }).encode(), {"Content-Type": "application/x-www-form-urlencoded"})["access_token"]
-    result = call(f"{base}/admin/realms/ecom/partialImport",
-                  json.dumps({"ifResourceExists": "OVERWRITE", "clients": clients}).encode(),
-                  {"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    admin = f"{base}/admin/realms/ecom"
+    result = call(f"{admin}/partialImport",
+                  json.dumps({"ifResourceExists": "OVERWRITE", "clients": clients}).encode(), headers)
+    # partialImport không tạo user service account, client_credentials sẽ nhận 401;
+    # đọc service-account-user thì Keycloak tạo nếu thiếu
+    enabled = {c["clientId"] for c in clients if c.get("serviceAccountsEnabled")}
+    for client in call(f"{admin}/clients?max=1000", None, headers):
+        if client["clientId"] in enabled:
+            call(f"{admin}/clients/{client['id']}/service-account-user", None, headers)
     print({k: result.get(k) for k in ("added", "overwritten", "skipped")})
 
 
