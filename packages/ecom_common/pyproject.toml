@@ -25,9 +25,11 @@ kafka = ["confluent-kafka>=2.3"]
 auth = ["pyjwt[crypto]>=2.8", "fastapi>=0.100"]
 experiments = ["pyyaml>=6.0"]
 db = ["sqlalchemy>=2.0", "psycopg[binary]>=3.1"]
+# ServiceClient: gọi service khác bằng service account
+client = ["ecom-common[auth]", "httpx>=0.26"]
 # Khung service FastAPI (ecom_common.service, problems, pagination)
 service = ["ecom-common[logging,tracing,auth]", "prometheus-fastapi-instrumentator>=5.11"]
-all = ["ecom-common[logging,tracing,redis,kafka,auth,experiments,db,service]"]
+all = ["ecom-common[logging,tracing,redis,kafka,auth,experiments,db,service,client]"]
 
 [dependency-groups]
 dev = ["ecom-common[all]", "pytest==8.3.4", "pytest-asyncio==0.24.0", "fastapi", "httpx==0.27.2", "requests"]

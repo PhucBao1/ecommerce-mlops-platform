@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "PaymentSucceededPayload",
+  "namespace": "ecom.events.payment",
+  "doc": "payment.payment.succeeded.v1 — cổng xác nhận đã thu tiền",
+  "fields": [
+    {"name": "payment_id", "type": "string"},
+    {"name": "order_id", "type": "string"},
+    {"name": "provider", "type": "string"},
+    {"name": "amount_cents", "type": "long"},
+    {"name": "currency", "type": "string", "default": "USD"}
+  ]
+}

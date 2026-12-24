@@ -1,6 +1,6 @@
 # Design doc: payment-sim
 
-Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 1 · Service: payment-sim
+Trạng thái: Implemented (lát 1: `simulated`, `cod`) · Ngày: 12/12/2026 · Lát cắt: 1 · Service: payment-sim
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [ADR-0004](../architecture/adr/0004-payment-simulated-first.md), [checkout-saga](checkout-saga.md), [THREAT_MODEL_checkout](../security/THREAT_MODEL_checkout.md) (C2, C8)
 
 ## 1. Bối cảnh và phạm vi
@@ -25,23 +25,25 @@ Sau "Đặt hàng", khách sang trang thanh toán giả lập (`/pay/{payment_id
 ```python
 class PaymentProvider(Protocol):
     name: str
-    async def create(self, payment: Payment, return_url: str) -> CreateResult  # redirect_url
-    async def verify_callback(self, params: dict) -> CallbackResult           # kiểm chữ ký, trả trạng thái
-    async def query(self, provider_ref: str) -> PaymentStatus                 # hỏi trạng thái cuối
-    async def refund(self, payment: Payment, amount_cents: int) -> RefundResult
+    def create(self, session, payment) -> CreateResult        # provider_ref, redirect_url
+    def verify_callback(self, params: dict) -> CallbackResult  # kiểm chữ ký, trả trạng thái
+    def query(self, session, provider_ref) -> Outcome          # hỏi trạng thái cuối
+    def close(self, session, provider_ref) -> Outcome          # đóng nếu chưa trả, trả trạng thái cuối
+    def refund(self, session, payment) -> bool                 # hoàn toàn bộ
 ```
 Provider: `simulated` (lát 1), `cod` (lát 1, không có bước chuyển hướng), `vnpay_sandbox`, `momo_sandbox` (lát 5).
 
 ### 4.2 Dữ liệu (`payment_db`)
-`payments(id, order_id UNIQUE, provider, amount_cents, currency='USD', provider_amount NULL, provider_currency NULL, fx_rate NULL, status{CREATED|SUCCEEDED|FAILED|CANCELLED|REFUNDED}, provider_ref, created_at, version)`, `payment_callbacks(id, payment_id, raw jsonb, signature_ok, received_at)` (lưu mọi callback làm bằng chứng), `idempotency_keys`, `outbox`.
+`payments(id, order_id UNIQUE, provider, amount_cents, currency='USD', provider_amount NULL, provider_currency NULL, fx_rate NULL, status{CREATED|SUCCEEDED|FAILED|CANCELLED|REFUNDED}, provider_ref, created_at, version)`, `payment_callbacks(id, payment_id, provider, raw jsonb, signature_ok, outcome, received_at)` (lưu mọi callback làm bằng chứng), `simulated_gateway(provider_ref, status)` (sổ riêng của "cổng": service chính chỉ biết kết quả qua IPN hoặc hỏi lại), `idempotency_keys`, `outbox`.
 
 ### 4.3 API
 | Endpoint | Ghi chú |
 |---|---|
 | `POST /v1/payments` | Service account cart-order; `Idempotency-Key`; `order_id` UNIQUE → gọi lại trả payment cũ |
-| `GET /v1/payments/{id}` | Trạng thái |
+| `GET /v1/payments/{id}`, `GET /v1/payments?order_ids=` | Trạng thái; dạng danh sách cho job đối soát |
+| `POST /v1/payments/by-order/{order_id}:cancel` | Hỏi cổng trạng thái cuối, chưa trả thì đóng. Trả `SUCCEEDED` nếu khách đã kịp trả — cart-order **phải** đọc trạng thái này trước khi hủy đơn |
 | `POST /v1/payments/{id}:refund` | Idempotency-Key |
-| `POST /v1/providers/{name}/ipn` | Callback server-to-server; kiểm chữ ký → cập nhật **một lần** (chuyển trạng thái chỉ từ `CREATED`) → outbox `payment.payment.succeeded.v1`/`failed.v1` |
+| `POST /v1/providers/{name}/ipn` | Callback server-to-server; kiểm chữ ký → cập nhật **một lần** (chuyển trạng thái chỉ từ `CREATED`; báo thành công cho payment đã `CANCELLED` → tự hoàn tiền, `REFUNDED`) → outbox `payment.payment.succeeded.v1`/`failed.v1` |
 | `GET /pay/{id}` (trang giả lập) | Chỉ có với provider `simulated` |
 
 ### 4.4 Provider `simulated`

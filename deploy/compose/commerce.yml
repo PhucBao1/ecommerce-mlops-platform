@@ -119,6 +119,65 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # ------------------------------------------------------------ payment-sim
+  payment-migrate:
+    build:
+      context: ../..
+      dockerfile: services/payment_sim/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/payment-sim:latest
+    container_name: payment-migrate
+    profiles: [commerce]
+    command: ["alembic", "upgrade", "head"]
+    environment: &payment-env
+      <<: *kafka-env
+      PAYMENT_DATABASE_URL: postgresql+psycopg://payment:${PAYMENT_DB_PASSWORD:-}@postgres-app:5432/payment_db
+      SIM_SIGNING_SECRET: ${SIM_SIGNING_SECRET:-}
+      PUBLIC_BASE_URL: http://pay.${DOMAIN:-localhost}
+      ALLOWED_RETURN_ORIGINS: '["http://shop.${DOMAIN:-localhost}"]'
+      # Gây lỗi có chủ đích (payment-sim 4.4)
+      SIM_FAIL_RATE: ${SIM_FAIL_RATE:-0}
+      SIM_LATENCY_MS: ${SIM_LATENCY_MS:-0}
+      SIM_DUPLICATE_IPN_RATE: ${SIM_DUPLICATE_IPN_RATE:-0}
+      SIM_DROP_IPN_RATE: ${SIM_DROP_IPN_RATE:-0}
+      SIM_AUTO_PAY: ${SIM_AUTO_PAY:-false}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      OIDC_AUDIENCE: payment-sim
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    depends_on:
+      postgres-app:
+        condition: service_healthy
+    restart: "no"
+
+  # Trình duyệt chỉ vào được trang /pay của "cổng"; API và IPN chỉ gọi trong mạng nội bộ
+  payment-sim:
+    image: ${ECR_REGISTRY:-ecommerce-local}/payment-sim:latest
+    container_name: payment-sim
+    profiles: [commerce]
+    environment: *payment-env
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.payment-sim.rule=Host(`pay.${DOMAIN:-localhost}`) && PathPrefix(`/pay/`)
+      - traefik.http.routers.payment-sim.middlewares=ratelimit-default@file
+      - traefik.http.services.payment-sim.loadbalancer.server.port=8000
+    depends_on:
+      payment-migrate:
+        condition: service_completed_successfully
+    healthcheck: *python-health
+    restart: unless-stopped
+
+  payment-worker:
+    image: ${ECR_REGISTRY:-ecommerce-local}/payment-sim:latest
+    container_name: payment-worker
+    profiles: [commerce]
+    command: ["python", "-m", "payment_sim.worker"]
+    environment: *payment-env
+    depends_on:
+      payment-migrate:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    restart: unless-stopped
+
   # ------------------------------------------------------------ tracking-ingest
   # Nhận event hành vi từ BFF, gửi Kafka track.*.v1. Không route qua Traefik: chỉ BFF gọi
   # nội bộ (http://tracking-ingest:8000), trình duyệt gửi vào /api/track của storefront.

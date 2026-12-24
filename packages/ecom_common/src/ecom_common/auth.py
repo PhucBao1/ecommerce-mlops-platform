@@ -234,3 +234,14 @@ async def _auth_error_handler(request: Request, exc: AuthError) -> JSONResponse:
 def install_auth_error_handler(app: FastAPI) -> None:
     """Lỗi 401/403 theo định dạng API_GUIDELINES mục 4."""
     app.add_exception_handler(AuthError, _auth_error_handler)
+
+
+def require_service(*client_ids: str):
+    """Chỉ service account có tên trong danh sách (`svc-…`) — endpoint nội bộ chạm tiền/hàng."""
+
+    def dependency(principal: Principal = Depends(current_principal)) -> Principal:
+        if principal.actor.type != "service" or principal.actor.id not in client_ids:
+            raise AuthError(403, "SERVICE_TOKEN_REQUIRED", "Endpoint nội bộ, chỉ service được cấp quyền gọi")
+        return principal
+
+    return dependency

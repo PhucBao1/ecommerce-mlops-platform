@@ -18,7 +18,7 @@ TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
 CHECK_PROFILES := "" "ai" "data local-db" "obs" "commerce" "frontend" "commerce frontend obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster commerce frontend"
 
-.PHONY: help test lint fmt docs-check up down ps logs build db-init sample seed compose-check traefik-users
+.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample seed compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -55,6 +55,9 @@ build:  ## build 1 service: make build SERVICE=recsys-api
 db-init:  ## tạo database còn thiếu trên volume postgres-app đã có
 	$(COMPOSE) up -d --wait postgres-app
 	$(COMPOSE) exec -T postgres-app bash /docker-entrypoint-initdb.d/01-databases.sh
+
+idp-sync:  ## đưa client trong realm-ecom.json vào Keycloak đang chạy
+	$(PYTHON) deploy/idp/sync_clients.py --env-file $(ENV_FILE)
 
 sample:  ## lọc mẫu Amazon vào data/dev (đọc ~84 GB qua mạng, chạy lại được)
 	UV_PROJECT_ENVIRONMENT=.venvs/spark-jobs uv sync --frozen --package spark-jobs --quiet
