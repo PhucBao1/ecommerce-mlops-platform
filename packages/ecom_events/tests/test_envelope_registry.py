@@ -60,7 +60,7 @@ def test_payload_not_matching_schema_raises():
 
 def test_unknown_topic_has_no_schema():
     with pytest.raises(KeyError):
-        registry.schema_dict("order.order.placed.v1")
+        registry.schema_dict("order.order.exploded.v1")
 
 
 def test_known_topics_and_composed_name():
