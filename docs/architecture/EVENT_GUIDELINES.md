@@ -48,17 +48,17 @@
 |---|---|---|---|
 | `identity.user.registered.v1` | identity | notification | 0 |
 | `identity.user.deleted.v1` | identity | mọi service giữ dữ liệu cá nhân (xóa/ẩn danh — DATA_PRIVACY) | 4 |
-| `catalog.product.upserted.v1` | catalog | search (index), recsys, agent RAG | 1 |
+| `catalog.product.upserted.v1` | catalog | search (index), recommendation, agent RAG | 1 |
 | `search.query.served.v1` | search | Iceberg (đánh giá search, interleaving) | 1 |
-| `order.order.placed.v1` / `.confirmed.v1` / `.cancelled.v1` / `.rejected.v1` | cart-order | notification, Iceberg, fraud | 1 |
+| `order.order.placed.v1` / `.confirmed.v1` / `.cancelled.v1` / `.rejected.v1` | cart-order | notification, Iceberg, fraud, recommendation (đã mua) | 1 |
 | `order.order.shipped.v1` / `.delivered.v1` | cart-order | notification, review (mở quyền đánh giá) | 1 |
-| `inventory.stock.reserved.v1` / `.released.v1` / `.committed.v1` | cart-order | Iceberg, forecast, search (`in_stock`), recsys (lọc hết hàng) | 1 |
+| `inventory.stock.reserved.v1` / `.released.v1` / `.committed.v1` | cart-order | Iceberg, forecast, search (`in_stock`), recommendation (lọc hết hàng) | 1 |
 | `payment.payment.succeeded.v1` / `.failed.v1` | payment-sim | cart-order (saga), Iceberg | 1 |
-| `review.review.submitted.v1` | review | fraud (lát 4), catalog (điểm sao); nlp (sentiment) **tới hết lát 3** | 1 |
+| `review.review.submitted.v1` | review | fraud (lát 4), catalog (điểm sao), recommendation (bỏ sản phẩm chấm 1–2 sao); nlp (sentiment) **tới hết lát 3** | 1 |
 | `review.review.moderated.v1` | review | **nlp (sentiment), Feast từ lát 4** — chỉ review đã qua kiểm rủi ro; Iceberg, notification | 4 |
-| `recsys.recommendation.served.v1` | recsys | Iceberg, experiment | 1 |
+| `recsys.recommendation.served.v1` | recommendation | Iceberg, experiment | 1 |
 | `experiment.exposure.logged.v1` | experiment / service | Iceberg | 1 |
-| `track.*.v1` (xem `TRACKING_PLAN.md`) | tracking-ingest | Iceberg | 1 |
+| `track.*.v1` (xem `TRACKING_PLAN.md`) | tracking-ingest | Iceberg; recommendation (`product.viewed`, `cart_item.added`) | 1 |
 | `agent.action.proposed.v1` / `.approved.v1` / `.rejected.v1` / `.executed.v1` | agent | Iceberg, notification (`proposed` mang cờ `user_connected`) | 2 |
 | `agent.feedback.given.v1` | agent | Iceberg, recsys | 2 |
 

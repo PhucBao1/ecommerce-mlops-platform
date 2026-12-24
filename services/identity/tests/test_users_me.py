@@ -44,6 +44,13 @@ def test_patch_updates_only_sent_fields(client):
     assert r.json()["phone"] is None  # gửi null → xoá
 
 
+def test_us_1_5_ac2_personalization_can_be_turned_off(client):
+    h = bearer(make_token(sub="u-consent"))
+    assert client.get("/v1/users/me", headers=h).json()["personalization"] is True
+    assert client.patch("/v1/users/me", json={"personalization": False}, headers=h).json()["personalization"] is False
+    assert client.patch("/v1/users/me", json={"personalization": None}, headers=h).json()["personalization"] is False
+
+
 def test_us_0_4_ac2_user_id_in_body_rejected(client):
     """Không nhận danh tính trong body: trường lạ (user_id) → 422, không đổi hồ sơ người khác."""
     client.get("/v1/users/me", headers=bearer(make_token(sub="victim")))
@@ -86,3 +93,9 @@ def test_health_ready_metrics(client):
     metrics = client.get("/metrics").text
     assert "http_requests_total" in metrics
     assert "u-5" not in metrics  # không lộ định danh qua nhãn metric
+
+
+def test_openapi_is_committed(client):
+    from ecom_common.testing import assert_openapi_committed
+
+    assert_openapi_committed(client.app, "identity")

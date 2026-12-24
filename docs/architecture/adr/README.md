@@ -20,5 +20,6 @@
 | [0014](0014-data-platform-on-aws.md) | Dữ liệu đầy đủ trên S3; xử lý trên EC2 spot trước, EMR Serverless sau | Accepted | 13/12/2026 |
 | [0015](0015-english-product-content.md) | Nội dung sản phẩm giữ tiếng Anh gốc, không dịch máy (thay phần dịch của 0012) | Accepted | 24/12/2026 |
 | [0016](0016-dev-sample-built-locally.md) | Tạo mẫu dev trực tiếp trên máy local khi chưa có AWS (bổ sung 0014) | Accepted | 24/12/2026 |
+| [0017](0017-recommendation-service.md) | Service gợi ý mới `recommendation`, tách khỏi `recsys` cũ | Proposed | 24/12/2026 |
 
 **Câu hỏi chưa thành ADR (quyết định trong design doc):** vector store cho RAG (giữ FAISS/Qdrant hay gộp pgvector) → `design/agent-v2`; ánh xạ REES46 → tập con catalog → `design/data-foundation`.

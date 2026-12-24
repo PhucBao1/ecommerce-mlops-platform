@@ -57,6 +57,9 @@
 ## Khuyến mãi & mô hình
 | Thuật ngữ (VI) | Tên trong code | Định nghĩa |
 |---|---|---|
+| Vị trí gợi ý | slot | Chỗ hiện khối gợi ý: `home.for_you`, `pdp.similar`, `cart.complements` |
+| Lần gợi ý | recommendation_id | Mã của một lần trả gợi ý, nối lượt trả với lượt hiển thị và lượt bấm |
+| Cá nhân hóa | personalization | Đồng ý dùng lịch sử xem/mua để gợi ý; tắt thì trả hàng thịnh hành |
 | Điểm cảm xúc | sentiment_score | Từ −1 (chê) tới 1 (khen), kèm `sentiment_model` cho biết ai chấm |
 | Mã giảm giá | coupon | Mã áp ở checkout; có thể được cấp riêng cho user (`coupon_grants`) |
 | Hiệu ứng tăng thêm | uplift (CATE) | Mức thay đổi hành vi **do** khuyến mãi gây ra ở một khách, so với không nhận khuyến mãi |

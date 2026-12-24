@@ -173,7 +173,8 @@ Gộp tối đa để một người vận hành được. **Phase** = lát cắ
 | **payment-sim** | Thanh toán giả lập, cùng interface với cổng thật | payments, outbox | `payment.*` | 1 | Interface `PaymentProvider` để cắm VNPay/MoMo sandbox |
 | **review** | Review, rating, kiểm duyệt | reviews, moderation_queue | `review.review.submitted.v1`, `review.review.moderated.v1` | 1 | Thay producer hiện tại |
 | **notification** | Email/push/in-app cho đơn hàng, đề xuất agent chờ duyệt | notifications | — | 2 | Dev: in-app + log thay email thật |
-| **recsys** | Gợi ý (giữ code hiện có) | model artifacts | `recsys.recommendation.served.v1` | 1 | Đổi nguồn catalog sang catalog service |
+| **recommendation** | Gợi ý ở trang chủ, trang sản phẩm, giỏ | items, stock, activity; model artifacts | `recsys.recommendation.served.v1` | 1 | Thay `recsys` ([ADR-0017](adr/0017-recommendation-service.md)) |
+| **recsys** | `/recommend` cũ cho Streamlit và agent cũ | model artifacts | — | 1 | Không sửa thêm; gỡ cuối lát 2 |
 | **agent** | Agent người mua, người bán, data agent | conversations, pending_actions, memory | `agent.action.*`, `agent.feedback.given.v1` | 2–4 | Mục 8 |
 | **nlp** | Sentiment PhoBERT cho review tiếng Việt (giữ), phân loại spam tiếng Việt (ViSpamReviews, lát 4); review tiếng Anh dùng mô hình riêng | — | — | — | Được consumer gọi |
 | **enrichment** | Sinh mô tả, trích thuộc tính sản phẩm bằng LLM + kiểm tra chất lượng | enrichment_jobs, suggestions | — | 3 | Batch qua LLM gateway; người bán duyệt (PRFAQ_seller) |

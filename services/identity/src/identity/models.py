@@ -23,6 +23,8 @@ class User(Base):
     display_name: Mapped[str | None] = mapped_column(String(100))
     phone: Mapped[str | None] = mapped_column(String(20))
     locale: Mapped[str] = mapped_column(String(10), nullable=False, server_default="vi")
+    # Đồng ý theo mục đích `personalization` (DATA_PRIVACY mục 2); tắt thì gợi ý trả hàng thịnh hành
+    personalization: Mapped[bool] = mapped_column(nullable=False, server_default="true")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

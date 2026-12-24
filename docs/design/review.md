@@ -33,7 +33,7 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [events-and-outbox](events-
 | `PATCH /v1/internal/reviews/{id}/sentiment` | Chỉ `svc-nlp` |
 
 ### 4.4 Luồng sentiment
-**Từ lát 4** sentiment đổi sang tiêu thụ `review.review.moderated.v1` để review rủi ro cao không vào sentiment/Feast (fraud-detection 4.1). Lát 1–3: `review.review.submitted.v1` (outbox) → `nlp_api.review_worker` (container `sentiment-worker`, khử trùng bằng Redis) chấm điểm rồi `PATCH` về review bằng service account. Catalog tiêu thụ cùng event để cập nhật điểm sao.
+**Từ lát 4** sentiment đổi sang tiêu thụ `review.review.moderated.v1` để review rủi ro cao không vào sentiment/Feast (fraud-detection 4.1). Lát 1–3: `review.review.submitted.v1` (outbox) → `nlp_api.review_worker` (container `sentiment-worker`, khử trùng bằng Redis) chấm điểm rồi `PATCH` về review bằng service account. Catalog tiêu thụ cùng event để cập nhật điểm sao; recommendation loại sản phẩm bị chấm 1–2 sao khỏi gợi ý của người đó.
 
 **Khác bản nháp:** worker này không đẩy Feast. Đặc trưng `recent_sentiment_score` chỉ phục vụ `/recommend` cũ, và `stream_consumer` cũ vẫn lo việc đó tới khi gỡ ở cuối lát 2.
 

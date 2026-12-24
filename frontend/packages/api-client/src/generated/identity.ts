@@ -47,6 +47,8 @@ export interface components {
             phone: string | null;
             /** Locale */
             locale: string;
+            /** Personalization */
+            personalization: boolean;
             /** Roles */
             roles: string[];
             /** Seller Id */
@@ -73,6 +75,8 @@ export interface components {
             phone?: string | null;
             /** Locale */
             locale?: ("vi" | "en") | null;
+            /** Personalization */
+            personalization?: boolean | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -82,10 +86,6 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
         };
     };
     responses: never;
