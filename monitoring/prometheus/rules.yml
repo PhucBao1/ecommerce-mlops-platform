@@ -109,6 +109,17 @@ groups:
           summary: "Thông báo trợ lý đặt đơn trễ hơn 60 giây"
           description: "P99 = {{ $value | humanizeDuration }}. Kiểm tra cart-order-worker (outbox) rồi notification-worker."
 
+      # SLO: 99% dưới 10 s
+      - alert: AgentOrderNotificationSLO
+        expr: >
+          histogram_quantile(0.99, sum(rate(notification_delay_seconds_bucket{type="AGENT_ORDER_PLACED"}[1h])) by (le)) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Thông báo trợ lý đặt đơn chậm hơn SLO 10 giây"
+          description: "P99 trong 1 giờ = {{ $value | humanizeDuration }}. Runbook RB-10."
+
       - alert: NotificationWorkerDown
         expr: up{instance="notification-worker:9000"} == 0
         for: 1m

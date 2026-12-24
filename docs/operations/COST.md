@@ -16,7 +16,7 @@
 | agent-seller | 3 USD | 1mo | |
 | data-agent | 3 USD | 1mo | |
 | enrichment-jobs | 5 USD | 1mo | Chạy batch nhỏ, mẫu trước |
-| eval | 5 USD | 1mo | Chạy đủ bộ tác vụ agent ước khoảng 1 USD với GPT-6 Luna (chưa đo) |
+| eval | 5 USD | 1mo | Chạy đủ bộ tác vụ agent tốn khoảng 0,2 USD với GPT-6 Luna (đo 25/12/2026) |
 
 ## 3. Đo
 - Chi phí LLM mỗi phiên agent, mỗi tác vụ eval, mỗi 1.000 sản phẩm enrichment → dashboard Grafana.

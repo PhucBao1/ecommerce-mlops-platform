@@ -1,6 +1,6 @@
 # Design doc: identity-and-auth
 
-Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 0 (nền), 2 (ủy quyền cho agent) · Service: identity, Keycloak
+Trạng thái: Implemented (lát 0, lát 2) · Ngày: 12/12/2026 · Lát cắt: 0 (nền), 2 (ủy quyền cho agent) · Service: identity, Keycloak
 Liên quan: [PRD lát 0](../product/prd/slice-0.md), [ADR-0005](../architecture/adr/0005-identity-provider-keycloak.md), [ADR-0011](../architecture/adr/0011-frontend-auth-library.md), [API_GUIDELINES mục 6](../architecture/API_GUIDELINES.md), [THREAT_MODEL_agent](../security/THREAT_MODEL_agent.md), [THREAT_MODEL_checkout](../security/THREAT_MODEL_checkout.md), [DATA_PRIVACY](../security/DATA_PRIVACY.md)
 
 ## 1. Bối cảnh và phạm vi

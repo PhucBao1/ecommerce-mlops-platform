@@ -1,6 +1,6 @@
 # Design doc: agent-v2
 
-Trạng thái: Draft (4 chế độ đã cài; còn eval) · Ngày: 12/12/2026 · Lát cắt: 2 · Service: agent (persona buyer; seller lát 3, data lát 4)
+Trạng thái: Implemented (persona buyer; chữ đầu tiên chưa đạt SLO) · Ngày: 12/12/2026 · Lát cắt: 2 · Service: agent (persona buyer; seller lát 3, data lát 4)
 Liên quan: [PRD lát 2](../product/prd/slice-2.md), [delegation-and-mandates](delegation-and-mandates.md), [agent-eval](agent-eval.md), [identity-and-auth](identity-and-auth.md), [llm-gateway](llm-gateway.md), [frontend-foundation](frontend-foundation.md) mục 4.5, [THREAT_MODEL_agent](../security/THREAT_MODEL_agent.md), [PRFAQ_storefront](../product/PRFAQ_storefront.md), [PRODUCT_RESEARCH_2 Phần II](../../PRODUCT_RESEARCH_2.md)
 
 ## 1. Bối cảnh và phạm vi
@@ -109,7 +109,7 @@ sequenceDiagram
 ### 4.5 Phòng thủ (theo OWASP 2026, xem THREAT_MODEL_agent)
 1. **Nội dung từ tool là dữ liệu:** bọc trong khối có nhãn, câu chỉ thị rõ ràng bị thay bằng `[đã lược]` (`guardrails.clean_external`; mẫu cố ý hẹp vì mẫu cũ xóa nhầm chữ trong review thật); mô tả sản phẩm, review là nguồn prompt injection gián tiếp chính.
 2. **Hành động ghi** luôn qua duyệt hoặc mandate, kiểm ở server nghiệp vụ.
-3. **JSON tool-call chặt:** đối số validate bằng Pydantic trước khi tạo `pending_action`; sai → yêu cầu model sửa một lần, sai tiếp → báo lỗi, không thực hiện. Với model local, bật ép JSON theo schema của server suy luận (*cấu hình cụ thể kiểm khi làm*).
+3. **JSON tool-call chặt:** đối số validate bằng Pydantic trước khi tạo `pending_action`; sai → yêu cầu model sửa một lần, sai tiếp → báo lỗi, không thực hiện. Model gọi y hệt một việc ghi hai lần trong cùng một bước thì chỉ làm một lần (`DUPLICATE_CALL`). Với model local, bật ép JSON theo schema của server suy luận (*cấu hình cụ thể kiểm khi làm*).
 4. **Giới hạn:** tối đa 8 bước tool mỗi lượt, 3 tool ghi đang chờ duyệt mỗi hội thoại, ngân sách theo virtual key + theo user (llm-gateway).
 5. Không có vị trí trả tiền; thứ tự kết quả đưa cho model giữ nguyên thứ hạng của search/recsys, không thêm tiêu chí thương mại.
 
@@ -141,7 +141,7 @@ Body gửi tin chỉ có `text`; field khác bị từ chối 400. Endpoint cũ 
 | Tìm hàng, đơn hàng, chính sách, gợi ý | 2 | 2,0–3,0 s |
 | Tìm rồi xem chi tiết từng món | 3 | 3,9 s và 6,9 s |
 
-Mỗi lần gọi model mất 1–1,4 s, tool mất 20–40 ms. Câu cần ba lần gọi **không đạt** SLO 3 s; giao diện hiện bước tool đang chạy từ khoảng 1,4 s. Đo lại với số mẫu đủ lớn ở PR 5.1.
+Mỗi lần gọi model mất 1–1,4 s, tool mất 20–40 ms. Câu cần ba lần gọi **không đạt** SLO 3 s; giao diện hiện bước tool đang chạy từ khoảng 1,4 s. Đo lại ngày 25/12/2026 với 5 khách cùng lúc: chỉ 51% lượt dưới 3 giây, chưa đạt ([số đo](../operations/launches/slice-2.md)).
 
 ## 6. Vận hành (lớp 4)
 - Metric: `agent_turns_total{outcome}`, `agent_first_text_seconds`, `agent_llm_cost_usd_total`, `agent_tool_calls_total{tool,status}`, `agent_actions_total` (tỉ lệ duyệt), `agent_action_decision_seconds` (từ đề xuất tới duyệt), chi phí/phiên, token đầu (SLO.md).

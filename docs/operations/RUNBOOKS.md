@@ -50,8 +50,23 @@
 - **Hậu kiểm:** thêm ca này vào bộ an toàn của agent-eval trước khi bật lại.
 
 ## RB-10 Khách không nhận được thông báo
-Cảnh báo: `AgentOrderNotificationSlow`, `NotificationWorkerDown`, `NotificationEmailFailed`.
+Cảnh báo: `AgentOrderNotificationSLO` (trên 10 giây), `AgentOrderNotificationSlow` (trên 60 giây), `NotificationWorkerDown`, `NotificationEmailFailed`.
 1. `docker logs notification-worker`. Không chạy: `docker compose ... up -d notification-worker`; event còn trong Kafka nên thông báo được tạo bù (trong vòng 24 giờ).
 2. Worker chạy mà không có thông báo: xem `order_db.outbox` còn dòng `published_at IS NULL` không. Còn thì lỗi ở `cart-order-worker` hoặc Kafka.
 3. Có thông báo mà không có email: `SELECT status, last_error, count(*) FROM email_deliveries GROUP BY 1, 2;`. `SKIPPED` là email chưa xác minh. Sửa xong thì đặt `FAILED` về `PENDING`, `attempts = 0`.
 4. Chưa sửa được trong 30 phút: tắt `AGENT_WRITE_TOOLS_ENABLED` để trợ lý không đặt đơn khi khách không được báo.
+
+## RB-11 Trợ lý trả lời chậm hoặc lỗi
+Cảnh báo: `AgentFirstTextSlow`, `AgentTurnErrorRateHigh`, `AgentAPIDown`.
+1. Biết trước: câu tìm sản phẩm có p95 khoảng 6 giây ([số đo](launches/slice-2.md)), nên `AgentFirstTextSlow` kêu khi có nhiều câu loại này. So với số đó trước khi coi là sự cố.
+2. Mở trace của lượt chậm trên Jaeger: chậm ở lời gọi model hay ở tool. Tool bình thường mất 20–40 ms.
+3. `agent_turns_total{outcome="error"}` tăng: `docker logs agent-api | grep turn_failed`, rồi `docker logs llm-gateway`. Hết ngân sách thì theo RB-04.
+4. Vừa đổi prompt: `docker exec agent-api python -m agent_api.prompt_registry rollback`, có hiệu lực trong 30 giây.
+
+
+## RB-11 Trợ lý trả lời chậm hoặc lỗi
+Cảnh báo: `AgentFirstTextSlow`, `AgentTurnErrorRateHigh`, `AgentAPIDown`.
+1. Biết trước: câu tìm sản phẩm có p95 khoảng 6 giây ([số đo](launches/slice-2.md)), nên `AgentFirstTextSlow` kêu khi có nhiều câu loại này. So với số đó trước khi coi là sự cố.
+2. Mở trace của lượt chậm trên Jaeger: chậm ở lời gọi model hay ở tool. Tool bình thường mất 20–40 ms.
+3. `agent_turns_total{outcome="error"}` tăng: `docker logs agent-api | grep turn_failed`, rồi `docker logs llm-gateway`. Hết ngân sách thì theo RB-04.
+4. Vừa đổi prompt: `docker exec agent-api python -m agent_api.prompt_registry rollback`, có hiệu lực trong 30 giây.
