@@ -82,6 +82,8 @@ Biến thể ranker lấy từ experiment service theo `user_id`/`session_id`.
 - Dịch truy vấn bằng model (Opus-MT): để dự phòng nếu từ điển + vector không đạt US-1.1 AC2; thêm độ trễ cho mỗi truy vấn.
 - Chỉ vector (như agent hiện tại): yếu với tên model/mã sản phẩm chính xác ("iPhone 15 Pro Max 256GB") — đây là lý do chính để làm hybrid.
 
+- Cộng điểm đã chuẩn hóa thay cho RRF: trên nửa giữ lại NDCG@10 0,895 so với 0,886, chênh +0,009 (KTC 95% −0,005 đến +0,031), chưa kết luận được. Thử lại sau khi bộ nhãn được duyệt ([PRODUCT_RESEARCH_4](../../PRODUCT_RESEARCH_4.md) mục 5.1).
+
 ## 9. Câu hỏi mở
 - Từ điển phủ bao nhiêu truy vấn thật? Đo bằng log truy vấn không khớp từ nào.
 

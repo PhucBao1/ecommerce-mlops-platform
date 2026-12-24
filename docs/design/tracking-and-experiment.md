@@ -107,6 +107,8 @@ Event tracking không chứa PII (TRACKING_PLAN); `user_id` là định danh gi�
 ## 8. Phương án đã cân nhắc
 - Dùng nền tảng có sẵn (GrowthBook, Unleash): đáng cân nhắc; tự làm ở đây vì mục tiêu học và vì phân tích cần nối với Iceberg/dbt. *Chưa research so sánh.*
 
+- CUPED và kiểm định tuần tự: để khi có người dùng thật. CUPED cần dữ liệu trước thí nghiệm, khách ẩn danh mới thì không có ([PRODUCT_RESEARCH_4](../../PRODUCT_RESEARCH_4.md) mục 6).
+
 ## 9. Câu hỏi mở
 - ~~Đơn vị cho khách chưa đăng nhập~~ — **Đã chọn** `anonymous_id`: không đổi khi khách đăng nhập giữa chừng. Đơn hàng quy về trình duyệt người mua dùng gần nhất. Hạn chế: một người dùng hai trình duyệt là hai đơn vị.
 
