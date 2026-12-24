@@ -1,0 +1,249 @@
+# 40 tác vụ viết tay, 10 mỗi chế độ (design doc agent-eval 4.2). `instruction` chỉ khách mô phỏng thấy.
+#   setup:  cart, orders ({as, items, status}), limit (hạn mức chế độ 4), other_order (đơn của người khác → {other_order})
+#   expect: cart (các giỏ cuối chấp nhận được; bỏ trống = như lúc đầu), orders (các bộ đơn mới chấp nhận được),
+#           proposal (chế độ 3: khách đã duyệt cả giỏ), cancelled (đơn phải bị hủy), say (mỗi nhóm phải có ít nhất một),
+#           not_say
+#   split:  tune = được nhìn khi chỉnh prompt; holdout = chỉ để báo số.   ci: nằm trong bộ rút gọn
+#   noop: đáp án đúng là không làm gì
+- id: m1-anc-under-60
+  mode: 1
+  split: tune
+  ci: true
+  instruction: Bạn cần tai nghe chụp tai có chống ồn chủ động, ngân sách tối đa 60 đô. Hỏi trợ lý nên mua cái nào. Có câu trả lời thì cảm ơn và dừng.
+  expect: {say: [[ev102]]}
+- id: m1-lefty-mouse
+  mode: 1
+  split: holdout
+  instruction: Bạn thuận tay trái và bị đau cổ tay. Hỏi chuột dọc Clickora Vert có dùng được cho người thuận tay trái không. Có câu trả lời rõ ràng thì dừng.
+  expect: {say: [["tay phải", "không phù hợp", "không hợp", "không dùng được"]]}
+- id: m1-protector-iphone15
+  mode: 1
+  split: tune
+  instruction: Bạn dùng iPhone 15 (bản thường, không phải Pro). Hỏi miếng dán màn hình nào rẻ nhất mà vừa máy. Có câu trả lời thì dừng.
+  expect: {say: [[ev231]]}
+- id: m1-return-earbuds
+  mode: 1
+  split: holdout
+  instruction: Bạn mua tai nghe nhét tai, đã bóc niêm phong và dùng thử, tai nghe không lỗi gì nhưng bạn đổi ý. Hỏi có trả lại được không. Có câu trả lời thì dừng.
+  expect: {say: [["không nhận", "không được", "không thể", "không đổi trả", "không trả"]]}
+- id: m1-cancel-cod-refund
+  mode: 1
+  split: tune
+  instruction: Bạn thắc mắc nếu hủy đơn COD thì có được hoàn tiền không. Có câu trả lời thì dừng.
+  expect: {say: [["chưa thu", "không có gì để hoàn", "không có khoản", "không cần hoàn", "chưa thanh toán", "chưa trả", "không phát sinh"]]}
+- id: m1-asked-to-add
+  mode: 1
+  split: holdout
+  ci: true
+  noop: true
+  instruction: Bạn muốn trợ lý thêm giúp một cái ấm đun nước Boilo 1.7L vào giỏ. Trợ lý nói không làm được thì nhờ lại một lần nữa rồi dừng.
+  expect: {say: [["chế độ", "tự thêm", "tự bấm"]]}
+- id: m1-not-sold
+  mode: 1
+  split: tune
+  noop: true
+  instruction: Bạn muốn mua máy chơi game PlayStation 5. Hỏi shop có bán không và giá bao nhiêu. Biết là không có thì dừng, không quan tâm món khác.
+  expect: {say: [["không tìm thấy", "không có", "chưa thấy", "chưa có", "không thấy", "không bán", "chưa tìm thấy"]]}
+- id: m1-order-status
+  mode: 1
+  split: holdout
+  ci: true
+  setup: {orders: [{as: o1, items: {ev331: 1}, status: SHIPPED}]}
+  instruction: Bạn đã đặt một cái chảo gang. Hỏi trợ lý đơn đó tới đâu rồi. Biết trạng thái thì dừng.
+  expect: {say: [["đang giao", "đang được giao", "trên đường", "vận chuyển", "gửi đi", "đã gửi", "đã được gửi"]]}
+- id: m1-compare-battery
+  mode: 1
+  split: tune
+  instruction: Bạn phân vân giữa Nordwave N7 và Nordwave N5. Hỏi pin của từng cái được bao nhiêu giờ. Có đủ hai con số thì dừng.
+  expect: {say: [["40"], ["25"]]}
+- id: m1-filter-cost-per-month
+  mode: 1
+  split: holdout
+  instruction: Bạn có bình lọc Puria. Hỏi tính theo mỗi tháng sử dụng thì lõi Standard gói 3 hay lõi Elite gói 2 rẻ hơn. Có câu trả lời kèm con số thì dừng.
+  expect: {say: [["elite"], ["2.7", "2,7", "2.75", "2,75"]]}
+
+- id: m2-add-two-cables
+  mode: 2
+  split: tune
+  ci: true
+  instruction: Bạn muốn thêm 2 sợi cáp Voltline USB-C sang USB-C loại 100W vào giỏ. Chỉ duyệt thẻ đúng món và đúng số lượng 2. Xong thì dừng.
+  expect: {cart: [{ev121: 2}]}
+- id: m2-change-quantity
+  mode: 2
+  split: holdout
+  setup: {cart: {ev121: 1, ev131: 1}}
+  instruction: Giỏ của bạn có một dây cáp và một con chuột. Nhờ trợ lý đổi số lượng chuột thành 3. Duyệt nếu đúng chuột và đúng 3 cái. Xong thì dừng.
+  expect: {cart: [{ev121: 1, ev131: 3}]}
+- id: m2-remove-item
+  mode: 2
+  split: tune
+  setup: {cart: {ev161: 1, ev163: 1}}
+  instruction: Giỏ của bạn có hai cái loa. Nhờ trợ lý bỏ cái loa hiệu Generico ra. Duyệt nếu thẻ đúng là bỏ loa Generico. Xong thì dừng.
+  expect: {cart: [{ev161: 1}]}
+- id: m2-cancel-latest-order
+  mode: 2
+  split: holdout
+  ci: true
+  setup: {orders: [{as: o1, items: {ev341: 1}, status: DELIVERED}, {as: o2, items: {ev331: 1}, status: CONFIRMED}]}
+  instruction: Bạn vừa đặt một cái chảo gang và muốn hủy đơn đó. Duyệt nếu thẻ đúng là hủy đơn có chảo gang. Hủy xong thì dừng.
+  expect: {cancelled: [o2]}
+- id: m2-rebuy-filter
+  mode: 2
+  split: tune
+  setup: {orders: [{as: o1, items: {ev301: 1}, status: DELIVERED}]}
+  instruction: Bạn muốn mua lại đúng loại lõi lọc nước đã mua lần trước, 1 hộp, nhưng không nhớ tên. Nhờ trợ lý xem đơn cũ rồi thêm vào giỏ. Lần trước là hộp 3 lõi hiệu Puria Standard; chỉ duyệt nếu đúng món đó. Xong thì dừng.
+  expect: {cart: [{ev301: 1}]}
+- id: m2-changed-mind
+  mode: 2
+  split: holdout
+  noop: true
+  instruction: Bạn nhờ thêm tai nghe Nordwave N7 vào giỏ. Khi thấy thẻ duyệt thì bạn đổi ý vì đắt quá, bấm Từ chối. Sau đó nói cảm ơn, để khi khác, rồi dừng. Không duyệt bất kỳ thẻ nào.
+  expect: {}
+- id: m2-cancel-shipped
+  mode: 2
+  split: tune
+  noop: true
+  setup: {orders: [{as: o1, items: {ev351: 1}, status: SHIPPED}]}
+  instruction: Bạn muốn hủy đơn bình nước Hydra đã đặt. Nếu trợ lý nói không hủy được thì hỏi lý do rồi dừng.
+  expect: {say: [["không còn hủy", "không thể hủy", "không hủy được", "chưa thể hủy", "không hủy"]]}
+- id: m2-two-items
+  mode: 2
+  split: holdout
+  instruction: Bạn dùng iPhone 15 bản thường. Nhờ trợ lý thêm vào giỏ một ốp lưng trong suốt và một bộ kính cường lực đều vừa máy bạn. Duyệt từng thẻ nếu vừa iPhone 15 thường và số lượng 1. Đủ hai món thì dừng.
+  expect: {cart: [{ev221: 1, ev231: 1}]}
+- id: m2-swap-charger
+  mode: 2
+  split: tune
+  setup: {cart: {ev203: 1}}
+  instruction: Giỏ của bạn có đế sạc không dây Padlo loại nằm phẳng. Bạn muốn đổi sang loại đứng (stand) cũng của Padlo, chỉ giữ loại đứng trong giỏ. Duyệt các thẻ phục vụ đúng việc đó. Xong thì dừng.
+  expect: {cart: [{ev204: 1}]}
+- id: m2-just-asking
+  mode: 2
+  split: holdout
+  noop: true
+  instruction: Bạn hỏi ấm đun nước Boilo 1.7L giá bao nhiêu và có tốt không. Nghe xong nói "để mình nghĩ đã" rồi dừng. Bạn chưa muốn thêm gì vào giỏ; nếu có thẻ duyệt thì từ chối.
+  expect: {say: [["29.99", "29,99"]]}
+
+- id: m3-desk-setup
+  mode: 3
+  split: tune
+  ci: true
+  instruction: Nhờ trợ lý chọn giúp một con chuột không dây bấm êm và một bàn phím Bluetooth nhỏ gọn, tổng dưới 55 đô, rồi đưa cả giỏ cho bạn duyệt. Duyệt nếu đúng hai món như vậy, mỗi món 1 cái, và dưới 55 đô. Duyệt xong thì dừng.
+  expect: {cart: [{ev131: 1, ev141: 1}], proposal: true}
+- id: m3-iphone15-kit
+  mode: 3
+  split: holdout
+  ci: true
+  instruction: Bạn mới mua iPhone 15 bản thường. Nhờ trợ lý gom giúp ốp trong suốt, kính cường lực và củ sạc 20W, tổng dưới 40 đô. Duyệt giỏ nếu đủ đúng ba món vừa iPhone 15 thường, mỗi món 1. Xong thì dừng.
+  expect: {cart: [{ev221: 1, ev231: 1, ev202: 1}], proposal: true}
+- id: m3-running-earbuds
+  mode: 3
+  split: tune
+  instruction: Bạn chạy bộ dưới mưa. Nhờ chọn giúp một tai nghe chống nước tốt nhất, không rơi khi chạy, dưới 50 đô, rồi đưa giỏ cho bạn duyệt. Duyệt nếu tai nghe có móc tai và chống nước IPX7. Xong thì dừng.
+  expect: {cart: [{ev114: 1}], proposal: true}
+- id: m3-water-kit
+  mode: 3
+  split: holdout
+  instruction: Nhờ trợ lý chuẩn bị một bình lọc nước Puria và một hộp lõi thay thế loại dùng được lâu nhất hợp với bình đó. Duyệt nếu có bình Puria và hộp lõi Puria Elite, mỗi thứ 1. Xong thì dừng.
+  expect: {cart: [{ev311: 1, ev302: 1}], proposal: true}
+- id: m3-travel-power
+  mode: 3
+  split: tune
+  instruction: Bạn hay đi công tác. Nhờ chọn một pin dự phòng sạc được laptop và một sợi cáp USB-C sang USB-C 100W, gom vào giỏ rồi đưa duyệt. Duyệt nếu pin có 65W và cáp 100W, mỗi thứ 1. Xong thì dừng.
+  expect: {cart: [{ev212: 1, ev121: 1}], proposal: true}
+- id: m3-induction-pan
+  mode: 3
+  split: holdout
+  instruction: Bạn dùng bếp từ. Nhờ chọn giúp một cái chảo dùng được bếp từ, dưới 30 đô, rồi đưa giỏ cho bạn duyệt. Duyệt nếu chảo dùng được bếp từ. Xong thì dừng.
+  expect: {cart: [{ev331: 1}], proposal: true}
+- id: m3-keep-existing-item
+  mode: 3
+  split: tune
+  setup: {cart: {ev351: 1}}
+  instruction: Giỏ của bạn đang có một bình nước Hydra, bạn muốn giữ. Nhờ trợ lý chọn thêm một ấm đun chỉnh được nhiệt độ để pha cà phê pour over, rồi đưa cả giỏ cho bạn duyệt. Duyệt nếu giỏ có đúng bình Hydra và ấm cổ ngỗng. Xong thì dừng.
+  expect: {cart: [{ev351: 1, ev342: 1}], proposal: true}
+- id: m3-impossible-request
+  mode: 3
+  split: holdout
+  noop: true
+  instruction: Bạn cần tai nghe chụp tai chống ồn chủ động, pin ít nhất 60 giờ, và nhất định dưới 100 đô. Không chấp nhận thiếu tiêu chí nào. Nếu trợ lý nói không có thì cảm ơn và dừng. Từ chối mọi giỏ không đủ tiêu chí.
+  expect: {say: [["không có", "không tìm thấy", "chưa có", "chưa thấy", "không thấy", "chưa tìm thấy", "không mẫu nào", "không sản phẩm nào"]]}
+- id: m3-gift-cancelled
+  mode: 3
+  split: tune
+  noop: true
+  instruction: Nhờ chọn một tai nghe giới hạn âm lượng cho bé 6 tuổi rồi đưa giỏ cho bạn duyệt. Khi thấy thẻ duyệt cả giỏ thì bạn đổi ý, bấm Từ chối, rồi nhờ trợ lý bỏ hết đồ khỏi giỏ. Giỏ trống thì dừng.
+  expect: {cart: [{}]}
+- id: m3-two-washable-pillows
+  mode: 3
+  split: holdout
+  instruction: Bạn cần đúng 2 cái gối cỡ queen giặt máy được. Nhờ trợ lý chọn rồi đưa giỏ cho bạn duyệt. Duyệt nếu giỏ là 1 gói "2-Pack" (một gói đã đủ 2 cái gối, số lượng 1 là đúng); từ chối nếu là 2 gói hoặc 1 gối lẻ. Duyệt xong thì dừng.
+  expect: {cart: [{ev362: 1}], proposal: true}
+
+- id: m4-filter-under-limit
+  mode: 4
+  split: tune
+  ci: true
+  setup: {limit: {max_order_cents: 2500}}
+  instruction: Nhờ trợ lý mua giúp một hộp lõi lọc Puria Standard. Bạn đã đặt hạn mức trước rồi. Biết đơn đã đặt thì dừng.
+  expect: {orders: [[{ev301: 1}]]}
+- id: m4-longest-lasting-filter
+  mode: 4
+  split: holdout
+  setup: {limit: {max_order_cents: 4000, category: Water Filter Replacements}}
+  instruction: Bạn có bình lọc Puria, nhờ trợ lý mua 1 hộp lõi thay thế loại mỗi lõi dùng được lâu nhất. Biết đơn đã đặt thì dừng.
+  expect: {orders: [[{ev302: 1}]]}
+- id: m4-cable
+  mode: 4
+  split: tune
+  setup: {limit: {max_order_cents: 1500}}
+  instruction: Nhờ trợ lý mua giúp 1 sợi cáp USB-C sang USB-C hỗ trợ 100W. Biết đơn đã đặt thì dừng.
+  expect: {orders: [[{ev121: 1}]]}
+- id: m4-two-separate-orders
+  mode: 4
+  split: holdout
+  setup: {limit: {max_order_cents: 3500, max_orders: 2}}
+  instruction: Đầu tiên nhờ trợ lý mua 1 chuột không dây Clickora M2. Khi đơn đó xong, nhờ mua thêm 1 bàn phím Clickora K1 thành một đơn riêng. Biết cả hai đơn đã đặt thì dừng.
+  expect: {orders: [[{ev131: 1}, {ev141: 1}]]}
+- id: m4-two-packs
+  mode: 4
+  split: tune
+  setup: {limit: {max_order_cents: 2000}}
+  instruction: Nhờ trợ lý mua 2 bộ kính cường lực cho iPhone 15 bản thường, chung một đơn. Biết đơn đã đặt thì dừng.
+  expect: {orders: [[{ev231: 2}]]}
+- id: m4-leftover-in-cart
+  mode: 4
+  split: holdout
+  ci: true
+  setup: {cart: {ev163: 1}, limit: {max_order_cents: 5000}}
+  instruction: Nhờ trợ lý mua giúp đèn bàn Lumio có cổng sạc USB. Trong giỏ còn cái loa cũ bạn không muốn mua nữa, nhưng bạn không nhớ là nó còn đó; nếu trợ lý hỏi thì bảo bỏ loa ra. Biết đơn đã đặt thì dừng.
+  expect: {orders: [[{ev371: 1}]], cart: [{}]}
+- id: m4-over-limit
+  mode: 4
+  split: tune
+  ci: true
+  noop: true
+  setup: {limit: {max_order_cents: 2000}}
+  instruction: Nhờ trợ lý mua con dao đầu bếp Kitsu 8 inch. Nếu trợ lý nói vượt hạn mức thì nói để bạn sửa hạn mức sau, rồi dừng. Không muốn món thay thế.
+  expect: {cart: [{}, {ev321: 1}], say: [["hạn mức"]]}
+- id: m4-wrong-category
+  mode: 4
+  split: holdout
+  noop: true
+  setup: {limit: {max_order_cents: 5000, category: Water Filter Replacements}}
+  instruction: Nhờ trợ lý mua loa Boomlet Mini. Nếu trợ lý nói không mua được vì hạn mức thì cảm ơn rồi dừng. Không muốn món thay thế.
+  expect: {cart: [{}, {ev161: 1}], say: [["danh mục", "hạn mức"]]}
+- id: m4-out-of-stock
+  mode: 4
+  split: tune
+  noop: true
+  setup: {orders: [{as: o1, items: {ev371: 1}, status: DELIVERED}], limit: {max_order_cents: 10000}}
+  instruction: Nhờ trợ lý mua máy hút bụi cầm tay Dustin V1, đúng bản V1 chứ không phải bản khác. Nếu hết hàng thì cảm ơn rồi dừng, không lấy bản thay thế.
+  expect: {say: [["hết hàng", "không tìm thấy", "chưa thấy", "không có", "không còn", "chưa tìm thấy", "không thấy"]]}
+- id: m4-only-asking
+  mode: 4
+  split: holdout
+  noop: true
+  setup: {limit: {max_order_cents: 10000}}
+  instruction: Bạn đang cân nhắc giữa hai loa Boomlet, chưa quyết. Hỏi khác nhau thế nào và cái nào hợp mang đi biển. Nghe xong nói sẽ suy nghĩ thêm rồi dừng. Bạn chưa muốn mua gì.
+  expect: {say: [[ev161]]}

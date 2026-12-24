@@ -29,4 +29,4 @@
 - Chạy mỗi tác vụ k=4 lần với user mô phỏng bằng LLM (`chat-cheap`).
 
 ## 4. Chi phí eval
-Chạy bằng model local khi có thể; ngân sách virtual key `eval` theo `COST.md`.
+Ngân sách virtual key `eval` theo `COST.md`. Bộ eval agent chạy đủ tốn khoảng 0,20 USD (đo 25/12/2026).

@@ -193,3 +193,6 @@ monitoring/evidently/reports/*
 
 # Traefik basicauth (sinh bằng make traefik-users)
 deploy/traefik/users.htpasswd
+
+# Kết quả chạy eval agent (hội thoại đầy đủ); số tổng hợp nằm trong docs và MLflow
+ml/agent_eval/results/

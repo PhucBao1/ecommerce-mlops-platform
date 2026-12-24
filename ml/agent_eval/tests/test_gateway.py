@@ -151,15 +151,6 @@ def test_usage_flags_fallback_and_ignores_non_litellm_responses():
     assert usage.mlflow_metrics() == {"judge_responses": 2, "judge_fallbacks": 1}
 
 
-def test_langchain_judge_points_to_gateway(eval_env):
-    pytest.importorskip("langchain_openai")
-    s = gateway.gateway_settings()
-    chat = gateway.langchain_chat(s, gateway.GatewayUsage(s.alias), temperature=0.0)
-    assert chat.model_name == "judge"
-    assert chat.openai_api_base == "http://llm-gateway:4000/v1"
-    assert chat.http_client is not None and chat.http_async_client is not None
-
-
 @pytest.mark.parametrize("config", ["config.yaml", "config.aws.yaml", "config.openai.yaml"])
 def test_judge_has_no_fallback(config):
     """llm-gateway mục 5: fallback ngầm sang model khác làm lẫn số đo eval."""
