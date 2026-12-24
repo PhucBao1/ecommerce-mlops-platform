@@ -15,7 +15,7 @@ from ecom_common.problems import ProblemError
 from ecom_common.redis_client import get_redis
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query
 from prometheus_client import Counter, Histogram
-from sqlalchemy import select
+from sqlalchemy import Row, select
 from sqlalchemy.orm import Session
 
 from search import events
@@ -68,7 +68,12 @@ def _cached_rank(session: Session, query: ParsedQuery, filters: Filters, ranker:
     return ids
 
 
-def _facets(docs: list[Doc]) -> Facets:
+# Chỉ cột trang kết quả cần: `attrs_text` dài tới 4.000 ký tự mỗi sản phẩm
+CARD = (Doc.product_id, Doc.variant_id, Doc.title, Doc.brand, Doc.category_ids, Doc.category_path, Doc.price_cents,
+        Doc.thumbnail_url, Doc.rating_avg, Doc.rating_count, Doc.in_stock)
+
+
+def _facets(docs: list[Row]) -> Facets:
     brands = Tally(d.brand for d in docs if d.brand)
     categories = Tally((d.category_ids[-1], d.category_path.split(" > ")[-1]) for d in docs)
     return Facets(
@@ -112,7 +117,7 @@ def search(
 
     ids = _cached_rank(session, query, filters, ranker)
     position = {p: i for i, p in enumerate(ids)}
-    docs = sorted(session.scalars(select(Doc).where(Doc.product_id.in_(ids), Doc.status == "ACTIVE")),
+    docs = sorted(session.execute(select(*CARD).where(Doc.product_id.in_(ids), Doc.status == "ACTIVE")),
                   key=lambda d: position[d.product_id])
     if sort != "relevance":
         # Sắp lại trong nhóm liên quan nhất, để "giá thấp nhất" không đẩy hàng lạc đề lên đầu

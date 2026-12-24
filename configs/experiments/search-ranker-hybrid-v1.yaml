@@ -1,6 +1,7 @@
 id: search-ranker-hybrid-v1
 hypothesis: Hybrid RRF tăng tỉ lệ tìm kiếm thành công so với chỉ từ khóa
-status: running
+status: stopped  # vượt guardrail độ trễ (+34%); tiếp ở v2
+stopped_at: "2026-12-24T14:11:00Z"
 unit: anonymous_id
 salt: "cad02a1b3ffd7f7a"
 allocation: {control: 50, treatment: 50}

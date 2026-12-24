@@ -137,6 +137,19 @@ def test_pipeline_counts_units_not_impressions(spark):
     assert r["usable"] and any("14 ngày" in w for w in r["warnings"])
 
 
+def test_stopped_experiment_ignores_later_events(spark):
+    log = Log()
+    for unit, variant in (("a", "control"), ("b", "control"), ("c", "treatment"), ("d", "treatment")):
+        visit(log, unit, variant)
+        log.add("search.query.served", unit, 600, search_request_id=f"late-{unit}", total=5, offset=0, latency_ms=900)
+    latency = CONFIG | {"metrics": {"primary": "search_latency_ms"}}
+    stopped_at = spark.sql(f"SELECT CAST(TIMESTAMP '{T0 + timedelta(seconds=300)}' AS string)").first()[0]
+    [r] = run(spark, log.frame(spark), [latency | {"stopped_at": stopped_at}], simulated=True)
+    assert r["metrics"][0]["control"] == 20
+    [r] = run(spark, log.frame(spark), [latency], simulated=True)
+    assert r["metrics"][0]["control"] == 460
+
+
 def test_srm_marks_unusable(spark):
     log = Log()
     for i in range(60):

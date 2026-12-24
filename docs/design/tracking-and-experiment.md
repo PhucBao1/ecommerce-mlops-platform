@@ -41,7 +41,7 @@ Người dùng cuối không thấy. Ops (lát 4) xem trang kết quả, trong �
 ```yaml
 id: search-ranker-hybrid-v1
 hypothesis: Hybrid RRF tăng tỉ lệ tìm kiếm thành công so với chỉ từ khóa
-status: running          # hoặc stopped
+status: running          # hoặc stopped, kèm stopped_at: phân tích bỏ mọi event từ lúc đó
 unit: anonymous_id       # hoặc user_id, session_id
 salt: 7f3a…              # sinh ngẫu nhiên, riêng mỗi thí nghiệm
 allocation: {control: 50, treatment: 50}
@@ -63,7 +63,7 @@ min_duration_days: 14
 - Thư viện `ecom_common.experiments` tính cục bộ được (không cần gọi mạng) cho service nóng như search/recsys; cấu hình đồng bộ từ experiment service.
 - **Đã cài ở lát 0 (US-0.9 AC2):** `ecom_common.experiments` — `assign(exp, unit_id)`, `assignments(exps, units, surface)`, `load_experiments(dir)`. Chọn biến thể bằng một bucket băm riêng (`salt + ":variant"`) để giảm `traffic_pct` không đổi tỉ lệ giữa các biến thể. Nạp cấu hình bỏ file bắt đầu bằng `_` (`_example.yaml`), trùng `id`/`salt` → lỗi; `salt` phải để trong ngoặc kép (YAML đọc salt toàn số thành int — gặp khi làm). Test: cùng user ra cùng biến thể; hai thí nghiệm khác salt qua kiểm chi-bình-phương 2×2 trên 20.000 user. Lát 1 thêm đơn vị `anonymous_id`, `params` theo biến thể, `status` và `choose()`.
 - **Service `experiment`** (không có DB): `GET /v1/assignments`, `GET /v1/experiments`, `GET /v1/experiments/{id}/results`. Kết quả đặt `usable` và `warnings` trước mọi con số.
-- **Đang chạy:** `search-ranker-hybrid-v1` (từ khóa ↔ hybrid), `home-diversity-v1` (4 ↔ 2 sản phẩm mỗi danh mục ở trang chủ). Request không có cookie khách dùng mặc định và không vào thí nghiệm.
+- **Đang chạy:** `search-ranker-hybrid-v3` (từ khóa ↔ hybrid; v1, v2 đã dừng, xem [kết quả](../operations/launches/slice-1.md)), `home-diversity-v1` (4 ↔ 2 sản phẩm mỗi danh mục ở trang chủ). Request không có cookie khách dùng mặc định và không vào thí nghiệm.
 - **Exposure:** service log `experiment.exposure.logged.v1` **tại thời điểm biến thể thực sự ảnh hưởng tới thứ người dùng thấy** (search trả kết quả theo ranker biến thể), không phải lúc gán nhóm. Phân tích chỉ tính user đã exposure.
 
 ### 4.4 Phân tích (job hằng ngày `experiment_results`, Spark + Python)

@@ -1,0 +1,20 @@
+# Như v1, cùng ngưỡng guardrail: v1 vượt ngưỡng độ trễ, code đã đổi nên không trộn số liệu hai bản
+id: search-ranker-hybrid-v2
+hypothesis: Hybrid RRF tăng tỉ lệ tìm kiếm thành công so với chỉ từ khóa, sau khi hai nhánh chạy song song
+status: stopped  # độ trễ +18,6% (KTC 15,0–22,2): chưa kết luận được; tiếp ở v3
+stopped_at: "2026-12-24T14:20:00Z"
+unit: anonymous_id
+salt: "8bb1256ff6f953a"
+allocation: {control: 50, treatment: 50}
+traffic_pct: 100
+surfaces: [storefront.search]
+params:
+  control: {ranker: keyword-v1}
+  treatment: {ranker: hybrid-v1}
+metrics:
+  primary: search_success_rate
+  secondary: [zero_result_rate, search_ctr_at_10]
+  guardrails: {order_conversion: -1%, search_latency_ms: +20%}
+decision_rule: ship nếu primary tăng có ý nghĩa và không guardrail nào xấu đi quá ngưỡng
+start: 2026-12-24
+min_duration_days: 14

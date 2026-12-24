@@ -1,0 +1,19 @@
+# Như v1 và v2, cùng ngưỡng guardrail; code đổi nên không trộn số liệu các bản
+id: search-ranker-hybrid-v3
+hypothesis: Hybrid RRF tăng tỉ lệ tìm kiếm thành công so với chỉ từ khóa, sau khi hai nhánh chạy song song và vector của câu tìm được giữ lại
+status: running
+unit: anonymous_id
+salt: "c7fb276455157415"
+allocation: {control: 50, treatment: 50}
+traffic_pct: 100
+surfaces: [storefront.search]
+params:
+  control: {ranker: keyword-v1}
+  treatment: {ranker: hybrid-v1}
+metrics:
+  primary: search_success_rate
+  secondary: [zero_result_rate, search_ctr_at_10]
+  guardrails: {order_conversion: -1%, search_latency_ms: +20%}
+decision_rule: ship nếu primary tăng có ý nghĩa và không guardrail nào xấu đi quá ngưỡng
+start: 2026-12-24
+min_duration_days: 14

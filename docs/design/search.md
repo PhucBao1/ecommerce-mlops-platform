@@ -35,6 +35,7 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [catalog](catalog.md), [ADR
 3. **Truy xuất hai nhánh** (cùng bộ lọc `in_stock`, giá, danh mục):
    - Từ khóa, top 100: sản phẩm khớp **đủ** mọi từ trên `tsv` đứng trước, còn chỗ thì thêm sản phẩm khớp một phần trên `head_tsv`; trong mỗi nhóm xếp theo `ts_rank`. Chấm khớp một phần trên toàn văn mất ~70 ms, trên `head_tsv` ~5 ms.
    - Vector: top 100 theo khoảng cách cosine (chỉ mục HNSW), bỏ sản phẩm có độ giống < 0,83. Truy vấn vô nghĩa cao nhất 0,82, truy vấn thật thấp nhất 0,834 (đo trên 20.000 sản phẩm).
+   - **Hai nhánh chạy song song.** Nhánh vector có luồng và nhóm kết nối riêng: lấy kết nối thứ hai từ nhóm chung thì lúc đông các request chờ lẫn nhau tới khi hết giờ. Vector của câu tìm giữ trong bộ nhớ (4.096 câu), nên đổi bộ lọc không phải tính lại.
 4. **Gộp bằng Reciprocal Rank Fusion:** điểm = Σ w/(k + hạng), **k = 20, vector có trọng số 2** (chọn bằng đo, mục 5). Truy vấn có mã model ("wh-1000xm4") thì vector chỉ có trọng số 0,3 để khớp chữ quyết định. Hybrid search trong Postgres gồm tsvector + pgvector gộp bằng RRF là mẫu chuẩn được nhiều nhà cung cấp mô tả ([Supabase](https://supabase.com/docs/guides/ai/hybrid-search) 📘, [DigitalOcean](https://docs.digitalocean.com/products/vector-databases/postgresql/how-to/use-hybrid-search/) 📘); DigitalOcean khuyên giữ hằng số 60 trừ khi đã đo được giá trị tốt hơn trên dữ liệu của mình.
 5. **Xếp hạng lại (lát 1 đơn giản):** cộng nhẹ theo `popularity` và còn hàng; LTR (XGBoost đã có trong recsys) là ranker v2 thử qua A/B.
 6. Trả `search_request_id`, `ranker_version`; phát `search.query.served.v1` (truy vấn, top 20 ID, ranker, thời gian).
@@ -64,12 +65,13 @@ Biến thể ranker lấy từ experiment service theo `user_id`/`session_id`.
 - US-1.1 AC1: hybrid hơn từ khóa 0,039 trên nửa giữ lại (KTC 95% 0,003–0,077, lấy mẫu lại theo ý định). Hybrid **không** hơn vector trên nửa giữ lại; lý do giữ nhánh từ khóa là mã model.
 - US-1.1 AC2: top 10 trùng trung bình 96%; 83/87 ý định đạt ≥ 80%.
 - US-1.1 AC3: 288/300 truy vấn "brand + mã model" lấy từ tiêu đề có sản phẩm mang mã đó trong top 3 (96%).
-- US-1.1 AC4: 1.000 truy vấn khác nhau, 8 luồng, máy dev: p50 151 ms, p95 222 ms, p99 260 ms (`tools/loadtest/search.py`).
+- US-1.1 AC4: 1.000 truy vấn khác nhau, 8 luồng, máy dev: p50 151 ms, p95 222 ms, p99 260 ms (`tools/loadtest/search.py`). Sau khi cho hai nhánh chạy song song: xem mục 6.
 - Với 2.000 sản phẩm hybrid không hơn từ khóa (0,775 so với 0,776): catalog nhỏ thì bộ truy vấn này không phân biệt được ranker.
 - Yếu nhất: "miếng lót chuột", "máy lọc không khí", "máy pha cà phê", "insulated tumbler". Cần người xem lại nhãn trước khi chỉnh tiếp.
 
 ## 6. Vận hành (lớp 4)
 - SLO: < 300 ms ở 99% request. Đo riêng độ trễ hai nhánh; runbook RB-05.
+- Giảm độ trễ hybrid 24/12/2026: chạy song song hai nhánh, giữ lại vector của câu tìm, bỏ lượt đọc riêng cho độ phổ biến và tồn kho, không tải đoạn mô tả dài. Thứ hạng giống hệt bản trước trên 2.592 phép so (432 câu tìm, ba ranker, có và không lọc còn hàng). p99 với `tools/loadtest/search.py` cùng buổi: trước 384 và 240 ms, sau 328, 190 và 233 ms; lần đầu của mỗi nhóm là lúc máy còn bận hoặc vừa bật lại container, và đều vượt 300 ms. Phần chậm thêm so với từ khóa còn 13,7% trong A/B, trước đó 34%.
 - Cache kết quả theo (truy vấn chuẩn hóa, bộ lọc, ranker) 60 s.
 - Reindex toàn bộ: dừng `search-worker`, đặt offset của group `search-index` về `earliest`, xóa `processed_events` của group rồi chạy lại. ~35 sản phẩm/giây trên máy dev (20.000 sản phẩm khoảng 10 phút). Đổi model embedding cần bảng mới rồi đổi tên; chưa làm.
 
