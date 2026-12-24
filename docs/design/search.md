@@ -1,7 +1,7 @@
 # Design doc: search
 
 Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 1 · Service: search
-Liên quan: [PRD lát 1](../product/prd/slice-1.md), [catalog](catalog.md), [tracking-and-experiment](tracking-and-experiment.md), [EVAL_PLAN](../quality/EVAL_PLAN.md), [PRODUCT_RESEARCH mục A](../../PRODUCT_RESEARCH.md), [SLO](../operations/slo/SLO.md)
+Liên quan: [PRD lát 1](../product/prd/slice-1.md), [catalog](catalog.md), [ADR-0015](../architecture/adr/0015-english-product-content.md), [tracking-and-experiment](tracking-and-experiment.md), [EVAL_PLAN](../quality/EVAL_PLAN.md), [PRODUCT_RESEARCH mục A](../../PRODUCT_RESEARCH.md), [SLO](../operations/slo/SLO.md)
 
 ## 1. Bối cảnh và phạm vi
 - Hiện tại: agent tìm sản phẩm bằng RAG vector (Qdrant/FAISS) trên parquet; không có ô tìm kiếm cho người mua.
@@ -17,22 +17,23 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [catalog](catalog.md), [tra
 
 ## 4. Kỹ thuật (lớp 2)
 
-### 4.1 Chỉ mục (`search_db`, Postgres + pgvector + unaccent + pg_trgm)
-`search_documents(product_id, title_vi, title_en, brand, category_path, attrs_text, price_cents, in_stock, popularity, tsv_accent tsvector, tsv_plain tsvector, tsv_en tsvector, embedding vector(d), version)`.
-- Văn bản tiếng Việt là **bản dịch máy** (data-foundation 4.2): lỗi dịch làm giảm khớp từ khóa → giữ thêm `tsv_en` (cấu hình `english`) trên tiêu đề gốc để khớp tên model/brand/thông số và truy vấn gõ tiếng Anh (người Việt hay gõ "tai nghe bluetooth noise cancelling"). Mã model và số được giữ nguyên khi dịch nên khớp được ở cả hai.
+### 4.1 Chỉ mục (`search_db`, Postgres + pgvector + pg_trgm)
+`search_documents(product_id, title, brand, category_id, category_path, attrs_text, price_cents, in_stock, popularity, tsv tsvector, embedding vector(384), version)`.
+- Nội dung tiếng Anh (ADR-0015): `tsv` dùng cấu hình `english`, trọng số A = tiêu đề, B = brand + danh mục, C = tính năng/thuộc tính.
 - Cập nhật bằng consumer `catalog.product.upserted.v1` (bỏ event có `version` cũ hơn) và event tồn kho (`in_stock`).
-- `embedding`: cùng mô hình tiếng Việt agent đang dùng (`dangvantuan/vietnamese-embedding`) để dùng chung với RAG; *số chiều kiểm khi làm*.
+- `embedding`: model câu **đa ngôn ngữ** để truy vấn tiếng Việt và sản phẩm tiếng Anh nằm chung không gian: `intfloat/multilingual-e5-small` (384 chiều), tiền tố `query: ` / `passage: `. Model tiếng Việt agent đang dùng không hợp với văn bản tiếng Anh; agent chuyển sang API search ở lát 2.
 
-### 4.2 Tiếng Việt trong full-text search
-- Postgres không có cấu hình FTS tiếng Việt sẵn; cách phổ biến là cấu hình dựa trên `simple` kèm từ điển `unaccent` ([ví dụ](https://hashnode-hub.vercel.app/posts/673ff1a9402eafe56a53f2bb) 📙). Theo [tài liệu Postgres](https://www.postgresql.org/docs/current/unaccent.html) 📗, `unaccent` là từ điển lọc bỏ dấu, đầu ra được chuyển tiếp sang từ điển sau → tìm kiếm không phân biệt dấu.
-- **Rủi ro riêng của tiếng Việt:** bỏ dấu gộp các từ khác nghĩa ("bàn" / "bán", "đồng hồ" / "dong ho"). Vì vậy lưu **hai** tsvector: `tsv_accent` (cấu hình `simple`, giữ dấu) và `tsv_plain` (`simple` + `unaccent`). Truy vấn có dấu → khớp `tsv_accent` được trọng số cao hơn; truy vấn không dấu → dùng `tsv_plain`.
-- Từ tiếng Việt nhiều âm tiết, tokenizer tách theo âm tiết → dùng `phraseto_tsquery` cho cụm 2–3 âm tiết để "điện thoại" không khớp lẻ "điện" + "thoại" ở hai chỗ khác nhau. *Ý kiến của tôi, cần đo bằng bộ đánh giá.*
+### 4.2 Truy vấn tiếng Việt trên nội dung tiếng Anh
+- **Từ điển Việt → Anh** `configs/search/vi_en_terms.yaml` (danh mục, loại sản phẩm, thuộc tính hay gặp): khóa lưu dạng **đã bỏ dấu**, khớp cụm dài nhất trước. "tai nghe chống ồn" và "tai nghe chong on" vì vậy ra cùng từ khóa tiếng Anh.
+- Bỏ dấu có thể gộp hai từ khác nghĩa ("bàn" / "bán"): khi truy vấn có dấu thì đối chiếu dạng có dấu trước, truy vấn không dấu lấy nghĩa mua sắm.
+- Phần không có trong từ điển giữ nguyên (tên model, brand, tiếng Anh) và dựa thêm vào nhánh vector.
+- Nhánh vector nhận truy vấn gốc nối với phần đã dịch, để truy vấn không dấu không bị yếu.
 
 ### 4.3 Luồng truy vấn
 1. **Chuẩn hóa:** Unicode NFC, chữ thường, gộp khoảng trắng.
-2. **Hiểu truy vấn (luật):** tách ràng buộc giá bằng USD ("dưới $50", "dưới 50 đô", "50 usd", "50$", "under 50", "từ 20 đến 40 đô") → cent; số đứng một mình không có đơn vị tiền thì **không** coi là giá ("sạc 65W", "iPhone 15"), brand (từ điển brand trong catalog), danh mục (từ điển từ khóa → `category_id`). Phần còn lại là truy vấn chữ.
+2. **Hiểu truy vấn (luật):** tách ràng buộc giá bằng USD ("dưới $50", "dưới 50 đô", "50 usd", "50$", "under 50", "từ 20 đến 40 đô") → cent; số đứng một mình không có đơn vị tiền thì **không** coi là giá ("sạc 65W", "iPhone 15"), brand (từ điển brand trong catalog), từ khóa Việt → Anh (4.2). Phần còn lại là truy vấn chữ.
 3. **Truy xuất hai nhánh** (cùng bộ lọc `in_stock`, giá, danh mục):
-   - Từ khóa: top 100 theo `ts_rank_cd` trên `tsv_accent`/`tsv_plain`.
+   - Từ khóa: top 100 theo `ts_rank_cd` trên `tsv`, truy vấn là phần đã dịch sang tiếng Anh.
    - Vector: top 100 theo khoảng cách cosine (chỉ mục HNSW).
 4. **Gộp bằng Reciprocal Rank Fusion:** điểm = Σ 1/(k + hạng), k = 60. Hybrid search trong Postgres gồm tsvector + pgvector gộp bằng RRF là mẫu chuẩn được nhiều nhà cung cấp mô tả ([Supabase](https://supabase.com/docs/guides/ai/hybrid-search) 📘, [DigitalOcean](https://docs.digitalocean.com/products/vector-databases/postgresql/how-to/use-hybrid-search/) 📘); DigitalOcean khuyên giữ hằng số 60 trừ khi đã đo được giá trị tốt hơn trên dữ liệu của mình.
 5. **Xếp hạng lại (lát 1 đơn giản):** cộng nhẹ theo `popularity` và còn hàng; LTR (XGBoost đã có trong recsys) là ranker v2 thử qua A/B.
@@ -48,7 +49,7 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [catalog](catalog.md), [tra
 Biến thể ranker lấy từ experiment service theo `user_id`/`session_id`.
 
 ## 5. ML/AI (lớp 3)
-- Bộ đánh giá: 200 truy vấn **tiếng Việt** gán nhãn tay (độ liên quan 0–3) trên catalog 20.000 sản phẩm + truy vấn suy ra từ click mô phỏng; chỉ số NDCG@10, Recall@50, tỉ lệ không có kết quả (EVAL_PLAN). Báo riêng nhóm truy vấn có lỗi do bản dịch (gán nhãn khi chấm).
+- Bộ đánh giá: 200 truy vấn (tiếng Việt có dấu, không dấu, tiếng Anh) gán nhãn độ liên quan 0–3 + truy vấn suy ra từ click mô phỏng; chỉ số NDCG@10, Recall@50, tỉ lệ không có kết quả (EVAL_PLAN). Báo riêng từng nhóm ngôn ngữ. Nhãn nháp do Claude chấm, ghi `labeler: machine`; chỉ kết luận AC sau khi chủ dự án duyệt.
 - So sánh offline: chỉ-từ-khóa vs chỉ-vector vs hybrid. Ranker mới lên online qua **interleaving** trước, rồi A/B (tracking-and-experiment).
 
 ## 6. Vận hành (lớp 4)
@@ -61,11 +62,12 @@ Biến thể ranker lấy từ experiment service theo `user_id`/`session_id`.
 - Giới hạn độ dài truy vấn (200 ký tự), rate limit ở Traefik.
 
 ## 8. Phương án đã cân nhắc
-- OpenSearch: tiếng Việt tốt hơn với plugin phân tích, nhưng thêm một hệ nặng; xem lại nếu NDCG không đạt.
+- OpenSearch: thêm một hệ nặng phải vận hành; xem lại nếu NDCG không đạt.
+- Dịch truy vấn bằng model (Opus-MT): để dự phòng nếu từ điển + vector không đạt US-1.1 AC2; thêm độ trễ cho mỗi truy vấn.
 - Chỉ vector (như agent hiện tại): yếu với tên model/mã sản phẩm chính xác ("iPhone 15 Pro Max 256GB") — đây là lý do chính để làm hybrid.
 
 ## 9. Câu hỏi mở
-- Tách từ tiếng Việt (word segmentation) trước khi index có cải thiện đáng kể không? Đo ở vòng tối ưu sau.
+- Từ điển phủ bao nhiêu truy vấn thật? Đo bằng log truy vấn không khớp từ nào.
 
 ## 10. Nguồn
-[PostgreSQL — unaccent](https://www.postgresql.org/docs/current/unaccent.html) 📗 · [Supabase — Hybrid search](https://supabase.com/docs/guides/ai/hybrid-search) 📘 · [DigitalOcean — Hybrid search](https://docs.digitalocean.com/products/vector-databases/postgresql/how-to/use-hybrid-search/) 📘 · [Vietnamese FTS on PostgreSQL](https://hashnode-hub.vercel.app/posts/673ff1a9402eafe56a53f2bb) 📙 · Code: `agent_api/rag.py`, `agent_api/tools.py`.
+[Supabase — Hybrid search](https://supabase.com/docs/guides/ai/hybrid-search) 📘 · [DigitalOcean — Hybrid search](https://docs.digitalocean.com/products/vector-databases/postgresql/how-to/use-hybrid-search/) 📘 · Code: `agent_api/rag.py`, `agent_api/tools.py`.

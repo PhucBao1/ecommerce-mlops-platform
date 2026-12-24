@@ -15,7 +15,7 @@ Refactor theo REFACTOR_PLAN; `ecom_common`, `ecom_events`; Compose profile; Trae
 
 ## Lát cắt 1 — Mua hàng cơ bản
 **PRD:** [slice-1](prd/slice-1.md)
-Catalog (tập con 20.000 sản phẩm Amazon Reviews 2023 dịch tiếng Việt, ADR-0012; hành vi phiên REES46), search hybrid, giỏ, checkout saga, payment-sim, review, recsys đặt trên trang, tracking + experiment.
+Catalog (tập con tới 20.000 sản phẩm Amazon Reviews 2023, nội dung tiếng Anh, ADR-0012/0015; hành vi phiên REES46), search hybrid, giỏ, checkout saga, payment-sim, review, recsys đặt trên trang, tracking + experiment.
 **Service:** catalog, search, cart-order, payment-sim, review, tracking-ingest, experiment, recsys, nlp. **Design doc:** `data-foundation`, `catalog`, `search`, `checkout-saga`, `payment-sim`, `review`, `tracking-and-experiment`, `recsys-v2`, `storefront-ui`.
 **Xong khi:** mua được một đơn từ tìm kiếm tới xác nhận; A/B ranker chạy có kiểm SRM.
 

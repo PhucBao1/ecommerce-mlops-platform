@@ -51,7 +51,7 @@ Tên thư mục Python dùng gạch dưới (`cart_order`), tên service/contain
 | 5 | Python 3.10 | Giữ; ghi rõ trong getting-started | Tránh đổi hai thứ cùng lúc |
 | 6 | Không có `frontend/` | Thêm; CI riêng | ADR-0010 |
 | 7 | `src/crawler/` (Scrapy Tiki), DAG `tiki_crawl`, `scripts/crawl_tiki_policies.py`, model dbt `stg_products`/`stg_comments` dựa trên Tiki | **Gỡ** — đã xóa crawler, `Dockerfile.crawler`, script crawl chính sách (13/12/2026, PR riêng trước GĐ2); khối crawl chết trong DAG gỡ ở GĐ0. **Còn:** model dbt `stg_products`/`stg_comments` (thay khi làm data-foundation), dữ liệu Tiki trong lakehouse | ADR-0012 bỏ Tiki; nợ T7 |
-| 8 | `pipelines/` chưa có nguồn Amazon/ViSpamReviews | Thêm `pipelines/ingest/{amazon,rees46,vispam}`, `pipelines/translate/` | data-foundation |
+| 8 | `pipelines/` chưa có nguồn Amazon/ViSpamReviews | Thêm `pipelines/ingest/{amazon,rees46,vispam}` | data-foundation |
 
 ### 4.3 Thứ tự PR trong lát 0
 1. GĐ0 REFACTOR_PLAN (dọn dẹp, sửa 2 bug đường dẫn, Makefile tối thiểu)
