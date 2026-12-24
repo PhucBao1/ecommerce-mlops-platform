@@ -1,7 +1,7 @@
 # Chi phí (Cost / FinOps)
 
 > Trạng thái: Draft · Ngày: 12/12/2026
-> Chính sách của chủ dự án: chỉ bật cloud khi chạy demo; gọi API LLM để thử trước, chuyển local sau. **Các con số dưới là ngân sách tự đặt, không phải báo giá** — giá thực tế lấy từ trang giá nhà cung cấp lúc dùng.
+> Chính sách của chủ dự án: chỉ bật cloud khi chạy demo; gọi API LLM để thử trước, chuyển local sau; lát 2 chỉ dùng GPT-6 Luna. **Các con số dưới là ngân sách tự đặt, không phải báo giá** — giá thực tế lấy từ trang giá nhà cung cấp lúc dùng.
 
 ## 1. Nguyên tắc
 - Mọi tài nguyên cloud có tag `project=ecom-mlops`, `slice=<n>`; bật AWS Budgets cảnh báo.
@@ -16,7 +16,7 @@
 | agent-seller | 3 USD | 1mo | |
 | data-agent | 3 USD | 1mo | |
 | enrichment-jobs | 5 USD | 1mo | Chạy batch nhỏ, mẫu trước |
-| eval | 5 USD | 1mo | Ưu tiên model local |
+| eval | 5 USD | 1mo | Chạy đủ bộ tác vụ agent ước khoảng 1 USD với GPT-6 Luna (chưa đo) |
 
 ## 3. Đo
 - Chi phí LLM mỗi phiên agent, mỗi tác vụ eval, mỗi 1.000 sản phẩm enrichment → dashboard Grafana.

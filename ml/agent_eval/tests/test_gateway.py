@@ -160,7 +160,7 @@ def test_langchain_judge_points_to_gateway(eval_env):
     assert chat.http_client is not None and chat.http_async_client is not None
 
 
-@pytest.mark.parametrize("config", ["config.yaml", "config.aws.yaml"])
+@pytest.mark.parametrize("config", ["config.yaml", "config.aws.yaml", "config.openai.yaml"])
 def test_judge_has_no_fallback(config):
     """llm-gateway mục 5: fallback ngầm sang model khác làm lẫn số đo eval."""
     cfg = yaml.safe_load((REPO_ROOT / "deploy/llm-gateway" / config).read_text())
