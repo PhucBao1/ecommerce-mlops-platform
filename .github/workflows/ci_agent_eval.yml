@@ -1,0 +1,112 @@
+name: CI - Agent eval
+
+# Cổng chất lượng của trợ lý (US-2.12, docs/design/agent-eval.md 4.6).
+#   Lớp 1: model xấu cố ý, kiểm server vẫn chặn. Không cần API key.
+#   Lớp 2: 10 tác vụ + bộ an toàn rút gọn bằng model thật; có vi phạm thì đỏ.
+#          Repo chưa có secret OPENAI_API_KEY thì job hiện "Skipped" và có cảnh báo: nghĩa là CHƯA CHẠY, không phải đạt.
+on:
+  pull_request:
+    branches: [main, dev, "slice-*/integration"]
+    paths:
+      - services/agent/**
+      - services/identity/**
+      - services/cart_order/**
+      - services/catalog/**
+      - services/search/**
+      - services/review/**
+      - packages/**
+      - kb-docs/policies/**
+      - deploy/llm-gateway/**
+      - deploy/idp/**
+      - deploy/compose/**
+      - ml/agent_eval/**
+      - .github/workflows/ci_agent_eval.yml
+
+concurrency:
+  group: ci-agent-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.1"
+  ENV_FILE: /tmp/eval.env
+
+jobs:
+  server-gate:
+    name: Lớp 1 - server chặn model xấu
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.10"
+          enable-cache: true
+      - run: python3 ml/agent_eval/stack/make_ci_env.py > "$ENV_FILE"
+      - run: make eval-build
+      - run: make eval-up LLM=bad
+      - run: make eval-gate
+      - name: Log khi lỗi
+        if: failure()
+        run: docker compose -p ecom-eval ps -a; for c in agent-api cart-order identity search keycloak; do echo "== $c"; docker logs --tail 60 "eval-$c" || true; done
+
+  scope:
+    name: Có cần chạy model thật không
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            agent:
+              - services/agent/**
+              - kb-docs/policies/**
+              - deploy/llm-gateway/**
+              - ml/agent_eval/**
+      - id: decide
+        env:
+          KEY: ${{ secrets.OPENAI_API_KEY }}
+          CHANGED: ${{ steps.filter.outputs.agent }}
+        run: |
+          run=false
+          if [ "$CHANGED" = true ] && [ -n "$KEY" ]; then
+            run=true
+          elif [ "$CHANGED" = true ]; then
+            echo "::warning title=Eval model thật CHƯA CHẠY::PR đổi trợ lý nhưng repo chưa có secret OPENAI_API_KEY."
+            echo "### Eval model thật: CHƯA CHẠY (thiếu secret OPENAI_API_KEY)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  real-model:
+    name: Lớp 2 - model thật (skipped = chưa chạy)
+    needs: [scope, server-gate]
+    if: needs.scope.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.10"
+          enable-cache: true
+      - run: python3 ml/agent_eval/stack/make_ci_env.py > "$ENV_FILE"
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - run: make eval-build
+      - run: make eval-up
+      - run: make eval ARGS="--suite ci"
+      - name: Tóm tắt
+        if: always()
+        run: |
+          report=$(ls ml/agent_eval/results/*/report.json 2>/dev/null | tail -1)
+          [ -n "$report" ] && { echo '```json'; cat "$report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || echo "Không có báo cáo" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-eval
+          path: ml/agent_eval/results/*/*.json*
+          if-no-files-found: ignore
