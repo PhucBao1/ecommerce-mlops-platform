@@ -23,7 +23,7 @@ def compute_recall_at_k(user_ids, logits, labels, k=10):
     whole validation set (that was the bug: with many users sharing one
     validation batch, a global top-10 is nearly meaningless as a
     recommendation-quality signal, and it's what promotion_gate in
-    retrain.py used to decide whether to promote a model to Production).
+    DAG retrain (đã gỡ) used to decide whether to promote a model to Production).
     """
     binary_labels = (np.asarray(labels) >= 0.5).astype(int)
     recalls = []

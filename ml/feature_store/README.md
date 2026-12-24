@@ -1,5 +1,7 @@
 # Feature Store
 
+> Bên ghi (`stream_consumer`) và bên đọc (`recsys_api`) đã gỡ ở cuối lát 2, nên hiện không service nào dùng thư mục này. Giữ lại cho đặc trưng của lát 3 và 4. Phần dưới mô tả cách dùng cũ.
+
 Feast — quản lý feature cho RecSys: offline (Parquet) + online (Redis), phục vụ real-time cho serving API.
 
 ## File interactions

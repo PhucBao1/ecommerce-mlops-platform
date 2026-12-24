@@ -10,7 +10,7 @@
   - [VII. Deploy Infrastructure on AWS using Terraform](#vii-deploy-infrastructure-on-aws-using-terraform)
   - [VIII. CI/CD with GitHub Actions](#viii-cicd-with-github-actions)
   - [IX. Observability — Prometheus, Grafana, Jaeger](#ix-observability--prometheus-grafana-jaeger)
-  - [X. Evaluation — RAGAS \& DeepEval](#x-evaluation--ragas--deepeval)
+  - [X. Agent evaluation](#x-agent-evaluation)
 
 ## I. Overview
 
@@ -34,7 +34,7 @@ Live demo recordings: recommendations + product search in [§V](#v-deploy-servin
 * Streaming: Apache Kafka (4 topics + dead-letter queue)
 * Data lakehouse: Apache Spark 3.4, Apache Iceberg, dbt, Great Expectations
 * Feature store: Feast (Redis online, Parquet/Iceberg offline)
-* Vector retrieval: FAISS, Qdrant
+* Vector retrieval: pgvector (search, agent policies), FAISS (offline)
 * Cache: Redis (2-level cache + semantic cache for the agent)
 * Orchestration: Apache Airflow
 * Observability: Prometheus, Grafana, Jaeger (OpenTelemetry), DCGM Exporter (GPU)
@@ -60,26 +60,25 @@ Live demo recordings: recommendations + product search in [§V](#v-deploy-servin
 
 ```txt
 ├── services/                      # Mỗi service: src/<package>, tests/, Dockerfile, pyproject.toml (member uv)
-│   ├── recsys/                    # recsys_api — FastAPI POST /recommend, /recommend/session
+│   ├── recommendation/            # FastAPI POST /v1/recommendations (NumPy, no PyTorch)
+│   ├── catalog/ search/ cart_order/ payment_sim/ review/ notification/ identity/ experiment/ tracking_ingest/
 │   ├── agent/                     # agent_api — LangGraph shopping agent, POST /v1/conversations/{id}/messages
-│   ├── nlp/                       # nlp_api — FastAPI POST /predict (PhoBERT)
-│   ├── stream_producer/           # FastAPI POST /api/v1/reviews → Kafka
-│   ├── stream_consumer/           # Kafka consumer — sentiment, Feast/Iceberg writes, cache invalidation
-│   └── streamlit_app/             # Local demo UI (chat + product search)
+│   └── nlp/                       # nlp_api — POST /predict (PhoBERT) and the review sentiment worker
 ├── packages/ecom_common/          # Shared lib: config, logging, tracing, Redis, Kafka, auth, Avro schemas
 ├── pipelines/
 │   ├── spark_jobs/                # Spark ETL (bronze_to_silver, inference, Iceberg maintenance) + Dockerfile
 │   ├── dbt/                       # Silver → Gold: dims/facts, SCD Type 2 snapshots
-│   └── airflow/                   # DAGs: daily bronze→silver, batch inference, drift/retrain
+│   └── airflow/                   # DAGs: daily bronze→silver, batch inference, drift check
 ├── ml/
-│   ├── recsys/                    # Two-Tower, SASRec, XGBoost LTR training + cross-sell mining
+│   ├── recommendation/            # FastAPI POST /v1/recommendations (NumPy, no PyTorch)
+│   ├── catalog/ search/ cart_order/ payment_sim/ review/ notification/ identity/ experiment/ tracking_ingest/
 │   ├── nlp/                       # PhoBERT fine-tuning + ONNX export
 │   ├── feature_store/             # Feast feature repo (Redis online, Parquet/Iceberg offline)
-│   └── agent_eval/                # RAGAS / prompt eval for the agent
+│   └── agent_eval/                # Task-based eval and quality gate for the agent
 ├── deploy/
-│   ├── compose/                   # infra.yml, app.yml, batch.{dev,prod}.yml, monitor.yml
+│   ├── compose/                   # compose.yml + one file per profile
 │   ├── terraform/                 # VPC, EC2 (GPU Spot/vLLM), S3, ECR, IAM/OIDC, RDS
-│   ├── k8s/  nginx/
+│   ├── k8s/
 ├── configs/                       # env/, policies/ (agent input rules)
 ├── tools/                         # loadtest, scripts
 ├── monitoring/                    # Prometheus config + Grafana dashboards
@@ -93,22 +92,9 @@ Compose file nằm trong `deploy/compose/`, nên luôn truyền `--env-file .env
 
 ## III. Data Pipeline — Crawl → Kafka → Spark/Iceberg → dbt
 
-**1. Ingestion.** The Scrapy spider crawls product/review pages; the FastAPI
-producer accepts new review events and publishes them onto Kafka.
-
-```bash
-make up PROFILES="data local-db"   # Spark, MinIO, Airflow... (xem docs/tutorials/getting-started.md)
-curl -X POST http://localhost:8002/api/v1/reviews \
-  -H "Content-Type: application/json" \
-  -d '{"customer_id": "CUST_1001", "product_id": "PROD_25", "comment": "Sản phẩm rất tốt", "rating": 5, "purchased_at": "2026-01-01T12:00:00Z"}'
-```
-
-| Topic | Producer | Consumer | Purpose |
-|---|---|---|---|
-| `new_reviews` | `streaming/producer` | `streaming/consumer` | New review → NLP sentiment → Feast + Iceberg + cache invalidation |
-| `new_reviews_dlq` | `streaming/consumer` (on error) | — | Dead-letter queue for failed messages |
-| `recsys_predictions` | `recsys-api` | — | Logs every recommendation served (offline A/B analysis) |
-| `agent_feedback` | `agent-api` | — | User feedback on chatbot recommendations |
+**1. Ingestion.** Services with a business database publish events through a transactional
+outbox; the storefront sends behaviour events through `tracking-ingest`. Topics and schemas:
+[EVENT_GUIDELINES](docs/architecture/EVENT_GUIDELINES.md).
 
 **2. Bronze → Silver (Spark + Iceberg).** `bronze_to_silver.py` runs text
 cleaning, dedup, and a Great Expectations quality gate, then writes to Apache
@@ -123,8 +109,7 @@ Iceberg (ACID, time travel, schema evolution).
 *Real dbt-generated ER diagram of the Gold star schema.*
 
 **4. Orchestration (Airflow).** The daily DAG chains the Spark job, ML batch
-inference, the full dbt run (deps/staging/mart/snapshot/test), a drift check, and
-a conditional retrain trigger.
+inference, the full dbt run (deps/staging/mart/snapshot/test) and a drift check.
 
 ```bash
 make up PROFILES="data local-db"   # Airflow UI http://airflow.localhost
@@ -140,18 +125,19 @@ inference, dbt chain, drift check, conditional retrain — from an actual run.*
 
 ## IV. Feature Store & ML Training
 
-**Feast** serves online features (Redis) and offline features (Parquet/Iceberg)
-to the recsys API — most notably a customer's recent sentiment, so a recent
-negative review suppresses that product in their own future recommendations.
+Serving is done by `services/recommendation`, which loads NumPy arrays exported by
+`ml/recsys/src/recsys/history/train.py` ([ADR-0017](docs/architecture/adr/0017-recommendation-service.md),
+[recsys-v2](docs/design/recsys-v2.md)). The models below are earlier offline experiments on the
+retired Tiki dataset; their serving code (`services/recsys`) was removed at the end of slice 2.
 
 **Two-Tower retrieval** — user tower (id + numerical features) and item tower
 (id + category + price + sentiment), trained with InfoNCE loss + in-batch
-negatives, retrieved via FAISS (dev) or Qdrant (prod).
+negatives, retrieved via FAISS.
 
-**SASRec** — self-attention transformer over purchase sequences, serves
-`POST /recommend/session` (no `customer_id` needed — cold-start friendly).
+**SASRec** — self-attention transformer over purchase sequences, for session-based,
+cold-start friendly recommendations.
 
-**Final ranking — explicit weighted ensemble**, replacing a single XGBoost LTR
+**Final ranking (removed with `services/recsys`) — explicit weighted ensemble**, replacing a single XGBoost LTR
 model that had learned to lean almost entirely on `category_match`:
 
 ```
@@ -166,7 +152,7 @@ analysis (`lift(A,B) = P(A,B) / (P(A)·P(B))`), replacing an earlier hardcoded
 category-pair map.
 
 ```bash
-export PYTHONPATH=ml/recsys/src:services/recsys/src:packages/ecom_common/src   # tới khi có uv workspace (GĐ4)
+export PYTHONPATH=ml/recsys/src:packages/ecom_common/src   # tới khi có uv workspace (GĐ4)
 python -m recsys.train_model          # Two-Tower
 python -m recsys.training.train_sasrec
 python -m recsys.training.build_category_complements
@@ -186,35 +172,22 @@ hyperparameter search (`tune_optuna.py`).
 git clone https://github.com/PhucBao1/Ecommerce.git
 cd Ecommerce
 cp .env.example .env
-make up PROFILES="ai"   # API: http://api.localhost/{recsys,nlp,agent,stream-producer}/...
+make up PROFILES="ai"   # API: http://api.localhost/nlp/...
 ```
 
 | Service | Port | Health check |
 |---|---|---|
 | `sentiment-api` (PhoBERT ONNX) | `8000` | `curl localhost:8000/health` |
-| `recsys-api` | `8001` | `curl localhost:8001/health` |
-| `recsys-producer` (review ingestion) | `8002` | `curl localhost:8002/health` |
+
+The shop itself (storefront + commerce services + agent):
 
 ```bash
-curl -X POST http://localhost:8001/recommend \
-  -H "Content-Type: application/json" \
-  -d '{"customer_id": "12345", "top_k": 5}'
+make up PROFILES="commerce frontend agent" ENV_FILE=data/dev/local.env
 ```
 
-Flow: Redis cache → A/B group → Feast online store → Two-Tower/LightGCN
-retrieval → ensemble rerank → top-K + explanation → background Kafka publish +
-cache write.
+The recording below shows the first Streamlit demo, since replaced by the Next.js storefront.
 
-<!-- ảnh Swagger UI recsys-api: sẽ update sau -->
-
-Demo UI (Streamlit, chat + product search, run locally):
-```bash
-uv sync --package streamlit-app
-RECSYS_URL=http://localhost:8001 AGENT_URL=http://localhost:8003 \
-  uv run --package streamlit-app streamlit run services/streamlit_app/app.py
-```
-
-![Streamlit demo — recommendations + product search](docs/image/recsys_demo.gif)
+![First demo — recommendations + product search](docs/image/recsys_demo.gif)
 
 ---
 
@@ -283,19 +256,10 @@ remotely through **AWS SSM** Run Command.
 make up PROFILES="obs"     # http://prometheus.localhost, http://grafana.localhost
 ```
 
-| Metric | Label | Description |
-|---|---|---|
-| `recommendation_latency_seconds` | `source` (cache/faiss/trending) | End-to-end latency histogram |
-| `cold_start_total` | — | Requests with no user history |
-
-```promql
-histogram_quantile(0.95, rate(recommendation_latency_seconds_bucket[5m])) by (source)
-rate(recommendation_latency_seconds_count{source="redis_cache"}[5m])
-  / rate(recommendation_latency_seconds_count[5m])
-```
+Alert rules: `monitoring/prometheus/rules.yml`. Dashboards: `monitoring/grafana/dashboards/`.
 
 Every request carries a `trace_id`; Jaeger shows the distributed trace across
-API → Feast → FAISS → Redis → Kafka.
+services.
 
 ![Grafana — RecSys SLO/overview: RPS, P95 latency, error rate](docs/image/Grafana_recsys_1.png)
 ![Grafana — RecSys stage breakdown + Redis cache hit rate](docs/image/Grafana_recsys_2.png)
@@ -305,13 +269,11 @@ API → Feast → FAISS → Redis → Kafka.
 
 ---
 
-## X. Evaluation — RAGAS & DeepEval
+## X. Agent evaluation
 
-RAGAS scores the RAG pipeline's faithfulness and context precision against the
-real KB documents. DeepEval runs an LLM-as-judge (Qwen2.5-7B via LiteLLM) over
-a hand-written question set covering both product and policy questions.
-
-<!-- ảnh kết quả RAGAS/DeepEval: sẽ update sau -->
+40 shopping tasks and 12 attack scenarios run against the real services with a simulated customer;
+the score comes from the final cart/order state, not from the wording of the answer. Method, results
+and limits: [docs/design/agent-eval.md](docs/design/agent-eval.md).
 
 ---
 

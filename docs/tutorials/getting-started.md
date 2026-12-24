@@ -26,8 +26,8 @@ Chỉ Traefik publish cổng (80). Cần truy cập thẳng từ host (DVC → M
 
 | Địa chỉ | Dịch vụ |
 |---|---|
-| `http://api.localhost/{recsys,nlp,agent,stream-producer}/...` | API (prefix bị cắt, rate limit theo IP) |
-| `http://traefik.localhost`, `grafana`, `prometheus`, `jaeger`, `alertmanager`, `mlflow`, `metabase`, `qdrant`, `notebook` `.localhost` | Công cụ — basicauth `TRAEFIK_ADMIN_USER` |
+| `http://api.localhost/nlp/...` | API (prefix bị cắt, rate limit theo IP) |
+| `http://traefik.localhost`, `grafana`, `prometheus`, `jaeger`, `alertmanager`, `mlflow`, `metabase`, `notebook` `.localhost` | Công cụ — basicauth `TRAEFIK_ADMIN_USER` |
 | `http://airflow.localhost`, `minio.localhost`, `pgadmin.localhost` | Có đăng nhập riêng |
 | `http://llm.localhost/ui` | LLM gateway (LiteLLM) — basicauth + đăng nhập bằng `LITELLM_MASTER_KEY` |
 | `http://auth.localhost` | Keycloak — realm `ecom`; admin console `/admin` (tài khoản `KEYCLOAK_ADMIN_USER`). User mẫu: [deploy/idp/README.md](../../deploy/idp/README.md) |
@@ -41,12 +41,12 @@ Mở `http://shop.localhost`, `http://seller.localhost`, `http://ops.localhost`.
 
 ## 4. Bật AI và dữ liệu (tùy chọn)
 ```bash
-make up PROFILES="ai obs"                  # recsys, nlp, stream producer/consumer, Qdrant + Prometheus, Grafana, Jaeger
+make up PROFILES="ai obs"                  # nlp (sentiment-api) + Prometheus, Grafana, Jaeger
 make up PROFILES="ai agent llm-local"      # thêm agent-api + Ollama
 make up PROFILES="data local-db"           # Spark, MinIO, Airflow, MLflow, Metabase (+ Postgres riêng của Airflow/MLflow)
 make ps                                    # trạng thái; make down để dừng mọi profile
 ```
-Image recsys/nlp/agent/consumer cần `artifacts/` (DVC): `HOST_PORTS=1` rồi `dvc pull`.
+Image nlp cần `artifacts/` (DVC): `HOST_PORTS=1` rồi `dvc pull`.
 
 ## 5. Kiểm tra
 ```bash

@@ -174,7 +174,6 @@ Gộp tối đa để một người vận hành được. **Phase** = lát cắ
 | **review** | Review, rating, kiểm duyệt | reviews, moderation_queue | `review.review.submitted.v1`, `review.review.moderated.v1` | 1 | Thay producer hiện tại |
 | **notification** | Email/push/in-app cho đơn hàng, đề xuất agent chờ duyệt | notifications | — | 2 | Dev: in-app + log thay email thật |
 | **recommendation** | Gợi ý ở trang chủ, trang sản phẩm, giỏ | items, stock, activity; model artifacts | `recsys.recommendation.served.v1` | 1 | Thay `recsys` ([ADR-0017](adr/0017-recommendation-service.md)) |
-| **recsys** | `/recommend` cũ cho Streamlit và agent cũ | model artifacts | — | 1 | Không sửa thêm; gỡ cuối lát 2 |
 | **agent** | Agent người mua, người bán, data agent | conversations, pending_actions, memory | `agent.action.*`, `agent.feedback.given.v1` | 2–4 | Mục 8 |
 | **nlp** | Sentiment PhoBERT cho review tiếng Việt (giữ), phân loại spam tiếng Việt (ViSpamReviews, lát 4); review tiếng Anh dùng mô hình riêng | — | — | — | Được consumer gọi |
 | **enrichment** | Sinh mô tả, trích thuộc tính sản phẩm bằng LLM + kiểm tra chất lượng | enrichment_jobs, suggestions | — | 3 | Batch qua LLM gateway; người bán duyệt (PRFAQ_seller) |
@@ -198,7 +197,7 @@ Gộp tối đa để một người vận hành được. **Phase** = lát cắ
 | **Redis** | Cache, Feast online store, rate limit, phiên, memory agent | Giữ bảng phân bổ db hiện có (0 cache, 1 Feast, 2 memory, 3 rate limit), thêm tiền tố key theo service; khi lên k8s tách Feast ra instance riêng |
 | **Kafka + Schema Registry** | Event giữa service, tracking | Mục 6 |
 | **Iceberg (MinIO/S3)** | Kho phân tích, lịch sử, training | Giữ pipeline Bronze → Silver → Gold hiện có; thêm nguồn từ event nghiệp vụ |
-| **Qdrant / FAISS** | Vector cho recsys và RAG | Giữ như hiện tại; RAG có thể chuyển sang pgvector để bớt một hệ, quyết định ở design doc agent |
+| **pgvector** | Vector cho search, gợi ý hàng mới và chính sách của agent | Nằm trong Postgres của từng service; Qdrant và FAISS gỡ khỏi serving ở cuối lát 2 |
 | **MLflow** | Model registry, run | Giữ |
 
 **Quy hoạch Postgres (sửa điểm #11 ở mục 1):** một Postgres "app" cho các service mới; giữ Postgres riêng cho Iceberg catalog, MLflow, Airflow vì vòng đời khác nhau. Trên AWS: RDS hiện có tiếp tục cho Iceberg catalog.

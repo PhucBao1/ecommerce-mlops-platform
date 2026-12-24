@@ -1,4 +1,4 @@
-"""Log JSON có cấu trúc — gộp `_setup_logging()` trùng ở recsys_api và agent_api."""
+"""Log JSON có cấu trúc."""
 
 import logging
 

@@ -1,35 +1,16 @@
 groups:
-  - name: recsys_api
-    interval: 30s
+  - name: infrastructure
+    interval: 60s
     rules:
 
-      - alert: HighLatencyP95
-        expr: >
-          histogram_quantile(0.95,
-            sum(rate(recommendation_latency_seconds_bucket[5m])) by (le)
-          ) > 0.2
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "RecSys API P95 latency > 200ms SLO"
-          description: >
-            P95 recommendation latency is {{ $value | humanizeDuration }}.
-            SLO target: < 200ms. Check Redis cache and Feast availability.
-
-      - alert: HighLatencyP99
-        expr: >
-          histogram_quantile(0.99,
-            sum(rate(recommendation_latency_seconds_bucket[5m])) by (le)
-          ) > 0.5
-        for: 5m
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 1m
         labels:
           severity: critical
         annotations:
-          summary: "RecSys API P99 latency > 500ms — SLO breach"
-          description: >
-            P99 latency is {{ $value | humanizeDuration }}.
-            Immediate investigation required.
+          summary: "Redis is down"
+          description: "Redis instance is not responding. Cache, rate limit và trần chi phí của agent không hoạt động."
 
       - alert: CacheHitRateLow
         expr: >
@@ -45,63 +26,8 @@ groups:
           summary: "Redis cache hit rate < 70%"
           description: >
             Cache hit rate is {{ $value | humanizePercentage }}.
-            High miss rate increases latency and Feast load.
+            High miss rate increases latency.
             Check if Redis memory is full or TTL is too short.
-
-      - alert: HighColdStartRate
-        expr: >
-          rate(cold_start_total[5m])
-          /
-          rate(http_requests_total{job="fastapi-recsys"}[5m])
-          > 0.3
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Cold start rate > 30%"
-          description: >
-            {{ $value | humanizePercentage }} of requests are cold starts (trending fallback).
-            Check if new users spike or user history data is missing.
-
-  - name: kafka_pipeline
-    interval: 30s
-    rules:
-
-      - alert: DLQMessageCount
-        expr: kafka_consumer_lag{topic="new_reviews_dlq"} > 0
-        for: 0m
-        labels:
-          severity: critical
-        annotations:
-          summary: "DLQ has {{ $value }} unprocessed messages"
-          description: >
-            Dead Letter Queue 'new_reviews_dlq' has messages.
-            This means stream processor failed to process some reviews.
-            Review logs: docker logs recsys-consumer
-
-      - alert: KafkaConsumerLagHigh
-        expr: kafka_consumer_lag{topic="new_reviews",group="recsys_streaming_group"} > 1000
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Kafka consumer lag > 1000 messages"
-          description: >
-            Consumer group 'recsys_streaming_group' is {{ $value }} messages behind.
-            Real-time personalization may be delayed.
-
-  - name: infrastructure
-    interval: 60s
-    rules:
-
-      - alert: RedisDown
-        expr: redis_up == 0
-        for: 1m
-        labels:
-          severity: critical
-        annotations:
-          summary: "Redis is down"
-          description: "Redis instance is not responding. All caching and Feast online features unavailable."
 
       - alert: HighMemoryUsage
         expr: >

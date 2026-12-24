@@ -19,10 +19,10 @@ def captured_provider(monkeypatch):
 
 def test_sets_service_name_and_endpoint(captured_provider, monkeypatch):
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel-test:4317")
-    tracing.setup_tracing("recsys-api")
+    tracing.setup_tracing("catalog")
     provider = captured_provider["p"]
     assert isinstance(provider, TracerProvider)
-    assert provider.resource.attributes["service.name"] == "recsys-api"
+    assert provider.resource.attributes["service.name"] == "catalog"
 
 
 def test_instruments_fastapi_app(captured_provider):

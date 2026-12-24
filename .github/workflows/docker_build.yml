@@ -53,22 +53,12 @@ jobs:
           found=$(find artifacts -name FAKE_ARTIFACTS)
           [ -z "$found" ] || { echo "Artifact giả, không được deploy: $found"; exit 1; }
 
-      # ─── Build tất cả 5 image tự build (bản gốc chỉ có 3, thiếu recsys-consumer/
-      # recsys-producer dù deploy/compose/ai.yml có 2 service này) ──────────────
-      - name: Build RecSys API
-        run: docker build -f services/recsys/Dockerfile -t recsys-api:${{ github.sha }} .
-
+      # ─── Build image ────────────────────────────────────────────────────────
       - name: Build Sentiment API (PhoBERT)
         run: docker build -f services/nlp/Dockerfile -t sentiment-api:${{ github.sha }} .
 
       - name: Build Agent API
         run: docker build -f services/agent/Dockerfile -t agent-api:${{ github.sha }} .
-
-      - name: Build RecSys Consumer
-        run: docker build -f services/stream_consumer/Dockerfile -t recsys-consumer:${{ github.sha }} .
-
-      - name: Build RecSys Producer
-        run: docker build -f services/stream_producer/Dockerfile -t recsys-producer:${{ github.sha }} .
 
       # ─── Security scan (Trivy) — runs on both PR and push ───────────────────
       - name: Scan IaC + Dockerfiles misconfig (Trivy)
@@ -79,16 +69,6 @@ jobs:
           format: table
           severity: HIGH,CRITICAL
           exit-code: '0'
-
-      - name: Scan RecSys API (Trivy)
-        uses: aquasecurity/trivy-action@master
-        with:
-          image-ref: recsys-api:${{ github.sha }}
-          format: sarif
-          output: trivy-recsys.sarif
-          severity: HIGH,CRITICAL
-          exit-code: '0'       # warn-only; change to '1' to block on CVEs
-          ignore-unfixed: true
 
       - name: Scan Sentiment API (Trivy)
         uses: aquasecurity/trivy-action@master
@@ -106,26 +86,6 @@ jobs:
           image-ref: agent-api:${{ github.sha }}
           format: sarif
           output: trivy-agent.sarif
-          severity: HIGH,CRITICAL
-          exit-code: '0'
-          ignore-unfixed: true
-
-      - name: Scan RecSys Consumer (Trivy)
-        uses: aquasecurity/trivy-action@master
-        with:
-          image-ref: recsys-consumer:${{ github.sha }}
-          format: sarif
-          output: trivy-consumer.sarif
-          severity: HIGH,CRITICAL
-          exit-code: '0'
-          ignore-unfixed: true
-
-      - name: Scan RecSys Producer (Trivy)
-        uses: aquasecurity/trivy-action@master
-        with:
-          image-ref: recsys-producer:${{ github.sha }}
-          format: sarif
-          output: trivy-producer.sarif
           severity: HIGH,CRITICAL
           exit-code: '0'
           ignore-unfixed: true
@@ -149,7 +109,7 @@ jobs:
           REGISTRY: ${{ vars.ECR_REGISTRY }}
           TAG: ${{ github.sha }}
         run: |
-          for IMAGE in recsys-api sentiment-api agent-api recsys-consumer recsys-producer; do
+          for IMAGE in sentiment-api agent-api; do
             # tag with commit SHA (immutable) and latest (mutable)
             docker tag ${IMAGE}:$TAG $REGISTRY/${IMAGE}:$TAG
             docker tag ${IMAGE}:$TAG $REGISTRY/${IMAGE}:latest

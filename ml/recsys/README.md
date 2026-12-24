@@ -25,7 +25,6 @@ retrieval/
 
 training/train_sasrec.py            — độc lập, dùng models/sasrec.py
 training/train_lightgcn.py          — độc lập, dùng models/lightgcn.py
-training/train_ltr.py               — độc lập, dùng XGBRanker cho reranker
 training/tune_optuna.py             — wrap train_model.py với Optuna HPO
 ```
 
@@ -81,7 +80,6 @@ user_history.parquet + item_lookup.parquet
 ```
 recsys/
 ├── train_model.py
-├── export_onnx.py
 ├── config.yaml
 ├── models/
 │   ├── two_tower.py / user_tower.py / item_tower.py
@@ -91,10 +89,10 @@ recsys/
 ├── datasets/recsys_dataset.py
 ├── training/
 │   ├── trainer.py / mlflow_logger.py
-│   ├── train_sasrec.py / train_lightgcn.py / train_ltr.py
+│   ├── train_sasrec.py / train_lightgcn.py
 │   └── tune_optuna.py
 ├── retrieval/
-│   ├── build_faiss_index.py / export_embeddings.py / retrieve.py
+│   ├── build_faiss_index.py / export_embeddings.py
 └── utils/encoding.py / scaling.py
 ```
 
@@ -162,7 +160,6 @@ python ml/recsys/src/recsys/training/train_sasrec.py
 python ml/recsys/src/recsys/training/train_lightgcn.py
 
 # LTR reranker
-python ml/recsys/src/recsys/training/train_ltr.py
 
 # HPO với Optuna
 python ml/recsys/src/recsys/training/tune_optuna.py --n-trials 50
@@ -249,7 +246,7 @@ MLflow server chưa chạy. Train vẫn hoạt động bình thường (model sa
 docker compose --env-file .env -f deploy/compose/compose.yml --profile '*' ps mlflow
 ```
 
-**`FAISS index not found` khi khởi động recsys_api**
+**`FAISS index not found` khi đọc index**
 Export embeddings và build index sau training:
 ```bash
 python ml/recsys/src/recsys/retrieval/export_embeddings.py

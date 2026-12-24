@@ -1,5 +1,7 @@
 # Kế hoạch tái cấu trúc — ecommerce-mlops-platform
 
+> **Cuối lát 2:** `services/recsys`, `streamlit_app`, `stream_producer`, `stream_consumer` đã gỡ. Các mục GĐ3 về những thư mục đó không còn việc phải làm.
+
 > Ngày lập: 12/12/2026
 > Trạng thái: **Bản nháp — chưa thực hiện**
 > Nguyên tắc: mỗi giai đoạn = 1 PR riêng, test và build phải xanh trước khi sang giai đoạn sau. Không push thẳng lên `main` vì `docker_build.yml` sẽ tự deploy xuống EC2.

@@ -36,16 +36,3 @@ sources:
               - not_null
               - accepted_values:
                   values: [0, 1, 2, 3, 4, 5]
-
-      - name: prediction_events
-        description: >
-          Recommendation impressions and user actions (click/purchase),
-          consumed from the recsys_predictions Kafka topic.
-        columns:
-          - name: experiment_group
-            tests:
-              - not_null
-          - name: event_time
-            tests:
-              - not_null
-          - name: action

@@ -3,7 +3,6 @@ from datetime import datetime, timedelta
 
 from airflow import DAG
 from airflow.models import Variable
-from airflow.operators.trigger_dagrun import TriggerDagRunOperator
 from airflow.providers.docker.operators.docker import DockerOperator
 from airflow.utils.task_group import TaskGroup
 from docker.types import Mount
@@ -155,7 +154,7 @@ with DAG(
         dbt_test = DockerOperator(
             task_id="dbt_test",
             image=DBT_IMAGE,
-            command="dbt test --exclude source:lakehouse_silver.prediction_events --target prod_airflow",
+            command="dbt test --target prod_airflow",
             working_dir=dbt_project_dir,
             **docker_common_args,
         )
@@ -181,22 +180,10 @@ with DAG(
     )
 
     # ==========================================
-    # STEP 4: AUTO-TRIGGER RETRAIN ON DRIFT
-    # trigger_rule="all_failed": only fires when check_drift task fails
-    # (drift_detector.py exits non-zero when drift > threshold)
-    # ==========================================
-    trigger_retrain = TriggerDagRunOperator(
-        task_id="trigger_retrain_on_drift",
-        trigger_dag_id="recsys_retraining_pipeline",
-        conf={"reason": "data_drift_detected"},
-        trigger_rule="all_failed",
-    )
-
-    # ==========================================
     # ĐỊNH NGHĨA LUỒNG CHẠY (DEPENDENCIES)
     # ==========================================
     # iceberg_maintenance chạy SAU bronze_to_silver (bảng silver vừa được ghi xong)
     # nhưng SONG SONG với inference/dbt — nó chỉ gộp file và dọn snapshot cũ, không
     # đổi nội dung dữ liệu, nên không cần chặn các bước phía sau chờ nó.
-    bronze_to_silver >> inference_task >> dbt_group >> check_drift >> trigger_retrain
+    bronze_to_silver >> inference_task >> dbt_group >> check_drift
     bronze_to_silver >> iceberg_maintenance

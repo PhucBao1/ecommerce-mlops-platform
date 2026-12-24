@@ -395,7 +395,7 @@ def main(prebuilt: tuple | None = None):
 
                 log_model(model)
 
-                # Register model to MLflow registry (promotion gate in retrain.py
+                # Register model to MLflow registry (promotion gate in DAG retrain, đã gỡ
                 # will transition the best version to Production stage)
                 try:
                     run_id = mlflow.active_run().info.run_id

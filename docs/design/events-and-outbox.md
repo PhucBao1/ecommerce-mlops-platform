@@ -76,10 +76,12 @@ async def on_payment_succeeded(evt: Envelope, session): ...
 - Không còn đăng ký tự động khi chạy production — schema đăng ký ở bước deploy.
 
 ### 4.5 Chuyển 3 topic cũ
+Đã chuyển xong; code phát và đọc topic cũ gỡ ở cuối lát 2. Topic đã tạo trong Kafka local không bị xóa.
+
 | Topic cũ | Topic mới | Cách |
 |---|---|---|
-| `new_reviews` | `review.review.submitted.v1` | Lát 1: service `review` phát topic mới qua outbox; producer cũ phát song song cả hai tới hết lát 2; consumer sentiment đọc topic mới |
-| `recsys_predictions` | `recsys.recommendation.served.v1` | recsys phát thẳng bằng `ecom_events.producer` |
+| `new_reviews` | `review.review.submitted.v1` | Lát 1: service `review` phát topic mới qua outbox; consumer sentiment đọc topic mới |
+| `recsys_predictions` | `recsys.recommendation.served.v1` | Lát 1: service `recommendation` phát |
 | `agent_feedback` | `agent.feedback.given.v1` | Lát 2 cùng agent-v2 |
 Trường `customer_id` → `user_id` trong envelope; `ts` (giây) → `occurred_at` (ms).
 

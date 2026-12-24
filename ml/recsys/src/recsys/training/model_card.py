@@ -165,7 +165,6 @@ def _render_model_card(
 
     - **Retrieval stage:** Two-Tower embedding similarity (top-200 candidates)
     - **Reranking stage:** Rule-based + optional CrossEncoder
-    - **Serving:** `recsys_api` via FAISS/Qdrant ANN search
 
     ## Limitations
 

@@ -8,13 +8,6 @@
 services:
   sentiment-api:
     ports: ["8000:8000"]
-  recsys-api:
-    ports: ["8001:8001"]
-    environment:
-      # Cổng 8001 mở thẳng → client tự đặt được X-Forwarded-For, không tin header
-      - TRUST_PROXY_HEADERS=false
-  recsys-producer:
-    ports: ["8002:8002"]
   agent-api:
     ports: ["8003:8003"]
   redis:
