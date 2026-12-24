@@ -29,6 +29,14 @@ def call(url: str, data: bytes | None, headers: dict[str, str]) -> dict | list:
     return json.loads(body) if body else {}
 
 
+def grant_roles(admin: str, headers: dict, user_id: str, wanted: dict[str, list[str]]) -> None:
+    """Cấp vai trò cho service account; vai trò đã có thì Keycloak bỏ qua."""
+    for client_id, names in wanted.items():
+        owner = call(f"{admin}/clients?clientId={client_id}", None, headers)[0]["id"]
+        found = [call(f"{admin}/clients/{owner}/roles/{name}", None, headers) for name in names]
+        call(f"{admin}/users/{user_id}/role-mappings/clients/{owner}", json.dumps(found).encode(), headers)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--env-file", type=Path, default=Path(".env"))
@@ -60,10 +68,12 @@ def main() -> None:
                   json.dumps({"ifResourceExists": "OVERWRITE", "clients": clients}).encode(), headers)
     # partialImport không tạo user service account, client_credentials sẽ nhận 401;
     # đọc service-account-user thì Keycloak tạo nếu thiếu
+    roles = {u["serviceAccountClientId"]: u["clientRoles"] for u in realm["users"] if "serviceAccountClientId" in u}
     enabled = {c["clientId"] for c in clients if c.get("serviceAccountsEnabled")}
     for client in call(f"{admin}/clients?max=1000", None, headers):
         if client["clientId"] in enabled:
-            call(f"{admin}/clients/{client['id']}/service-account-user", None, headers)
+            account = call(f"{admin}/clients/{client['id']}/service-account-user", None, headers)
+            grant_roles(admin, headers, account["id"], roles.get(client["clientId"], {}))
     print({k: result.get(k) for k in ("added", "overwritten", "skipped")})
     if args.simulated_users:
         # Chỉ client `simulator` cấp token cho chúng với `sub` = tên tài khoản, nên event nhận ra được là mô phỏng

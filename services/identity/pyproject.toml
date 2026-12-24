@@ -8,7 +8,7 @@ dependencies = [
     # Image cũ cài bằng pip vào Python hệ thống của python:3.10-slim (có sẵn setuptools 79.0.1);
     # venv của uv thì không. Giữ lại: OpenTelemetry instrumentation 0.4x import pkg_resources.
     "setuptools==79.0.1",
-    "ecom-common[logging,tracing,auth]",
+    "ecom-common[logging,tracing,auth,client]",
     "fastapi==0.115.6",
     "uvicorn[standard]==0.32.1",
     "pydantic==2.10.0",
@@ -18,6 +18,7 @@ dependencies = [
     "alembic==1.14.0",
     "prometheus-fastapi-instrumentator==7.0.0",
     "pyjwt[crypto]==2.10.1",
+    "httpx==0.27.2",
     "python-json-logger==2.0.7",
     "opentelemetry-sdk==1.28.2",
     "opentelemetry-exporter-otlp-proto-grpc==1.28.2",

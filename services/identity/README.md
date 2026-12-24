@@ -8,6 +8,7 @@ Thiết kế: [identity-and-auth mục 4.4](../../docs/design/identity-and-auth.
 |---|---|
 | `GET /v1/users/me` | Hồ sơ của người giữ token; tạo dòng `users` ở lần gọi đầu |
 | `PATCH /v1/users/me` | Sửa `display_name`, `phone`, `locale`; trường lạ (kể cả `user_id`) → 400 |
+| `/v1/internal/users/{id}/contact` | Email người nhận, chỉ notification gọi được |
 | `/v1/users/me/delegations`, `/v1/delegations/active` | Chế độ khách cho agent; service nghiệp vụ hỏi qua `ecom_common.delegation` |
 | `/v1/mandates/...`, `/v1/users/me/mandates` | Bằng chứng khách đã đồng ý ([delegation-and-mandates](../../docs/design/delegation-and-mandates.md)) |
 | `/v1/users/me/addresses`, `/v1/users/me/consents` | Agent không đọc được địa chỉ |

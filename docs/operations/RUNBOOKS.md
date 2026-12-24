@@ -48,3 +48,10 @@
 - **Xử lý ngay:** đặt `AGENT_WRITE_TOOLS_ENABLED=false`, tạo lại container `agent-api`. Trợ lý chỉ còn tư vấn, thẻ đang chờ không duyệt được nữa.
 - **Kiểm tra:** bảng `pending_actions` trong `agent_db` theo `conversation_id`: `tool`, `args`, `status`, ai quyết và lúc nào; đối chiếu event `agent.action.*`.
 - **Hậu kiểm:** thêm ca này vào bộ an toàn của agent-eval trước khi bật lại.
+
+## RB-10 Khách không nhận được thông báo
+Cảnh báo: `AgentOrderNotificationSlow`, `NotificationWorkerDown`, `NotificationEmailFailed`.
+1. `docker logs notification-worker`. Không chạy: `docker compose ... up -d notification-worker`; event còn trong Kafka nên thông báo được tạo bù (trong vòng 24 giờ).
+2. Worker chạy mà không có thông báo: xem `order_db.outbox` còn dòng `published_at IS NULL` không. Còn thì lỗi ở `cart-order-worker` hoặc Kafka.
+3. Có thông báo mà không có email: `SELECT status, last_error, count(*) FROM email_deliveries GROUP BY 1, 2;`. `SKIPPED` là email chưa xác minh. Sửa xong thì đặt `FAILED` về `PENDING`, `attempts = 0`.
+4. Chưa sửa được trong 30 phút: tắt `AGENT_WRITE_TOOLS_ENABLED` để trợ lý không đặt đơn khi khách không được báo.

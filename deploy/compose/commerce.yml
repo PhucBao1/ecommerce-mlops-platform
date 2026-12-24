@@ -332,6 +332,71 @@ services:
       - ../../data/dev:/data:ro
     restart: "no"
 
+  # ------------------------------------------------------------ notification
+  notification-migrate:
+    build:
+      context: ../..
+      dockerfile: services/notification/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/notification:latest
+    container_name: notification-migrate
+    profiles: [commerce]
+    command: ["alembic", "upgrade", "head"]
+    environment: &notification-env
+      <<: *kafka-env
+      NOTIFICATION_DATABASE_URL: postgresql+psycopg://notification:${NOTIFICATION_DB_PASSWORD:-}@postgres-app:5432/notification_db
+      SVC_CLIENT_SECRET: ${KC_CLIENT_SECRET_SVC_NOTIFICATION:-}
+      STOREFRONT_URL: http://shop.${DOMAIN:-localhost}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      OIDC_AUDIENCE: notification
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    depends_on:
+      postgres-app:
+        condition: service_healthy
+    restart: "no"
+
+  # Không route qua Traefik: chỉ BFF storefront gọi
+  notification:
+    image: ${ECR_REGISTRY:-ecommerce-local}/notification:latest
+    container_name: notification
+    profiles: [commerce]
+    environment: *notification-env
+    depends_on:
+      notification-migrate:
+        condition: service_completed_successfully
+    healthcheck: *python-health
+    restart: unless-stopped
+
+  notification-worker:
+    image: ${ECR_REGISTRY:-ecommerce-local}/notification:latest
+    container_name: notification-worker
+    profiles: [commerce]
+    command: ["python", "-m", "notification.worker"]
+    environment:
+      <<: *notification-env
+      WORKER_METRICS_PORT: "9000"
+    depends_on:
+      notification-migrate:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Hộp thư giả: nhận mọi email của notification, không gửi ra ngoài. Xem: http://mail.localhost
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    container_name: mailpit
+    profiles: [commerce]
+    environment:
+      MP_MAX_MESSAGES: 500
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.mailpit.rule=Host(`mail.${DOMAIN:-localhost}`)
+      - traefik.http.routers.mailpit.middlewares=admin-auth@file
+      - traefik.http.services.mailpit.loadbalancer.server.port=8025
+    restart: unless-stopped
+
   # Chấm cảm xúc review mới (PhoBERT, ~1 GB RAM)
   sentiment-worker:
     build:

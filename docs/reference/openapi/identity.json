@@ -75,6 +75,55 @@
         ]
       }
     },
+    "/v1/internal/users/{user_id}/contact": {
+      "get": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "Get Contact",
+        "description": "404 khi tài khoản không còn, đã khóa hoặc chưa xác minh email: không gửi thư tới địa chỉ chưa xác minh.",
+        "operationId": "get_contact_v1_internal_users__user_id__contact_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/users/me/consents": {
       "get": {
         "tags": [
@@ -1344,6 +1393,19 @@
         ],
         "title": "Constraints",
         "description": "Phiên bản 1. Chế độ 4 ở lát 2 chỉ hỗ trợ COD."
+      },
+      "Contact": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "Contact"
       },
       "DelegationCreate": {
         "properties": {
