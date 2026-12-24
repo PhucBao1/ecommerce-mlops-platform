@@ -71,8 +71,8 @@ Code hiện tại chạy được nhưng không có xác thực người dùng, 
 
 ### US-0.10 Refactor không đổi hành vi · P5 · Bắt buộc · design: repo-restructure
 **Là** chủ dự án, **tôi muốn** dời code theo REFACTOR_PLAN mà không làm hỏng gì, **để** có cấu trúc chứa được mọi service mới.
-- AC1: Cho trước GĐ2 xong, Khi gọi `/ready` của recsys, nlp, agent, Thì đều 200 với artifact được nạp.
-- AC2: Cho trước GĐ2 xong, Khi chạy bộ eval 100 câu, Thì điểm không thấp hơn trước refactor.
+- AC1: Cho trước GĐ2 xong, Khi gọi `/ready` của recsys, nlp, agent, Thì đều 200 với artifact được nạp. *Kiểm bằng artifact giả (`tools/scripts/make_fake_artifacts.py`) vì model cũ không còn: chỉ chứng minh đường nạp, không chứng minh chất lượng; model thật có lại khi train trên dữ liệu Amazon (lát 1).*
+- AC2: Cho trước GĐ2 xong, Khi chạy bộ eval 100 câu, Thì điểm không thấp hơn trước refactor. ***Hoãn sang lát 2:** không có điểm ghi lại trước refactor để so, và bộ 100 câu phải viết lại theo dữ liệu mới (ADR-0012). Điểm đo ở lát 2 là mốc gốc, không phải bằng chứng refactor không làm giảm chất lượng.*
 - AC3: Cho trước `scripts/deploy_ec2.sh`, Khi GĐ2 xong, Thì file đã bị xóa và deploy chỉ qua SSM.
 
 ## Thiết kế tương tác

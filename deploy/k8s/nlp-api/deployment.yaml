@@ -37,7 +37,7 @@ spec:
               memory: "8Gi"
           readinessProbe:
             httpGet:
-              path: /health
+              path: /ready
               port: 8000
             initialDelaySeconds: 60
             periodSeconds: 15

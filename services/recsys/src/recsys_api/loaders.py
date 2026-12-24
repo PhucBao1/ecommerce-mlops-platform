@@ -21,7 +21,8 @@ from recsys_api.vector_store import get_vector_store
 
 logger = logging.getLogger(__name__)
 
-BASE_DIR = Path("/app")
+# /app trong image; test trỏ sang thư mục artifact giả (US-0.10 AC1)
+BASE_DIR = Path(os.getenv("RECSYS_BASE_DIR", "/app"))
 
 # =========================================================
 # DEVICE

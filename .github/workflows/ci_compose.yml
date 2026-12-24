@@ -12,7 +12,8 @@ on:
       - ".env.example"
       - ".github/workflows/ci_compose.yml"
   pull_request:
-    branches: [main, dev]
+    # slice-*/integration: nhánh tích hợp của một lát, gom PR trước khi vào dev
+    branches: [main, dev, "slice-*/integration"]
     paths:
       - "deploy/compose/**"
       - "deploy/traefik/**"

@@ -12,6 +12,7 @@ declare -A TESTS=(
   [ecom-common]="packages/ecom_common/tests"
   [ecom-events]="packages/ecom_events/tests"
   [agent-api]="services/agent/tests"
+  [nlp-api]="services/nlp/tests"
   [identity]="services/identity/tests"
   [tracking-ingest]="services/tracking_ingest/tests"
   [recsys-api]="services/recsys/tests"
