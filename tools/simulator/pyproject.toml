@@ -1,0 +1,16 @@
+[project]
+name = "simulator"
+version = "0.1.0"
+description = "Traffic mô phỏng: phát lại phiên REES46 qua API thật"
+requires-python = "==3.10.*"
+dependencies = [
+    "httpx==0.27.2",
+    "pydantic-settings==2.6.1",
+    "pyyaml==6.0.4",
+]
+
+[dependency-groups]
+dev = ["pytest==8.3.4"]
+
+[tool.uv]
+package = false

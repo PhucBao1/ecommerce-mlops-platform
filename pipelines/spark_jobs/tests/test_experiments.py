@@ -53,6 +53,30 @@ def test_real_effect_is_found():
     assert verdict(e, lower_is_better=True) == "worse"
 
 
+def test_interval_and_p_value_agree():
+    """Metric lệch và ít mẫu (GMV): khoảng tin cậy loại 0 đúng khi p < 0,05, không bao giờ mâu thuẫn."""
+    rng = np.random.default_rng(3)
+    bounded = 0
+    for _ in range(500):
+        n = 50
+        control, treatment = (rng.binomial(1, 0.12, n) * rng.lognormal(5, 1, n) for _ in range(2))
+        e = compare(of(control, np.ones(n)), of(treatment, np.ones(n)))
+        if e["ci_low"] is not None:
+            bounded += 1
+            assert (e["ci_low"] <= 0 <= e["ci_high"]) == (e["p_value"] >= 0.05)
+        else:
+            assert verdict(e, lower_is_better=False) == "inconclusive"
+    assert bounded > 50
+
+
+def test_schema_lookup_survives_spark_pickling():
+    from pyspark import cloudpickle
+
+    from spark_jobs.jobs.land_events import schema_lookup
+
+    assert callable(cloudpickle.loads(cloudpickle.dumps(schema_lookup("http://registry"))))
+
+
 def test_guardrail_needs_evidence():
     def judge(low, high, limit, lower_is_better):
         return verdict({"ci_low": low, "ci_high": high}, guardrail=limit, lower_is_better=lower_is_better)

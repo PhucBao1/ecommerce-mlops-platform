@@ -18,7 +18,7 @@ TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
 CHECK_PROFILES := "" "ai" "data local-db" "obs" "commerce" "frontend" "commerce frontend obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster commerce frontend"
 
-.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results seed e2e compose-check traefik-users
+.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results rees46 simulated-users simulate seed e2e compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -75,6 +75,19 @@ interactions:  ## Spark: tương tác Amazon → data/dev/gold (cần make sampl
 train-recommendation:  ## train model gợi ý trên CPU → data/models/recommendation (cần make interactions)
 	UV_PROJECT_ENVIRONMENT=.venvs/recsys-ml uv sync --frozen --package recsys-ml --quiet
 	PYTHONPATH=ml/recsys/src .venvs/recsys-ml/bin/python -u -m recsys.history.train $(ARGS)
+
+rees46:  ## hành vi REES46: tải mẫu 5% người dùng (nếu chưa có) → Iceberg + báo cáo phễu
+	test -s data/dev/rees46_events.parquet || PYTHONPATH=pipelines/spark_jobs/src .venvs/spark-jobs/bin/python \
+	  -m spark_jobs.jobs.make_rees46_sample --out data/dev/rees46_events.parquet
+	scripts/spark_local.sh rees46_backfill.py --events data/dev/rees46_events.parquet \
+	  --catalog data/dev/catalog_subset.parquet --warehouse data/dev/warehouse \
+	  --report data/dev/rees46_report.json --sessions data/dev/replay_sessions.jsonl
+
+simulated-users:  ## 100 tài khoản sim-0001… trong Keycloak cho simulator
+	python3 deploy/idp/sync_clients.py --env-file $(ENV_FILE) --simulated-users 100
+
+simulate:  ## khách mô phỏng: make simulate ARGS="--rate 5 --minutes 10"
+	$(COMPOSE) --profile simulator run --rm simulator $(ARGS)
 
 land-events:  ## event từ Kafka → Iceberg local (stack chạy với HOST_PORTS=1)
 	scripts/spark_local.sh land_events.py --bootstrap localhost:9092 --registry http://localhost:8081 \

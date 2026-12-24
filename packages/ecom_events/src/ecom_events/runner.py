@@ -6,6 +6,7 @@ Cùng image với service, lệnh khác:
 """
 
 import logging
+import os
 import signal
 import threading
 import time
@@ -69,6 +70,11 @@ def run_worker(
         stop = threading.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, lambda *_: stop.set())
+    if port := os.getenv("WORKER_METRICS_PORT"):
+        # Đơn được xác nhận ở đây chứ không ở API, nên worker cũng phải có /metrics
+        from prometheus_client import start_http_server
+
+        start_http_server(int(port))
     threads = []
     if relay:
         outbox = OutboxRelay(session_factory, build_producer(PRODUCER_CONF), build_schema_ids(auto_register))

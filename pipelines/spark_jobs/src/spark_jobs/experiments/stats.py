@@ -47,7 +47,11 @@ def srm_p_value(observed: dict[str, int], allocation: dict[str, int]) -> float:
 
 
 def compare(control: Totals, treatment: Totals) -> dict:
-    """Thay đổi tương đối so với control, khoảng tin cậy 95% và p hai phía. None khi không tính được."""
+    """Thay đổi tương đối so với control, khoảng tin cậy 95% (Fieller) và p hai phía. None khi không tính được.
+
+    Fieller chứa 0 khi và chỉ khi p ≥ 0,05. Khoảng delta của t/c thì không: control ít và nhiễu cho ra khoảng
+    không chứa 0 dù p lớn.
+    """
     nothing = {"control": None, "value": None, "relative_change": None, "ci_low": None, "ci_high": None, "p_value": None}
     if min(control.n, treatment.n) < 2 or not control.y or not treatment.y:
         return nothing
@@ -57,9 +61,11 @@ def compare(control: Totals, treatment: Totals) -> dict:
         return {**out, "relative_change": 0.0 if c == t else None}
     out["p_value"] = float(2 * norm.sf(abs(t - c) / math.sqrt(vc + vt)))
     if c:
-        change = t / c - 1
-        margin = Z95 * math.sqrt(vt / c**2 + t**2 * vc / c**4)
-        out.update(relative_change=change, ci_low=change - margin, ci_high=change + margin)
+        out["relative_change"] = t / c - 1
+        a = c * c - Z95**2 * vc
+        if a > 0:  # a ≤ 0: control chưa khác 0 rõ ràng, tỉ số không có khoảng hữu hạn
+            root = math.sqrt(max((t * c) ** 2 - a * (t * t - Z95**2 * vt), 0.0))
+            out.update(ci_low=(t * c - root) / a - 1, ci_high=(t * c + root) / a - 1)
     return out
 
 

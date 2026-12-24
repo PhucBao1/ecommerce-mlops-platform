@@ -3,7 +3,7 @@
 import logging
 from datetime import datetime, timezone
 
-from ecom_events.envelope import Actor, build_envelope
+from ecom_events.envelope import SIMULATED_PREFIX, Actor, build_envelope
 from ecom_events.outbox import add_event
 from prometheus_client import Counter
 from sqlalchemy import select
@@ -13,7 +13,7 @@ from cart_order import stock
 from cart_order.models import OPEN, Order, OrderStatusHistory
 
 logger = logging.getLogger(__name__)
-ORDERS = Counter("orders_total", "Đơn theo trạng thái đi qua", ["status", "reason"])
+ORDERS = Counter("orders_total", "Đơn theo trạng thái đi qua", ["status", "reason", "simulated"])
 TRANSITIONS = {
     "PENDING": {"REJECTED", "AWAITING_PAYMENT", "CONFIRMED", "CANCELLED"},
     "AWAITING_PAYMENT": {"CONFIRMED", "CANCELLED"},
@@ -32,7 +32,7 @@ def lock_order(session: Session, order_id: str) -> Order | None:
 def record(session: Session, order: Order, actor: Actor, reason: str | None = None) -> None:
     """Ghi lịch sử và event cho trạng thái hiện tại của đơn."""
     session.add(OrderStatusHistory(order_id=order.id, status=order.status, reason=reason, actor=actor.model_dump()))
-    ORDERS.labels(order.status, reason or "").inc()
+    ORDERS.labels(order.status, reason or "", str(order.user_id.startswith(SIMULATED_PREFIX)).lower()).inc()
     if order.status not in EVENTS:
         return
     payload = {

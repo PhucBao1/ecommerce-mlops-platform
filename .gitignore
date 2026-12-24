@@ -52,6 +52,7 @@ __pypackages__/
 /data/
 src/feature_store/feature_repo/data/
 *.csv
+!configs/data/*.csv
 *.parquet
 *.json
 !monitoring/grafana/dashboards/*.json

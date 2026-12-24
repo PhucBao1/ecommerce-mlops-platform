@@ -68,7 +68,7 @@ min_duration_days: 14
 
 ### 4.4 Phân tích (job hằng ngày `experiment_results`, Spark + Python)
 1. **SRM trước tiên:** kiểm chi-bình-phương giữa số unit thực tế và tỉ lệ cấu hình; p < 0,0005 → đánh dấu kết quả không dùng được (ngưỡng và mức độ phổ biến của SRM theo nghiên cứu của Microsoft đã tóm tắt trong PRODUCT_RESEARCH_2).
-2. Metric tính **theo unit** (user), không theo lượt hiển thị; metric tỉ lệ dạng tử/mẫu dùng phương pháp delta cho phương sai.
+2. Metric tính **theo unit** (user), không theo lượt hiển thị; metric tỉ lệ dạng tử/mẫu dùng phương pháp delta cho phương sai. Khoảng tin cậy của thay đổi tương đối tính theo Fieller, nên luôn khớp với p-value kể cả khi mẫu nhỏ.
 3. Báo cáo: hiệu ứng, khoảng tin cậy 95%, guardrail, số ngày chạy, cảnh báo chạy chưa đủ `min_duration_days`.
 4. Ghi `gold.experiment_results` và file JSON cho service `experiment` (thay `gold_ab_test_results.sql`, `ab_significance.py` cũ).
 
@@ -97,7 +97,7 @@ Bỏ `_get_experiment_group` trong recsys; thay bằng `ecom_common.experiments.
 Thí nghiệm ranker search, recsys, và prompt/model agent (lát 2) dùng chung cơ chế. Ranker phải qua eval offline (EVAL_PLAN) mới được vào thí nghiệm.
 
 ## 6. Vận hành (lớp 4)
-- Metric: event nhận/bỏ theo tên, độ trễ ingest → Kafka, độ trễ Kafka → Bronze.
+- Metric: `tracking_events_total{event, outcome, simulated}`. Độ trễ ingest → Kafka và Kafka → Bronze: chưa đo.
 - Đổi cấu hình thí nghiệm đang chạy (tỉ lệ, salt) bị chặn bởi CI: `tools/check_experiments.py` (chỉ được dừng).
 - Data quality: Great Expectations kiểm `session_id` không rỗng, tỉ lệ event có `experiment_assignments`.
 

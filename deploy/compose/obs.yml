@@ -4,7 +4,6 @@
 services:
   prometheus:
     image: prom/prometheus:latest
-    container_name: prometheus
     profiles: [obs]
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -12,7 +11,7 @@ services:
       - '--web.enable-lifecycle'
     volumes:
       - ../../monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
-      - ../../monitoring/prometheus:/etc/prometheus/rules
+      - ../../monitoring/prometheus/rules.yml:/etc/prometheus/rules/rules.yml:ro
       - prometheus-storage:/prometheus
     labels:
       # --web.enable-lifecycle cho phép POST /-/quit → bắt buộc xác thực
@@ -60,9 +59,7 @@ services:
     container_name: jaeger
     profiles: [obs]
     environment:
-      # Storage in-memory mặc định không giới hạn — sau 32h uptime đã phình lên
-      # 1.44GB, góp phần làm host m7i-flex.large (2vCPU/8GB) cạn RAM/swap đầy
-      # (BENCHMARK_RESULTS.md bug #12). Chặn trần số trace giữ trong RAM.
+      # Storage in-memory mặc định không giới hạn, sau 32 giờ đã chiếm 1,44 GB RAM.
       - MEMORY_MAX_TRACES=10000
     labels:
       - traefik.enable=true
@@ -73,7 +70,6 @@ services:
 
   alertmanager:
     image: prom/alertmanager:latest
-    container_name: alertmanager
     profiles: [obs]
     volumes:
       - ../../monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
