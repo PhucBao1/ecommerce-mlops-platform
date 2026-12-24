@@ -131,6 +131,12 @@ class Translation:
     vietnamese: bool
 
 
+# Dạng bỏ dấu trùng một từ tiếng Anh hay gặp ("man" = màn, "pin", "the" = thẻ): đứng một mình thì
+# không đủ để kết luận truy vấn là tiếng Việt
+ENGLISH_LOOKALIKES = frozenset(
+    "the man may den ban but pin hop cap go bat da do de co va cho to mini cotton webcam silicon micro sofa".split())
+
+
 def translate(text: str, dictionary: Dictionary) -> Translation:
     words = re.findall(r"[^\s,;!?()\"“”]+", text)
     plain = [strip_diacritics(w) for w in words]
@@ -151,7 +157,8 @@ def translate(text: str, dictionary: Dictionary) -> Translation:
         else:
             pieces.append(([words[i]], None))
             i += 1
-    vietnamese = words != plain or any(t and len(w) > 1 for w, t in pieces)
+    vietnamese = words != plain or any(
+        t and (len(w) > 1 or strip_diacritics(w[0]) not in ENGLISH_LOOKALIKES) for w, t in pieces)
     english, also = [], []
     for original, term in pieces:
         if term is None:

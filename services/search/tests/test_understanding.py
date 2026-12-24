@@ -51,6 +51,11 @@ def test_english_query_is_not_translated():
     assert parse("noise cancelling headphones").english == "noise cancelling headphones"
 
 
+def test_single_vietnamese_word_without_accents():
+    assert parse("goi").english == "pillow"
+    assert parse("sac 65w").english == "charger 65w"
+
+
 def test_model_names_and_units():
     p = parse("iPhone 15 Pro Max 256GB")
     assert p.english == "iphone 15 pro max 256gb" and "256 gb" in p.alternatives
