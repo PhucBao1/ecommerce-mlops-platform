@@ -35,7 +35,7 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [events-and-outbox](events-
 ### 4.4 Luồng sentiment
 **Từ lát 4** sentiment đổi sang tiêu thụ `review.review.moderated.v1` để review rủi ro cao không vào sentiment/Feast (fraud-detection 4.1). Lát 1–3: `review.review.submitted.v1` (outbox) → `nlp_api.review_worker` (container `sentiment-worker`, khử trùng bằng Redis) chấm điểm rồi `PATCH` về review bằng service account. Catalog tiêu thụ cùng event để cập nhật điểm sao; recommendation loại sản phẩm bị chấm 1–2 sao khỏi gợi ý của người đó.
 
-**Khác bản nháp:** worker này không đẩy Feast. Đặc trưng `recent_sentiment_score` chỉ phục vụ `/recommend` cũ, và `stream_consumer` cũ vẫn lo việc đó tới khi gỡ ở cuối lát 2.
+**Khác bản nháp:** worker này không đẩy Feast. Đặc trưng `recent_sentiment_score` chỉ phục vụ `/recommend` cũ, và `stream_consumer` cũ lo việc đó cho tới khi gỡ ở cuối lát 2.
 
 ## 5. ML/AI (lớp 3)
 - **Tiếng Việt có dấu:** PhoBERT công khai `wonrax/phobert-base-vietnamese-sentiment` (MIT, ghim commit và sha256 trong `services/nlp/Dockerfile.worker`) vì model ONNX cũ không còn. Điểm = P(tích cực) − P(tiêu cực), trong [−1, 1].
@@ -44,7 +44,7 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [events-and-outbox](events-
 - Rating đi kèm review là nhãn yếu cho sentiment (rating ↔ cảm xúc).
 
 ## 6. Vận hành (lớp 4)
-- Producer cũ phát song song `new_reviews` tới hết lát 2 (events-and-outbox mục 4.5).
+- Producer cũ và topic `new_reviews` đã gỡ ở cuối lát 2.
 - Metric: độ trễ review → có sentiment, DLQ sentiment.
 
 ## 7. Bảo mật và quyền riêng tư

@@ -1,4 +1,4 @@
-"""OpenTelemetry — gộp `agent_api/tracing.py::setup_tracing` và đoạn inline trong recsys_api."""
+"""OpenTelemetry."""
 
 import logging
 import os

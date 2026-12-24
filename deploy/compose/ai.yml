@@ -1,8 +1,8 @@
-# Profile ai — recsys, nlp (sentiment), luồng review streaming, Qdrant.
+# Profile ai — nlp (sentiment-api, PhoBERT).
 # agent-api ở profile riêng "agent" (như trước): EC2 Phase 1 không chạy agent, chờ vLLM Phase 2.
 #   make up PROFILES="ai agent llm-local"
 # Gọi từ ngoài qua Traefik: http://api.localhost/<service>/... (prefix bị cắt).
-# Gọi nội bộ giữa service: DNS compose (http://recsys-api:8001), không qua Traefik.
+# Gọi nội bộ giữa service: DNS compose (http://sentiment-api:8000), không qua Traefik.
 # Middleware dùng chung (strip-api-prefix, ratelimit-default, admin-auth) ở deploy/traefik/dynamic/.
 
 services:
@@ -27,60 +27,6 @@ services:
       - traefik.http.routers.nlp.middlewares=strip-api-prefix@file,ratelimit-default@file
       - traefik.http.services.nlp.loadbalancer.server.port=8000
     restart: always
-
-  recsys-api:
-    build:
-      context: ../..
-      dockerfile: services/recsys/Dockerfile
-    image: ${ECR_REGISTRY:-ecommerce-local}/recsys-api:latest
-    container_name: recsys-api
-    profiles: [ai]
-    environment:
-      - REDIS_HOST=${REDIS_HOST:-redis}
-      - REDIS_PORT=${REDIS_PORT:-6379}
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
-      # Sau Traefik: lấy IP client từ X-Forwarded-For. Traefik không tin header
-      # này từ client (forwardedHeaders mặc định) nên ghi lại bằng IP thật.
-      # ports.aws.yml đặt lại false vì ở đó recsys còn publish thẳng cổng 8001.
-      - TRUST_PROXY_HEADERS=${TRUST_PROXY_HEADERS:-true}
-      - RECSYS_RATE_LIMIT_PER_MIN=${RECSYS_RATE_LIMIT_PER_MIN:-60}
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.recsys.rule=Host(`api.${DOMAIN:-localhost}`) && PathPrefix(`/recsys`)
-      - traefik.http.routers.recsys.middlewares=strip-api-prefix@file,ratelimit-default@file
-      - traefik.http.services.recsys.loadbalancer.server.port=8001
-    restart: always
-
-  recsys-consumer:
-    build:
-      context: ../..
-      dockerfile: services/stream_consumer/Dockerfile
-    image: ${ECR_REGISTRY:-ecommerce-local}/recsys-consumer:latest
-    container_name: recsys-consumer
-    profiles: [ai]
-    environment:
-      - REDIS_HOST=${REDIS_HOST:-redis}
-      - REDIS_PORT=${REDIS_PORT:-6379}
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
-    depends_on:
-      broker:
-        condition: service_healthy
-
-  recsys-producer:
-    build:
-      context: ../..
-      dockerfile: services/stream_producer/Dockerfile
-    image: ${ECR_REGISTRY:-ecommerce-local}/recsys-producer:latest
-    container_name: recsys-producer
-    profiles: [ai]
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.stream-producer.rule=Host(`api.${DOMAIN:-localhost}`) && PathPrefix(`/stream-producer`)
-      - traefik.http.routers.stream-producer.middlewares=strip-api-prefix@file,ratelimit-default@file
-      - traefik.http.services.stream-producer.loadbalancer.server.port=8002
-    depends_on:
-      broker:
-        condition: service_healthy
 
   agent-migrate:
     build:
@@ -157,22 +103,3 @@ services:
     volumes:
       - ../../tools/fake_llm:/fake:ro
 
-  # QDRANT - vector DB (Switch: VECTOR_STORE_BACKEND=qdrant | faiss)
-  qdrant:
-    image: qdrant/qdrant:v1.12.4
-    container_name: recsys_qdrant
-    profiles: [ai]
-    volumes:
-      - qdrant_data:/qdrant/storage
-    environment:
-      QDRANT__SERVICE__HTTP_PORT: 6333
-      QDRANT__SERVICE__GRPC_PORT: 6334
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.qdrant.rule=Host(`qdrant.${DOMAIN:-localhost}`)
-      - traefik.http.routers.qdrant.middlewares=admin-auth@file
-      - traefik.http.services.qdrant.loadbalancer.server.port=6333
-    restart: unless-stopped
-
-volumes:
-  qdrant_data:

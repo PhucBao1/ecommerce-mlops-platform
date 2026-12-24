@@ -53,7 +53,6 @@ k3s, sandbox thanh toán, model nền tảng cho recsys, MCP/API cho agent bên 
 | notification | 2 | notification |
 | experiment | 1 (tối thiểu ở 0) | tracking-and-experiment |
 | tracking-ingest | 1 | tracking-and-experiment |
-| recsys | 1 | recsys-v2 |
 | recommendation | 1 | recsys-v2 |
 | nlp | 1 | review |
 | agent | 2 | agent-v2 |

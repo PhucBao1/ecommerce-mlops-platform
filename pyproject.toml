@@ -33,13 +33,9 @@ conflicts = [[
     { package = "experiment" },
     { package = "identity" },
     { package = "nlp-api" },
-    { package = "recsys-api" },
     { package = "recsys-ml" },
     { package = "simulator" },
     { package = "spark-jobs" },
-    { package = "stream-consumer" },
-    { package = "stream-producer" },
-    { package = "streamlit-app" },
     { package = "tracking-ingest" },
 ]]
 
@@ -58,10 +54,6 @@ members = [
     "services/experiment",
     "services/identity",
     "services/nlp",
-    "services/recsys",
-    "services/stream_consumer",
-    "services/stream_producer",
-    "services/streamlit_app",
     "services/tracking_ingest",
     "ml/recsys",
     "ml/agent_eval",
@@ -72,7 +64,7 @@ members = [
 [tool.uv.sources]
 ecom-common = { workspace = true }
 ecom-events = { workspace = true }
-# torch bản CPU (image nhỏ); image GPU của recsys thay wheel cu121 trong Dockerfile.gpu
+# torch bản CPU (image nhỏ); không service nào chạy GPU
 torch = { index = "pytorch-cpu" }
 
 [[tool.uv.index]]
@@ -82,8 +74,8 @@ explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["services", "ml", "pipelines", "packages/ecom_common/tests", "packages/ecom_events/tests"]
-# Code service chưa đóng gói (import chéo recsys_api ↔ recsys, GĐ3) → vẫn tìm qua pythonpath.
-pythonpath = [".", "packages/ecom_common/src", "packages/ecom_events/src", "services/recsys/src", "services/agent/src", "services/nlp/src", "services/stream_producer/src", "services/stream_consumer/src", "services/catalog/src", "services/search/src", "services/payment_sim/src", "services/cart_order/src", "services/review/src", "services/notification/src", "services/recommendation/src", "services/experiment/src", "services/identity/src", "services/tracking_ingest/src", "tools/simulator/src", "pipelines/spark_jobs/src", "ml/recsys/src", "ml/agent_eval/src"]
+# Code service chưa đóng gói → vẫn tìm qua pythonpath.
+pythonpath = [".", "packages/ecom_common/src", "packages/ecom_events/src", "services/agent/src", "services/nlp/src", "services/catalog/src", "services/search/src", "services/payment_sim/src", "services/cart_order/src", "services/review/src", "services/notification/src", "services/recommendation/src", "services/experiment/src", "services/identity/src", "services/tracking_ingest/src", "tools/simulator/src", "pipelines/spark_jobs/src", "ml/recsys/src", "ml/agent_eval/src"]
 
 [tool.ruff]
 target-version = "py310"

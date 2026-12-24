@@ -42,7 +42,7 @@
 
 ## 6. Tiêu thụ event
 - **Idempotent bắt buộc** (outbox có thể gửi trùng): lưu `event_id` đã xử lý (bảng `processed_events` hoặc Redis set có TTL ≥ 7 ngày).
-- Lỗi xử lý: retry có backoff; quá số lần → topic `<topic>.dlq` (như `new_reviews_dlq` hiện có) kèm lý do.
+- Lỗi xử lý: retry có backoff; quá số lần → topic `<topic>.dlq` kèm lý do.
 - Không giả định thứ tự giữa các thực thể khác nhau.
 
 ## 7. Danh mục event
@@ -72,4 +72,4 @@
 | `promotion.coupon.granted.v1` / `.redeemed.v1` | cart-order | Iceberg (dữ liệu uplift), experiment | 3 |
 | `fraud.risk.flagged.v1` | fraud | review (hàng đợi kiểm duyệt), ops | 4 |
 
-**Chuyển đổi topic cũ:** `new_reviews` → `review.review.submitted.v1`; `recsys_predictions` → `recsys.recommendation.served.v1`; `agent_feedback` → `agent.feedback.given.v1`. Giữ topic cũ song song tới hết lát cắt 2.
+**Chuyển đổi topic cũ:** `new_reviews` → `review.review.submitted.v1`; `recsys_predictions` → `recsys.recommendation.served.v1`; `agent_feedback` → `agent.feedback.given.v1`. Code của topic cũ đã gỡ ở cuối lát 2.

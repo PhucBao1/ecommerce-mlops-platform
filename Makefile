@@ -45,11 +45,11 @@ down:  ## dừng mọi service của project (mọi profile)
 ps:  ## trạng thái container
 	$(COMPOSE) --profile '*' ps
 
-logs:  ## xem log: make logs SERVICE=recsys-api
+logs:  ## xem log: make logs SERVICE=agent-api
 	$(COMPOSE) --profile '*' logs -f $(SERVICE)
 
-build:  ## build 1 service: make build SERVICE=recsys-api
-	@test -n "$(SERVICE)" || (echo "Thiếu SERVICE, ví dụ: make build SERVICE=recsys-api" && exit 1)
+build:  ## build 1 service: make build SERVICE=agent-api
+	@test -n "$(SERVICE)" || (echo "Thiếu SERVICE, ví dụ: make build SERVICE=agent-api" && exit 1)
 	$(COMPOSE) --profile '*' build $(SERVICE)
 
 db-init:  ## tạo database còn thiếu trên volume postgres-app đã có

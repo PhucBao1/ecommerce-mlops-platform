@@ -1,7 +1,7 @@
 # Middleware dùng chung, tham chiếu bằng <tên>@file trong label.
 http:
   middlewares:
-    # Công cụ quản trị (Grafana, Prometheus, Jaeger, MLflow, Metabase, Qdrant, dashboard).
+    # Công cụ quản trị (Grafana, Prometheus, Jaeger, MLflow, Metabase, dashboard).
     # File sinh bằng `make traefik-users` — không đặt mật khẩu trong label (khuyến cáo của Traefik).
     admin-auth:
       basicAuth:

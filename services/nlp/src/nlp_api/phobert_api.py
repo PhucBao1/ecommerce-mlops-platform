@@ -20,7 +20,7 @@ app = FastAPI(title="PhoBERT Sentiment API", version="1.0")
 # =========================================================
 # AUTH + RATE LIMIT
 #
-# Cùng pattern với recsys_api/main.py và agent_api/guardrails.py (Redis
+# Cùng pattern với agent_api/guardrails.py (Redis
 # INCR theo key, window 60s) — không bịa cơ chế khác cho nhất quán giữa
 # các service. NLP_API_KEY không set = auth tắt (dev local).
 # =========================================================
@@ -29,7 +29,7 @@ NLP_API_KEY = os.getenv("NLP_API_KEY")
 _RATE_LIMIT_PER_MIN = int(os.getenv("NLP_RATE_LIMIT_PER_MIN", "60"))
 _PUBLIC_PATHS = {"/health", "/ready"}
 
-# db=3 — cùng concern rate-limit với recsys_api/agent_api (P2-7), tách khỏi
+# db=3 — cùng concern rate-limit với agent_api (P2-7), tách khỏi
 # cache (db=0) / Feast (db=1) / agent memory (db=2).
 _redis_client = redis.Redis(
     host=os.getenv("REDIS_HOST", "redis"),
@@ -67,7 +67,7 @@ async def auth_and_rate_limit(request: Request, call_next):
                 status_code=429, content={"detail": "Rate limit exceeded"}
             )
     except Exception:
-        pass  # Redis down — fail open, cùng trade-off với recsys_api/agent_api
+        pass  # Redis down — fail open, cùng trade-off với agent_api
 
     return await call_next(request)
 

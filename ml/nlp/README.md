@@ -14,7 +14,7 @@ spark_batch_infer.py
   └── lakehouse.silver.cleaned_comment  — đọc input
         └── lakehouse.gold.comment_predictions  — ghi output (MERGE INTO)
 
-services/stream_consumer/src/stream_consumer/sentiment_model.py
+services/nlp/src/nlp_api/review_worker.py
   └── artifacts/nlp_models/phobert/ — load model (serving real-time)
 
 services/nlp/src/nlp_api/phobert_api.py

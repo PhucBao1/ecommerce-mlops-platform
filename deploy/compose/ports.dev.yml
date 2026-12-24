@@ -20,8 +20,6 @@ services:
     ports: ["127.0.0.1:8082:8080"]   # Spark UI
   spark-thrift:
     ports: ["127.0.0.1:10000:10000"]
-  qdrant:
-    ports: ["127.0.0.1:6333:6333"]
   jaeger:
     ports: ["127.0.0.1:4317:4317"]
   ollama:

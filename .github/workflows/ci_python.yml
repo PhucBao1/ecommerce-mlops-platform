@@ -28,7 +28,7 @@ jobs:
       - uses: dorny/paths-filter@v4
         id: filter
         with:
-          # Import chéo (GĐ3 sẽ gỡ): recsys_api và spark_jobs dùng recsys
+          # Import chéo (GĐ3 sẽ gỡ): spark_jobs dùng recsys
           filters: |
             shared:
               - pyproject.toml
@@ -84,17 +84,8 @@ jobs:
               - services/tracking_ingest/**
               - packages/ecom_events/**
               - configs/experiments/**
-            recsys-api:
-              - services/recsys/**
-              - tools/scripts/make_fake_artifacts.py
-              - ml/recsys/src/**
-              - ml/feature_store/**
-            stream-consumer:
-              - services/stream_consumer/**
-              - ml/feature_store/**
             recsys-ml:
               - ml/recsys/**
-              - services/recsys/src/**
             agent-eval:
               - ml/agent_eval/**
             spark-jobs:
@@ -105,7 +96,7 @@ jobs:
         env:
           CHANGES: ${{ steps.filter.outputs.changes }}
         run: |
-          all='["ecom-common","ecom-events","agent-api","nlp-api","catalog","search","payment-sim","cart-order","review","notification","recommendation","experiment","simulator","identity","tracking-ingest","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
+          all='["ecom-common","ecom-events","agent-api","nlp-api","catalog","search","payment-sim","cart-order","review","notification","recommendation","experiment","simulator","identity","tracking-ingest","recsys-ml","agent-eval","spark-jobs"]'
           if echo "$CHANGES" | jq -e 'index("shared")' > /dev/null; then
             packages="$all"
           else
