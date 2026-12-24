@@ -21,5 +21,6 @@
 | [0015](0015-english-product-content.md) | Nội dung sản phẩm giữ tiếng Anh gốc, không dịch máy (thay phần dịch của 0012) | Accepted | 24/12/2026 |
 | [0016](0016-dev-sample-built-locally.md) | Tạo mẫu dev trực tiếp trên máy local khi chưa có AWS (bổ sung 0014) | Accepted | 24/12/2026 |
 | [0017](0017-recommendation-service.md) | Service gợi ý mới `recommendation`, tách khỏi `recsys` cũ | Proposed | 24/12/2026 |
+| [0018](0018-double-entry-ledger.md) | Sổ cái bút toán kép đặt trong `payment-sim` | Proposed | 24/12/2026 |
 
 **Câu hỏi chưa thành ADR (quyết định trong design doc):** vector store cho RAG (giữ FAISS/Qdrant hay gộp pgvector) → `design/agent-v2`; ánh xạ REES46 → tập con catalog → `design/data-foundation`.

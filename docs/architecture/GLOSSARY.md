@@ -26,9 +26,14 @@
 | Tồn kho | stock | Số lượng có thể bán của một biến thể |
 | Thanh toán | payment | Giao dịch trả tiền cho một đơn qua `PaymentProvider` |
 | Nhà cung cấp thanh toán | payment provider | Interface thanh toán: `simulated`, sau này `vnpay_sandbox`, `momo_sandbox`, `cod` |
-| Đổi trả | return | Yêu cầu trả/đổi món của đơn đã giao |
+| Trả hàng | return | Yêu cầu trả một số món của đơn đã giao; thực thể riêng, có vòng đời riêng (`docs/design/returns.md`) |
+| Hoàn tiền | refund | Tiền trả lại người mua, một phần hoặc toàn bộ một payment |
+| Sổ cái | ledger | Bút toán kép của mọi dòng tiền; chỉ thêm, không sửa, tổng mỗi giao dịch bằng 0 |
+| Tiền giữ hộ | held | Tiền người mua đã trả, sàn giữ tới khi đơn `COMPLETED` |
+| Phí sàn | fee | Phần sàn giữ lại khi nhả tiền cho người bán |
+| Trả tiền người bán | payout | Lệnh rút số dư của người bán (giả lập) |
 
-**Trạng thái đơn hàng:** `PENDING` → `AWAITING_PAYMENT` (đã giữ hàng, chờ cổng thanh toán; COD bỏ qua bước này) → `CONFIRMED` → `SHIPPED` → `DELIVERED`; nhánh lỗi `REJECTED` (hết hàng), `CANCELLED` (thanh toán lỗi, hết hạn 15 phút hoặc người dùng hủy), `RETURN_REQUESTED` → `RETURNED`. Chi tiết: `docs/design/checkout-saga.md`.
+**Trạng thái đơn hàng:** `PENDING` → `AWAITING_PAYMENT` (đã giữ hàng, chờ cổng thanh toán; COD bỏ qua bước này) → `CONFIRMED` → `SHIPPED` → `DELIVERED` → `COMPLETED` (lát 3: người mua xác nhận hoặc sau 4 ngày); nhánh lỗi `REJECTED` (hết hàng), `CANCELLED` (thanh toán lỗi, hết hạn 15 phút hoặc người dùng hủy). Trả hàng không phải trạng thái của đơn. Chi tiết: `docs/design/checkout-saga.md`.
 
 ## Nguồn dữ liệu (ADR-0012)
 | Thuật ngữ (VI) | Tên trong code | Định nghĩa |

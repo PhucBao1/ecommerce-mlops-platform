@@ -4,7 +4,7 @@ Trạng thái: Implemented (lát 1; mục 4.5 ở lát 2) · Ngày: 12/12/2026 �
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [ADR-0009](../architecture/adr/0009-checkout-saga-orchestration-outbox.md), [payment-sim](payment-sim.md), [events-and-outbox](events-and-outbox.md), [identity-and-auth](identity-and-auth.md), [THREAT_MODEL_checkout](../security/THREAT_MODEL_checkout.md), [TEST_STRATEGY mục 2](../quality/TEST_STRATEGY.md)
 
 ## 1. Bối cảnh và phạm vi
-Service `cart-order` giữ giỏ hàng, tồn kho, đơn hàng, và điều phối saga checkout (ADR-0009). Thanh toán ở `payment-sim`. Phạm vi: giỏ, checkout, hủy đơn, vòng đời đơn tới `DELIVERED` (giao hàng giả lập). Đổi trả để sau.
+Service `cart-order` giữ giỏ hàng, tồn kho, đơn hàng, và điều phối saga checkout (ADR-0009). Thanh toán ở `payment-sim`. Phạm vi: giỏ, checkout, hủy đơn, vòng đời đơn tới `DELIVERED` (giao hàng giả lập). Lát 3 thêm mốc `COMPLETED` ([ledger-and-payout](ledger-and-payout.md) 4.3) và trả hàng ([returns](returns.md)).
 
 ## 2. Mục tiêu / Không phải mục tiêu
 - **Mục tiêu:** không bán quá tồn kho; không trừ tiền hai lần; mọi nhánh lỗi có bước bù; agent (lát 2) dùng cùng API.

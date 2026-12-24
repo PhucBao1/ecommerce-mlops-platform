@@ -6,6 +6,7 @@
 - Người bán nhỏ tự vận hành shop với trợ lý đề xuất, mọi thay đổi do người bán duyệt.
 - Metric (PRFAQ_seller): thời gian đăng một sản phẩm; tỉ lệ đề xuất được chấp nhận không sửa; tỉ lệ ngày hết hàng; sai số dự báo (WQL/MASE) so với seasonal naive.
 - Khuyến mãi: doanh thu ròng/user của chính sách uplift so với phát ngẫu nhiên cùng ngân sách (A/B trong simulator).
+- Tiền: 0 lần sổ cái lệch với cổng thanh toán; mọi yêu cầu trả có kết quả trong hạn.
 - Guardrail: 0 thay đổi giá/tồn kho không qua duyệt; không lộ danh sách khách cho người bán.
 
 ## Bối cảnh
@@ -13,6 +14,7 @@ Persona P3 (Hùng) không có analyst, tự làm mọi việc. Ngành làm theo 
 
 ## Giả định
 - Một số store lớn trong dữ liệu Amazon được gán tài khoản demo; dữ liệu dự báo và uplift là mô phỏng — ghi rõ trên giao diện và báo cáo.
+- Tiền giữ, phí sàn và tiền trả người bán đều là giả lập, không nối ngân hàng.
 
 ## User story
 
@@ -76,6 +78,32 @@ Persona P3 (Hùng) không có analyst, tự làm mọi việc. Ngành làm theo 
 - AC1: Cho trước chiến dịch ngẫu nhiên đã chạy, Khi huấn luyện, Thì có Qini/AUUC trên tập giữ lại cho S/T/X-learner và sai số so với hiệu ứng thật của mô hình phản ứng tổng hợp.
 - AC2: Cho trước A/B ba nhánh trong simulator, Khi kết thúc, Thì báo cáo doanh thu ròng/user với SRM đã kiểm và ghi rõ "dữ liệu mô phỏng".
 
+### US-3.12 Biết tiền của mọi đơn đang ở đâu · P5 · Bắt buộc · design: ledger-and-payout
+**Là** chủ dự án, **tôi muốn** mọi dòng tiền có bút toán kép không sửa được, **để** truy được từng cent. Làm trước US-3.13 và US-3.14.
+- AC1: Cho trước đơn đã trả tiền, Khi event thanh toán tới hai lần, Thì sổ cái chỉ có một giao dịch và tổng bút toán bằng 0.
+- AC2: Cho trước một bút toán đã ghi, Khi có lệnh sửa hoặc xóa, Thì database từ chối.
+- AC3: Cho trước số tiền ở cổng khác sổ cái, Khi chạy đối soát, Thì có cảnh báo kèm danh sách đơn lệch, không tự sửa.
+
+### US-3.13 Nhận tiền bán hàng · P3 · Bắt buộc · design: ledger-and-payout, seller-center
+**Là** Hùng, **tôi muốn** thấy tiền đang giữ, có thể rút và đã rút, **để** biết shop thực thu bao nhiêu.
+- AC1: Cho trước đơn đã giao, Khi người mua bấm "Đã nhận được hàng" hoặc qua 4 ngày không có yêu cầu trả, Thì đơn `COMPLETED` và tiền trừ phí sàn chuyển sang "có thể rút".
+- AC2: Cho trước đơn đã giao còn yêu cầu trả đang mở, Khi qua 4 ngày, Thì đơn chưa hoàn thành và tiền vẫn bị giữ.
+- AC3: Cho trước số dư $95, Khi gửi hai lệnh rút $95 cùng lúc, Thì chỉ một lệnh thành công.
+- AC4: Cho trước tài khoản của shop khác hoặc token của agent, Khi xem số dư hay rút tiền của shop, Thì bị từ chối.
+
+### US-3.14 Yêu cầu trả hàng · P1 · Bắt buộc · design: returns, ledger-and-payout
+**Là** Lan, **tôi muốn** trả một món trong đơn đã giao, **để** lấy lại tiền khi hàng không đúng.
+- AC1: Cho trước đơn giao trong 15 ngày, Khi yêu cầu trả một món, Thì có yêu cầu `REQUESTED` với số tiền hoàn đúng giá đã trả của món đó.
+- AC2: Cho trước đơn giao quá 15 ngày, Khi yêu cầu trả, Thì bị từ chối kèm lý do.
+- AC3: Cho trước đơn có mã giảm giá, Khi trả lần lượt hết các món, Thì tổng tiền hoàn bằng đúng số đã trả.
+- AC4: Cho trước đã mua 2 cái, Khi gửi cùng lúc hai yêu cầu trả 2 cái, Thì chỉ một yêu cầu được nhận.
+
+### US-3.15 Xử lý hàng trả · P3 · Bắt buộc · design: returns, seller-center
+**Là** Hùng, **tôi muốn** duyệt hoặc từ chối yêu cầu trả và ghi tình trạng hàng, **để** không mất tiền oan và kho đúng.
+- AC1: Cho trước yêu cầu mới, Khi quá 2 ngày không trả lời, Thì yêu cầu tự được duyệt.
+- AC2: Cho trước hàng trả còn bán được, Khi bấm đã nhận, Thì tồn kho tăng và người mua được hoàn tiền; hàng hỏng thì tồn kho giữ nguyên.
+- AC3: Cho trước đơn đã hoàn thành và tiền đã rút, Khi hoàn tiền cho người mua, Thì số dư của shop bị trừ, có thể âm, và không rút được cho tới khi hết âm.
+
 ## Thiết kế tương tác
 Các trang seller-center mục 3; `AgentPanel` + `ApprovalCard` dùng chung; biểu đồ dự báo có dải p10–p90.
 
@@ -83,7 +111,8 @@ Các trang seller-center mục 3; `AgentPanel` + `ApprovalCard` dùng chung; bi�
 | Câu hỏi | Ai trả lời | Hạn |
 |---|---|---|
 | Dạng hàm phản ứng tổng hợp cho simulator | Chủ dự án | Trước US-3.11 |
+| Mức phí sàn cho demo (đề xuất 5%) | Chủ dự án | Trước US-3.13 |
 | Có dùng taxonomy Shopify làm khung? | Research khi làm US-3.1 | Đầu lát 3 |
 
 ## Không làm
-Nhiều nhân viên một shop; đối soát doanh thu; thuộc tính từ ảnh; gom sản phẩm trùng; giá động; combo/mua X tặng Y.
+Nhiều nhân viên một shop; ngân hàng, thuế, hóa đơn thật; đổi hàng và phí ship trả hàng; giao diện ops cho tranh chấp trả hàng (lát 4); thuộc tính từ ảnh; gom sản phẩm trùng; giá động; combo/mua X tặng Y.

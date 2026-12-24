@@ -14,7 +14,7 @@ Thanh toán giả lập nhưng **cùng hình dạng với cổng Việt Nam** đ
 
 ## 2. Mục tiêu / Không phải mục tiêu
 - **Mục tiêu:** interface `PaymentProvider` dùng được cho cổng thật; giả lập được mọi lỗi để test saga; không có dữ liệu thẻ.
-- **Không phải:** đối soát ngân hàng, hoàn tiền một phần.
+- **Không phải:** đối soát ngân hàng. Hoàn tiền một phần làm ở lát 3 ([ledger-and-payout](ledger-and-payout.md)).
 
 ## 3. Sản phẩm (lớp 1)
 Sau "Đặt hàng", khách sang trang thanh toán giả lập (`/pay/{payment_id}`, ghi rõ **"Môi trường thử nghiệm — không trừ tiền thật"**) với nút Thanh toán thành công / Thất bại / Hủy, rồi được đưa về trang kết quả đơn.
