@@ -1,6 +1,6 @@
 # Design doc: agent-v2
 
-Trạng thái: Draft (chế độ 1–3 đã cài; còn tool `checkout` của chế độ 4 và eval) · Ngày: 12/12/2026 · Lát cắt: 2 · Service: agent (persona buyer; seller lát 3, data lát 4)
+Trạng thái: Draft (4 chế độ đã cài; còn eval) · Ngày: 12/12/2026 · Lát cắt: 2 · Service: agent (persona buyer; seller lát 3, data lát 4)
 Liên quan: [PRD lát 2](../product/prd/slice-2.md), [delegation-and-mandates](delegation-and-mandates.md), [agent-eval](agent-eval.md), [identity-and-auth](identity-and-auth.md), [llm-gateway](llm-gateway.md), [frontend-foundation](frontend-foundation.md) mục 4.5, [THREAT_MODEL_agent](../security/THREAT_MODEL_agent.md), [PRFAQ_storefront](../product/PRFAQ_storefront.md), [PRODUCT_RESEARCH_2 Phần II](../../PRODUCT_RESEARCH_2.md)
 
 ## 1. Bối cảnh và phạm vi
@@ -39,7 +39,8 @@ Phạm vi: agent mua sắm hành động được qua API nghiệp vụ, với 4
 | `view_cart`, `list_orders`, `get_order` | cart-order | đọc dữ liệu user | 1 | — |
 | `add_to_cart`, `update_cart_item`, `remove_from_cart` | cart-order | ghi | 2 | Chế độ 2: **mỗi lần**; chế độ 3–4: không (giỏ chưa phải tiền) |
 | `propose_cart` | identity (tạo closed mandate chờ duyệt) | ghi | 3 | Luôn — user duyệt cả giỏ |
-| `checkout` | cart-order `POST /v1/checkout` + `mandate_id` | ghi, tốn tiền | 4 | Không duyệt từng lần, nhưng **bắt buộc** khớp open mandate (delegation-and-mandates) |
+| `get_purchase_limits` | identity, catalog (tên danh mục) | đọc | 4 | — |
+| `checkout` | cart-order `POST /v1/checkout:by-mandate` | ghi, tốn tiền | 4 | Không duyệt từng lần, nhưng **bắt buộc** khớp mandate mở (delegation-and-mandates). Model phải liệt kê các món định mua; giỏ có món khác thì tool từ chối và agent hỏi khách, vì đặt đơn là đặt cả giỏ |
 | `cancel_order` | cart-order | ghi | 2 | Luôn |
 Tool chỉ được **nạp** vào model theo chế độ hiện hành (model không thấy tool ghi ở chế độ 1). Nhưng việc nạp tool chỉ là lớp tiện lợi; **kiểm soát thật nằm ở API nghiệp vụ** (scope token + chế độ tra ở identity).
 

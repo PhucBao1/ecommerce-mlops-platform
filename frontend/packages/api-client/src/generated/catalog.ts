@@ -319,6 +319,8 @@ export interface components {
             seller_id: string | null;
             /** Category Id */
             category_id: string;
+            /** Category Ids */
+            category_ids: string[];
         };
     };
     responses: never;

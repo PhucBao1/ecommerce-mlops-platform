@@ -112,23 +112,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/internal/users/{user_id}/addresses/{address_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Internal Address */
-        get: operations["internal_address_v1_internal_users__user_id__addresses__address_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/users/me/delegations": {
         parameters: {
             query?: never;
@@ -438,13 +421,15 @@ export interface components {
             items: components["schemas"]["CartItem"][];
             /** Payment Method */
             payment_method: string;
-            /** Ship To Address Id */
-            ship_to_address_id: string;
         };
-        /** Authorized */
+        /**
+         * Authorized
+         * @description Địa chỉ đi thẳng từ identity sang cart-order; agent không thấy và không chọn được (A6).
+         */
         Authorized: {
             /** Mandate Id */
             mandate_id: string;
+            address: components["schemas"]["ShipTo"];
         };
         /** CartItem */
         CartItem: {
@@ -639,6 +624,17 @@ export interface components {
             user_id: string;
             /** Reason */
             reason: string;
+        };
+        /** ShipTo */
+        ShipTo: {
+            /** Full Name */
+            full_name: string;
+            /** Phone */
+            phone: string;
+            /** Line */
+            line: string;
+            /** Province */
+            province: string;
         };
         /** UserProfile */
         UserProfile: {
@@ -950,38 +946,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    internal_address_v1_internal_users__user_id__addresses__address_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: string;
-                address_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddressOut"];
-                };
             };
             /** @description Validation Error */
             422: {

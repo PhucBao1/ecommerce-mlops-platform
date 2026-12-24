@@ -98,16 +98,11 @@ def test_address_book(client):
 
 
 def test_address_is_private(client):
-    """Agent và người khác không đọc được; chỉ cart-order lấy đúng địa chỉ của đúng khách."""
+    """Agent và người khác không đọc được."""
     a = client.post(A, json=HOME, headers=user()).json()
     assert client.get(A, headers=agent()).status_code == 403
     assert client.delete(f"{A}/{a['id']}", headers=user("u-2")).status_code == 404
     assert client.post(f"{A}/{a['id']}:make_default", headers=user("u-2")).status_code == 404
-    path = f"/v1/internal/users/u-1/addresses/{a['id']}"
-    assert client.get(path, headers=service()).json()["line"] == HOME["line"]
-    assert client.get(path.replace("u-1", "u-2"), headers=service()).status_code == 404
-    for headers in (user(), agent(), service("svc-review")):
-        assert client.get(path, headers=headers).status_code == 403
 
 
 def test_address_limit(client):
