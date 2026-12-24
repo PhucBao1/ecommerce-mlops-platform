@@ -30,6 +30,8 @@ ADD --checksum=sha256:0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14eb
 ENV EMBEDDING_MODEL_DIR=/app/embedding
 
 ENV PYTHONPATH=/app/src
+# Phép nhân ở đây nhỏ và mỗi request một luồng: để BLAS tự chia luồng thì các request giành nhau CPU
+ENV OPENBLAS_NUM_THREADS=1
 RUN useradd --create-home --uid 10001 app
 USER app
 

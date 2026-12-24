@@ -125,12 +125,12 @@ class Engine:
         độ giống trung bình của các món cho mượn; không nhân thì hàng mới chiếm chỗ gần gấp ba phần của nó.
         """
         a = self.arrays
-        learned = (a["item_vectors"] @ a["item_vectors"][item]) * a["cohesion"] * a["cohesion"][item]
-        likeness = (a["text"] @ a["text"][item] + 0.5 * learned
-                    + SAME_LEAF_BONUS * (a["leaf"] == a["leaf"][item]))
-        same = np.flatnonzero(a["branch"] == a["branch"][item])
+        same = np.flatnonzero(a["branch"] == a["branch"][item])  # lọc trước: nhanh gấp mấy lần tính cả catalog
         same = same[same != item]
-        return same[np.argsort(-likeness[same], kind="stable")[:SIMILAR]]
+        learned = (a["item_vectors"][same] @ a["item_vectors"][item]) * a["cohesion"][same] * a["cohesion"][item]
+        likeness = (a["text"][same] @ a["text"][item] + 0.5 * learned
+                    + SAME_LEAF_BONUS * (a["leaf"][same] == a["leaf"][item]))
+        return same[np.argsort(-likeness, kind="stable")[:SIMILAR]]
 
     def complements(self, items: list[int]) -> list[tuple[int, float, int]]:
         """(sản phẩm, điểm, món trong giỏ kéo nó vào), cộng điểm khi nhiều món cùng kéo."""
