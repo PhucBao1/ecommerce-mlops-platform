@@ -79,6 +79,11 @@ class AuthorizeRequest(Input):
     ship_to_address_id: Id
 
 
+class VerifyCartRequest(Input):
+    user_id: str = Field(max_length=64)
+    items: list[CartItem] = Field(min_length=1, max_length=50)
+
+
 class ReleaseRequest(Input):
     user_id: str = Field(max_length=64)
     reason: str = Field(max_length=60, pattern=r"^[A-Z_]+$")
@@ -299,6 +304,20 @@ def authorize(mandate_id: str, body: AuthorizeRequest, session: Session = Depend
         _move(session, m, "USED", body.agent)
     session.commit()
     return Authorized(mandate_id=closed.id)
+
+
+@router.post("/mandates/{mandate_id}:verify-cart", status_code=204, dependencies=[Depends(require_service("svc-cart-order"))])
+def verify_cart(mandate_id: str, body: VerifyCartRequest, session: Session = Depends(get_session)):
+    """Chế độ 3: khách tự thanh toán giỏ trợ lý đã chọn. Món, số lượng hay giá đổi sau lúc duyệt thì phải duyệt lại."""
+    _, m = _lock(session, mandate_id, body.user_id)
+    status, digest = m.status, m.cart_hash
+    kind = m.kind
+    session.commit()
+    if kind != "closed" or status != "APPROVED":
+        raise ProblemError(409, "MANDATE_NOT_ACTIVE", "Giỏ này chưa được duyệt hoặc đã hết hạn, hãy duyệt lại")
+    if cart_hash([i.model_dump() for i in body.items]) != digest:
+        raise ProblemError(409, "MANDATE_CART_CHANGED", "Giỏ hoặc giá đã đổi so với lúc bạn duyệt, hãy xem và duyệt lại")
+    return Response(status_code=204)
 
 
 @router.post("/mandates/by-order/{order_id}:release", status_code=204,

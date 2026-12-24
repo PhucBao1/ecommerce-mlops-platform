@@ -228,3 +228,22 @@ def test_every_change_is_logged(client, session_factory):
     with session_factory() as s:
         log = s.execute(text("SELECT status, actor FROM mandate_events WHERE mandate_id = :id ORDER BY id"), {"id": m["id"]}).all()
     assert log == [("PENDING_APPROVAL", "u-1"), ("APPROVED", "u-1"), ("USED", "agent-buyer"), ("APPROVED", "svc-cart-order")]
+
+
+def test_us_2_4_ac2_customer_checkout_must_match_the_approved_cart(client):
+    delegate(client, 3)
+    m = propose(client).json()
+
+    def verify(item=ITEM, **kw):
+        r = client.post(f"/v1/mandates/{m['id']}:verify-cart", json={"user_id": "u-1", "items": [item], **kw}, headers=service())
+        return r.json()["code"] if r.content else r.status_code
+
+    assert verify() == "MANDATE_NOT_ACTIVE"  # chưa duyệt
+    client.post(f"/v1/mandates/{m['id']}:approve", headers=user())
+    assert verify() == 204
+    assert verify({**ITEM, "unit_price_cents": 1100}) == "MANDATE_CART_CHANGED"
+    assert verify({**ITEM, "quantity": 3}) == "MANDATE_CART_CHANGED"
+    assert verify(user_id="u-2") == "NOT_FOUND"
+    for headers in (user(), agent()):
+        r = client.post(f"/v1/mandates/{m['id']}:verify-cart", json={"user_id": "u-1", "items": [ITEM]}, headers=headers)
+        assert r.status_code == 403

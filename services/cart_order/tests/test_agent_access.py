@@ -7,10 +7,14 @@ import pytest
 ITEMS = "/v1/carts/me/items"
 
 
+def keyed(headers, key=None):
+    return {**headers, "Idempotency-Key": key or str(uuid.uuid4())}
+
+
 def writes(shop, headers):
     """Mọi thao tác sửa giỏ, trả danh sách mã trạng thái."""
     c = shop.client
-    return [c.post(ITEMS, headers=headers, json={"variant_id": "var_b"}).status_code,
+    return [c.post(ITEMS, headers=keyed(headers), json={"variant_id": "var_b"}).status_code,
             c.patch(f"{ITEMS}/var_a", headers=headers, json={"quantity": 5}).status_code,
             c.delete(f"{ITEMS}/var_a", headers=headers).status_code]
 
@@ -94,3 +98,27 @@ def test_us_2_4_ac3_agent_cannot_check_out(shop, delegations, mode):
 
 def test_service_accounts_have_no_orders(shop):
     assert shop.client.get("/v1/orders", headers=shop.auth("svc", azp="svc-review", roles=())).status_code == 403
+
+
+def test_agent_add_is_idempotent(shop, delegations):
+    """Agent gọi lại khi không rõ lần trước đã xong chưa: không cộng hai lần (US-2.3 AC1)."""
+    delegations.current = 2
+    headers, key = shop.agent("cart:write"), str(uuid.uuid4())
+    body = {"variant_id": "var_a", "quantity": 2}
+    for _ in range(3):
+        assert shop.client.post(ITEMS, headers=keyed(headers, key), json=body).json()["item_count"] == 2
+    assert shop.client.post(ITEMS, headers=keyed(headers, key), json={**body, "quantity": 3}).json()["code"] == "IDEMPOTENCY_KEY_REUSED"
+    assert shop.client.post(ITEMS, headers=headers, json=body).json()["code"] == "IDEMPOTENCY_KEY_REQUIRED"
+    assert shop.client.post(ITEMS, headers=keyed(headers), json=body).json()["item_count"] == 4
+    assert shop.add().status_code == 200  # khách bấm trên trang không cần khóa
+
+
+def test_us_2_4_ac2_price_change_after_cart_approval_needs_a_new_approval(shop, catalog, mandates):
+    mandate_id = "mnd_" + "a" * 32
+    shop.add()
+    mandates.approved[mandate_id] = 1000
+    catalog.prices["var_a"] = 1200
+    r = shop.checkout(1200, mandate_id=mandate_id)  # khách đã thấy giá mới, nhưng giỏ duyệt là giá cũ
+    assert (r.status_code, r.json()["code"]) == (409, "MANDATE_CART_CHANGED")
+    mandates.approved[mandate_id] = 1200
+    assert shop.checkout(1200, mandate_id=mandate_id).status_code == 201

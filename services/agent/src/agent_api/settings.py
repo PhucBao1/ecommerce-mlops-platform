@@ -32,6 +32,9 @@ class AgentSettings(BaseSettings):
     agent_prompt_version: str = "v1"
     max_steps: int = 8  # số lần gọi model mỗi lượt (A8)
     history_turns: int = 10
+    # Tắt là chỉ còn chế độ tư vấn, kể cả khi khách đã bật chế độ cao hơn
+    agent_write_tools_enabled: bool = False
+    schema_auto_register: bool = False
     max_concurrent_turns: int = 16
     messages_per_minute: int = 20
     user_daily_budget_usd: float = 0.10

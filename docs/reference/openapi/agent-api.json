@@ -191,6 +191,141 @@
           }
         }
       }
+    },
+    "/v1/agent-actions/{action_id}:approve": {
+      "post": {
+        "tags": [
+          "conversations",
+          "actions"
+        ],
+        "summary": "Approve Action",
+        "description": "Chỉ phiên của khách; token agent bị từ chối (A3). Trả stream làm tiếp câu trả lời đang dở.\n\n`propose_cart`: client phải duyệt mandate ở identity trước, agent chỉ hỏi lại trạng thái.",
+        "operationId": "approve_action_v1_agent_actions__action_id__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Action Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AI SDK UI message stream v1",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-actions/{action_id}:reject": {
+      "post": {
+        "tags": [
+          "conversations",
+          "actions"
+        ],
+        "summary": "Reject Action",
+        "operationId": "reject_action_v1_agent_actions__action_id__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Action Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AI SDK UI message stream v1",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/feedback": {
+      "post": {
+        "tags": [
+          "conversations",
+          "feedback"
+        ],
+        "summary": "Give Feedback",
+        "operationId": "give_feedback_v1_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -253,6 +388,26 @@
           "created_at"
         ],
         "title": "ConversationOut"
+      },
+      "FeedbackIn": {
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Message Id"
+          },
+          "helpful": {
+            "type": "boolean",
+            "title": "Helpful"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "message_id",
+          "helpful"
+        ],
+        "title": "FeedbackIn"
       },
       "HTTPValidationError": {
         "properties": {

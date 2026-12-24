@@ -67,6 +67,19 @@ class FakeDelegations:
         return self.current
 
 
+class FakeMandates:
+    """identity `:verify-cart`: khớp giá đã duyệt trong `approved`."""
+
+    def __init__(self):
+        self.approved: dict[str, int] = {}
+
+    def verify_cart(self, mandate_id, user_id, items):
+        from ecom_common.problems import ProblemError
+
+        if self.approved.get(mandate_id) != sum(i["unit_price_cents"] * i["quantity"] for i in items):
+            raise ProblemError(409, "MANDATE_CART_CHANGED", "Giỏ đã đổi")
+
+
 @pytest.fixture(autouse=True)
 def _env(monkeypatch):
     from cart_order.settings import get_settings
@@ -110,7 +123,12 @@ def delegations():
 
 
 @pytest.fixture
-def client(database, idp, catalog, payments, delegations, monkeypatch):
+def mandates():
+    return FakeMandates()
+
+
+@pytest.fixture
+def client(database, idp, catalog, payments, delegations, mandates, monkeypatch):
     from cart_order import clients, saga
     from cart_order.main import app
     from cart_order.models import Stock
@@ -123,6 +141,7 @@ def client(database, idp, catalog, payments, delegations, monkeypatch):
     idp.override(app, "cart-order")
     app.dependency_overrides[clients.get_catalog] = lambda: catalog
     app.dependency_overrides[clients.get_payments] = lambda: payments
+    app.dependency_overrides[clients.get_mandates] = lambda: mandates
     app.dependency_overrides[get_delegations] = lambda: delegations
     monkeypatch.setattr(saga, "get_payments", lambda: payments)
     return TestClient(app)

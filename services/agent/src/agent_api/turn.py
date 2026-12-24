@@ -8,17 +8,20 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from ecom_common.problems import ProblemError
 from langchain_core.messages import HumanMessage
+from langgraph.types import Command
 from sqlalchemy import func, or_, update
 from sqlalchemy.orm import Session
 
-from agent_api import prompt_registry
+from agent_api import actions, prompt_registry
 from agent_api.clients import CustomerApi, ToolError
 from agent_api.db import db
-from agent_api.graph import TurnContext
+from agent_api.graph import TurnContext, decided
 from agent_api.llm import is_budget_error
 from agent_api.metrics import FIRST_TEXT, TURN_SECONDS, TURNS
 from agent_api.models import Conversation, Message
@@ -85,41 +88,84 @@ def _events(out: MessageBuilder, events: Iterator[dict], started: float) -> Iter
             yield from out.tool_end(e["id"], e.get("output"), e.get("error"))
             for s in e.get("sources", ()):
                 yield from out.source(s["id"], s["title"])
+        elif e["type"] == "approval":
+            yield from out.approval(e["id"], e["card"])
+        elif e["type"] == "action":
+            yield from out.action_done(e["id"], e["card"])
         elif e["type"] == "step-end":
             yield from out.end_step()
 
 
-def run(graph, conversation_id: str, user_id: str, text: str, tool_context: ToolContext, llm) -> Iterator[str]:
-    started, out, outcome = time.monotonic(), MessageBuilder(new_id("msg")), "ok"
-    keep = KEEP_WITHOUT
-    yield from out.start()
-    try:
-        api = tool_context.api
-        mode = api.mode()
-        context = TurnContext(user_id, mode, system_prompt(mode), llm, tool_context)
-        config = {"configurable": {"thread_id": conversation_id}, "recursion_limit": 4 * get_settings().max_steps}
-        yield from _events(out, graph.stream({"messages": [HumanMessage(text)]}, config, context=context, stream_mode="custom"), started)
-        if cards := product_cards(api, out.text):
-            yield from out.data("products", cards)
-        if api.remembers():
-            keep = KEEP_WITH_CONSENT
-        yield from out.finish()
-    except Exception as exc:
-        outcome = "budget" if is_budget_error(exc) else "error"
-        # Nội dung lỗi có thể kèm tin nhắn của khách, nên chỉ ghi loại lỗi
-        logger.error("turn_failed", extra={"conversation_id": conversation_id, "error": type(exc).__name__, "outcome": outcome})
-        yield from out.error("Trợ lý đang quá tải, bạn thử lại sau ít phút nhé." if outcome == "budget"
-                             else "Trợ lý gặp lỗi, bạn thử gửi lại nhé.")
-        yield from out.finish("error")
-    finally:
-        _save(conversation_id, out, keep)
-        TURNS.labels(outcome).inc()
-        TURN_SECONDS.observe(time.monotonic() - started)
+@dataclass
+class Turn:
+    """Một lượt: câu mới của khách, hoặc làm tiếp sau khi khách bấm Duyệt/Từ chối."""
+
+    graph: Any
+    llm: Any
+    tools: ToolContext
+    user_id: str
+    conversation_id: str
+    out: MessageBuilder
+
+    def ask(self, text: str, connected: Callable[[], bool]) -> Iterator[str]:
+        yield from self._run(connected, lambda: self._ask(text))
+
+    def resume(self, action_id: str, connected: Callable[[], bool]) -> Iterator[str]:
+        yield from self._run(connected, lambda: self._resume(action_id))
+
+    @property
+    def _config(self) -> dict:
+        return {"configurable": {"thread_id": self.conversation_id}, "recursion_limit": 4 * get_settings().max_steps}
+
+    def _ask(self, text: str) -> Iterator[str | dict]:
+        messages = self.graph.get_state(self._config).values.get("messages", [])
+        if results := decided(messages, self.conversation_id):
+            # Lượt trước dừng ở chỗ chờ duyệt: ghi kết cục thật của nó trước khi khách nói tiếp
+            self.graph.update_state(self._config, {"messages": results}, as_node="approval")
+        yield {"messages": [HumanMessage(text)]}
+
+    def _resume(self, action_id: str) -> Iterator[str | dict]:
+        action = actions.execute(self.tools, action_id)
+        yield from self.out.action_done(action.tool_call_id, actions.card(action))
+        if not actions.waiting(self.out.id) and self.graph.get_state(self._config).next == ("approval",):
+            yield Command(resume=True)
+
+    def _run(self, connected: Callable[[], bool], prepare: Callable[[], Iterator]) -> Iterator[str]:
+        """`prepare` trả các chunk gửi ngay, rồi đầu vào cho đồ thị (không có thì đồ thị không chạy)."""
+        started, out, outcome, keep = time.monotonic(), self.out, "ok", KEEP_WITHOUT
+        api = self.tools.api
+        yield from out.start()
+        try:
+            for item in prepare():
+                if isinstance(item, str):
+                    yield item
+                    continue
+                mode = api.mode()
+                context = TurnContext(self.user_id, self.conversation_id, out.id, mode, system_prompt(mode), self.llm, self.tools, connected)
+                yield from _events(out, self.graph.stream(item, self._config, context=context, stream_mode="custom"), started)
+                if cards := product_cards(api, out.text):
+                    yield from out.data("products", cards)
+            if api.remembers():
+                keep = KEEP_WITH_CONSENT
+            yield from out.finish("tool-calls" if actions.waiting(out.id) else "stop")
+        except Exception as exc:
+            outcome = "budget" if is_budget_error(exc) else "error"
+            # Nội dung lỗi có thể kèm tin nhắn của khách, nên chỉ ghi loại lỗi
+            logger.error("turn_failed", extra={"conversation_id": self.conversation_id, "error": type(exc).__name__, "outcome": outcome})
+            yield from out.error("Trợ lý đang quá tải, bạn thử lại sau ít phút nhé." if outcome == "budget"
+                                 else "Trợ lý gặp lỗi, bạn thử gửi lại nhé.")
+            yield from out.finish("error")
+        finally:
+            _save(self.conversation_id, out, keep)
+            TURNS.labels(outcome).inc()
+            TURN_SECONDS.observe(time.monotonic() - started)
 
 
 def _save(conversation_id: str, out: MessageBuilder, keep: timedelta) -> None:
     with db.factory() as session, session.begin():
-        if out.parts:
+        if message := session.get(Message, out.id):
+            message.parts = out.parts
+        elif out.parts:
             session.add(Message(id=out.id, conversation_id=conversation_id, role="assistant", parts=out.parts))
         session.execute(update(Conversation).where(Conversation.id == conversation_id)
                         .values(busy_until=None, retain_until=now() + keep))
@@ -128,9 +174,9 @@ def _save(conversation_id: str, out: MessageBuilder, keep: timedelta) -> None:
 _slots = threading.BoundedSemaphore(get_settings().max_concurrent_turns)
 
 
-def in_background(session: Session, chunks: Callable[[], Iterator[str]]) -> Iterator[str]:
+def in_background(session: Session, chunks: Callable[[Callable[[], bool]], Iterator[str]]) -> Iterator[str]:
     """Commit `session` rồi chạy lượt ở luồng riêng: khách đóng trang giữa chừng thì câu trả lời vẫn được làm
-    xong và lưu lại."""
+    xong và lưu lại. `chunks` nhận hàm cho biết khách còn đang xem hay không."""
     if not _slots.acquire(blocking=False):
         raise ProblemError(503, "ASSISTANT_BUSY", "Trợ lý đang quá tải, bạn thử lại sau nhé", headers={"Retry-After": "10"})
     try:
@@ -139,10 +185,11 @@ def in_background(session: Session, chunks: Callable[[], Iterator[str]]) -> Iter
         _slots.release()
         raise
     out: queue.SimpleQueue[str | None] = queue.SimpleQueue()
+    gone = threading.Event()
 
     def work() -> None:
         try:
-            for chunk in chunks():
+            for chunk in chunks(lambda: not gone.is_set()):
                 out.put(chunk)
         except Exception:
             logger.exception("turn_crashed")
@@ -150,6 +197,11 @@ def in_background(session: Session, chunks: Callable[[], Iterator[str]]) -> Iter
             _slots.release()
             out.put(None)
 
-    threading.Thread(target=contextvars.copy_context().run, args=(work,), name="turn", daemon=True).start()
-    return iter(out.get, None)
+    def read() -> Iterator[str]:
+        try:
+            yield from iter(out.get, None)
+        finally:
+            gone.set()
 
+    threading.Thread(target=contextvars.copy_context().run, args=(work,), name="turn", daemon=True).start()
+    return read()

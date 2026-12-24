@@ -269,6 +269,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mandates/{mandate_id}:verify-cart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Cart
+         * @description Chế độ 3: khách tự thanh toán giỏ trợ lý đã chọn. Món, số lượng hay giá đổi sau lúc duyệt thì phải duyệt lại.
+         */
+        post: operations["verify_cart_v1_mandates__mandate_id__verify_cart_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/mandates/by-order/{order_id}:release": {
         parameters: {
             query?: never;
@@ -650,6 +670,13 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VerifyCartRequest */
+        VerifyCartRequest: {
+            /** User Id */
+            user_id: string;
+            /** Items */
+            items: components["schemas"]["CartItem"][];
         };
     };
     responses: never;
@@ -1176,6 +1203,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Authorized"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_cart_v1_mandates__mandate_id__verify_cart_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mandate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyCartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

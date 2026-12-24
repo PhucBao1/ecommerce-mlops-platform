@@ -7,6 +7,7 @@ dependencies = [
     # opentelemetry-instrumentation 0.4x import pkg_resources
     "setuptools==79.0.1",
     "ecom-common[service,db,client,redis]",
+    "ecom-events",
     "fastapi==0.115.6",
     "uvicorn[standard]==0.32.1",
     "pydantic==2.10.0",

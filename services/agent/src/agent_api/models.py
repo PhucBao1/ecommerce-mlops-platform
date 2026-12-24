@@ -35,3 +35,30 @@ class Message(Base):
     role: Mapped[str]
     parts: Mapped[list[dict]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.clock_timestamp())
+
+
+class Action(Base):
+    """Một việc ghi của agent. Trạng thái duyệt chỉ nằm ở đây, không bao giờ lấy từ tin nhắn client gửi (A12).
+
+    PENDING → APPROVED → EXECUTED | FAILED;  PENDING → REJECTED | EXPIRED | CANCELLED (khách nhắn tin mới)
+    """
+
+    __tablename__ = "pending_actions"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    message_id: Mapped[str]  # tin nhắn trả lời đang dở, cũng là "lượt"
+    tool_call_id: Mapped[str]
+    user_id: Mapped[str]
+    tool: Mapped[str]
+    args: Mapped[dict] = mapped_column(JSONB)
+    args_hash: Mapped[str]
+    target: Mapped[str]  # thứ bị tác động; bị từ chối rồi thì không đề xuất lại trong cùng lượt
+    preview: Mapped[dict] = mapped_column(JSONB)  # nội dung thẻ duyệt
+    mode: Mapped[int]
+    mandate_id: Mapped[str | None]
+    status: Mapped[str]
+    result: Mapped[dict | None] = mapped_column(JSONB)
+    expires_at: Mapped[datetime] = mapped_column(Timestamp)
+    decided_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.clock_timestamp())

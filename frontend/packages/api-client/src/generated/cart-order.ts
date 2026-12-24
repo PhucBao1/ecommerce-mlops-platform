@@ -332,6 +332,11 @@ export interface components {
              * @description Tổng tiền khách đang thấy; lệch với server → 409 PRICE_CHANGED
              */
             expected_total_cents: number;
+            /**
+             * Mandate Id
+             * @description Giỏ do trợ lý chọn mà khách đã duyệt (chế độ 3); giỏ hoặc giá đã đổi → 409, phải duyệt lại
+             */
+            mandate_id?: string | null;
         };
         /** CheckoutResult */
         CheckoutResult: {
@@ -542,6 +547,7 @@ export interface operations {
             query?: never;
             header?: {
                 "X-Anonymous-Id"?: string | null;
+                "Idempotency-Key"?: string | null;
             };
             path?: never;
             cookie?: never;

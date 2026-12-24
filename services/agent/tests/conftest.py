@@ -18,6 +18,7 @@ def _env(monkeypatch):
     from agent_api.settings import get_settings
 
     monkeypatch.delenv("PROMETHEUS_MULTIPROC_DIR", raising=False)
+    monkeypatch.setenv("AGENT_WRITE_TOOLS_ENABLED", "true")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
@@ -81,6 +82,7 @@ class FakeShop:
     def __init__(self):
         self.calls, self.exchanges, self.replies = [], [], {}
         self.mode, self.memory = 1, False
+        self.cart, self.mandates, self.seen_keys = {}, {}, set()
         self.products = {i: product(i) for i in ("prd_1", "prd_2")}
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -99,6 +101,21 @@ class FakeShop:
             return httpx.Response(200, json={"items": [{"mode": self.mode}] if self.mode > 1 else []})
         if path == "/v1/users/me/consents":
             return httpx.Response(200, json={"agent_memory": self.memory})
+        if path.startswith("/v1/carts/me"):
+            return self.edit_cart(request, path)
+        if path == "/v1/variants":
+            v = request.url.params["ids"]
+            p = self.products.get(v.removeprefix("var_"))
+            return httpx.Response(200, json={"items": [
+                {"variant_id": v, "product_id": p["id"], "title": p["title"], "price_cents": p["price_cents"]}] if p else []})
+        if path == "/v1/mandates/cart":
+            items = json.loads(request.content)["items"]
+            m = {"id": f"mnd_{len(self.mandates)}", "status": "PENDING_APPROVAL",
+                 "total_cents": sum(i["unit_price_cents"] * i["quantity"] for i in items)}
+            self.mandates[m["id"]] = m
+            return httpx.Response(201, json=m)
+        if path == "/v1/users/me/mandates":
+            return httpx.Response(200, json={"items": list(self.mandates.values())})
         if path == "/v1/search":
             return httpx.Response(200, json={"items": list(self.products.values()), "total": len(self.products)})
         if path == "/v1/products":
@@ -114,6 +131,27 @@ class FakeShop:
         if path.startswith("/v1/products/"):
             return httpx.Response(200, json=self.products[path.rsplit("/", 1)[1]])
         return httpx.Response(404, json={"code": "NOT_FOUND", "detail": "Không tìm thấy"})
+
+
+    def edit_cart(self, request, path):
+        """Như cart-order: POST cộng dồn, nhưng cùng Idempotency-Key thì chỉ một lần."""
+        if request.method == "POST":
+            body, key = json.loads(request.content), request.headers["Idempotency-Key"]
+            if key not in self.seen_keys:
+                self.seen_keys.add(key)
+                self.cart[body["variant_id"]] = self.cart.get(body["variant_id"], 0) + body["quantity"]
+        elif request.method == "PATCH":
+            self.cart[path.rsplit("/", 1)[1]] = json.loads(request.content)["quantity"]
+        elif request.method == "DELETE":
+            self.cart.pop(path.rsplit("/", 1)[1], None)
+        lines = [{"variant_id": v, "product_id": v.removeprefix("var_"), "title": f"Headphones {v}", "unit_price_cents": 4599,
+                  "quantity": q, "availability": "IN_STOCK", "available": 10} for v, q in self.cart.items()]
+        return httpx.Response(200, json={"items": lines, "item_count": sum(self.cart.values()),
+                                         "total_cents": 4599 * sum(self.cart.values())})
+
+    def wrote(self):
+        """Các lệnh ghi đã tới API nghiệp vụ."""
+        return [(m, p) for host, m, p, _ in self.calls if host == "cart-order" and m != "GET"]
 
 
 def product(i, **kw):
@@ -184,8 +222,17 @@ class Chat:
         assert r.status_code == 201, r.text
         return r.json()["id"]
 
+    def decide(self, action_id, verb="approve"):
+        return self.client.post(f"/v1/agent-actions/{action_id}:{verb}", headers=self.headers)
+
+    def approve(self, action_id, verb="approve"):
+        return self.read(self.decide(action_id, verb))
+
     def say(self, conversation, text):
-        r = self.client.post(f"/v1/conversations/{conversation}/messages", json={"text": text}, headers=self.headers)
+        return self.read(self.client.post(f"/v1/conversations/{conversation}/messages", json={"text": text}, headers=self.headers))
+
+    @staticmethod
+    def read(r):
         assert r.status_code == 200, r.text
         assert r.headers["x-vercel-ai-ui-message-stream"] == "v1"
         frames = [f.removeprefix("data: ") for f in r.text.strip().split("\n\n")]
@@ -245,6 +292,10 @@ def customer(app):
 
 def types(chunks):
     return [c["type"] for c in chunks]
+
+
+def cards_of(chunks):
+    return [c["data"] for c in chunks if c["type"] == "data-action"]
 
 
 def text_of(chunks):

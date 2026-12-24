@@ -1,0 +1,14 @@
+{
+  "type": "record",
+  "name": "ActionRejectedPayload",
+  "namespace": "ecom.events.agent",
+  "doc": "agent.action.rejected.v1 — việc không được làm.",
+  "fields": [
+    {"name": "action_id", "type": "string"},
+    {"name": "conversation_id", "type": "string"},
+    {"name": "tool", "type": "string"},
+    {"name": "mode", "type": "int", "doc": "Chế độ ủy quyền lúc đề xuất, 1..4"},
+    {"name": "mandate_id", "type": ["null", "string"], "default": null},
+    {"name": "reason", "type": "string", "doc": "USER | EXPIRED | SUPERSEDED"}
+  ]
+}

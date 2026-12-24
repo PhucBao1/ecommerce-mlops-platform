@@ -6,6 +6,7 @@ from typing import Annotated
 
 from ecom_common.auth import AuthError, Principal, current_principal, require_scope, require_user_actor
 from ecom_common.delegation import require_delegation
+from ecom_common.idempotency import claim_key, idempotency_key
 from ecom_common.problems import ProblemError, not_found
 from fastapi import APIRouter, Depends, Header
 from sqlalchemy import delete, func, select
@@ -109,9 +110,17 @@ def get_cart(owner: Owner = Depends(cart_owner), session: Session = Depends(db.s
     return render(session, owner, catalog)
 
 
+def agent_key(principal: Principal = Depends(current_principal),
+              key: Annotated[str | None, Header(alias="Idempotency-Key")] = None) -> str | None:
+    """Agent gọi lại khi không rõ lần trước đã xong chưa, nên bắt buộc có khóa; khách bấm trên trang thì không."""
+    return idempotency_key(key) if key or principal.is_agent else None
+
+
 @router.post("/me/items", response_model=CartOut, dependencies=AGENT_WRITE)
-def add_item(body: CartItemAdd, owner: Owner = Depends(cart_owner), session: Session = Depends(db.session),
-             catalog: Catalog = Depends(get_catalog)):
+def add_item(body: CartItemAdd, owner: Owner = Depends(cart_owner), key: str | None = Depends(agent_key),
+             session: Session = Depends(db.session), catalog: Catalog = Depends(get_catalog)):
+    if key and not claim_key(session, key, scope=f"cart:{owner.user_id or owner.anonymous_id}", request=body.model_dump()).is_new:
+        return render(session, owner, catalog)  # đã cộng ở lần gọi trước
     if body.variant_id not in catalog.variants([body.variant_id]):
         raise not_found("sản phẩm")
     if stock.levels(session, [body.variant_id])[body.variant_id] <= 0:

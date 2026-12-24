@@ -1,19 +1,23 @@
 """Đồ thị: `model` ↔ `tools` cho tới khi model trả lời xong hoặc hết số bước (agent-v2 4.2, 4.5).
 
+Có việc chờ khách duyệt thì dừng ở `approval` (LangGraph `interrupt`); trạng thái nằm trong checkpoint nên khách
+duyệt sau khi service khởi động lại vẫn chạy tiếp được.
+
 Mọi thứ của riêng một lượt (token, chế độ, kết nối) đi qua `TurnContext`, LangGraph không ghi nó vào checkpoint.
 """
 
 import contextvars
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.runtime import Runtime
+from langgraph.types import interrupt
 
-from agent_api import tools
+from agent_api import actions, tools
 from agent_api.clients import ToolError
 from agent_api.cost_guard import record_cost
 from agent_api.metrics import TOKENS
@@ -25,10 +29,13 @@ TOOL_OUTPUT_TURNS = 3  # lượt cũ hơn thì bỏ kết quả tool khỏi prom
 @dataclass
 class TurnContext:
     user_id: str
+    conversation_id: str
+    message_id: str
     mode: int
     prompt: str
     llm: Any
     tools: tools.ToolContext
+    connected: Callable[[], bool]
 
 
 def _calls(message: AIMessage) -> list[dict]:
@@ -82,16 +89,39 @@ def model_node(state: MessagesState, runtime: Runtime[TurnContext]) -> dict:
                                    invalid_tool_calls=full.invalid_tool_calls)]}
 
 
+def _data(call: dict, value, *, error: bool = False) -> ToolMessage:
+    return ToolMessage(tools.as_data(value), tool_call_id=call["id"], status="error" if error else "success")
+
+
+def _is_write(call: dict) -> bool:
+    tool = tools.TOOLS.get(call["name"])
+    return tool is not None and tool.writes
+
+
+def _run_write(ctx: TurnContext, call: dict) -> tuple[ToolMessage | None, dict]:
+    """Ghi lại đề xuất. Cần duyệt thì chưa có kết quả; không cần thì làm luôn."""
+    try:
+        if call["args"] is None:
+            raise ToolError("Tham số không phải JSON hợp lệ. Gọi lại một lần.", "INVALID_ARGS")
+        tool = tools.find(call["name"], ctx.mode)
+        action = actions.propose(ctx, call["id"], tool, tools.parse(tool, call["args"]))
+    except ToolError as exc:
+        return _data(call, {"error": exc.code, "message": str(exc)}, error=True), {"type": "tool-end", "id": call["id"], "error": str(exc)}
+    if action.status == "PENDING":
+        return None, {"type": "approval", "id": call["id"], "card": actions.card(action)}
+    action = actions.execute(ctx.tools, action.id)
+    return _data(call, actions.for_model(action)), {"type": "action", "id": call["id"], "card": actions.card(action)}
+
+
 def _run_tool(ctx: TurnContext, call: dict) -> tuple[ToolMessage, dict]:
     done = {"type": "tool-end", "id": call["id"]}
     try:
         if call["args"] is None:
             raise ToolError("Tham số không phải JSON hợp lệ. Gọi lại một lần.", "INVALID_ARGS")
-        result = tools.execute(ctx.tools, call["name"], call["args"], ctx.mode)
+        result = tools.read(ctx.tools, call["name"], call["args"], ctx.mode)
     except ToolError as exc:
-        content = tools.as_data({"error": exc.code, "message": str(exc)})
-        return ToolMessage(content, tool_call_id=call["id"], status="error"), {**done, "error": str(exc)}
-    return ToolMessage(tools.as_data(result.data), tool_call_id=call["id"]), {**done, "output": result.summary, "sources": result.sources}
+        return _data(call, {"error": exc.code, "message": str(exc)}, error=True), {**done, "error": str(exc)}
+    return _data(call, result.data), {**done, "output": result.summary, "sources": result.sources}
 
 
 def tools_node(state: MessagesState, runtime: Runtime[TurnContext]) -> dict:
@@ -100,23 +130,50 @@ def tools_node(state: MessagesState, runtime: Runtime[TurnContext]) -> dict:
         write({"type": "tool-start", "id": call["id"], "name": call["name"], "args": call["args"] or {}})
     with ThreadPoolExecutor(max_workers=4) as pool:
         # copy_context: span của từng tool vẫn nằm trong trace của lượt
-        jobs = [pool.submit(contextvars.copy_context().run, _run_tool, runtime.context, call) for call in calls]
+        jobs = [pool.submit(contextvars.copy_context().run, _run_tool, runtime.context, call) for call in calls if not _is_write(call)]
         results = [j.result() for j in jobs]
+    # Việc ghi làm lần lượt, đúng thứ tự model gọi
+    results += [_run_write(runtime.context, call) for call in calls if _is_write(call)]
     for _, event in results:
         write(event)
     write({"type": "step-end"})
-    return {"messages": [message for message, _ in results]}
+    return {"messages": [message for message, _ in results if message is not None]}
 
 
-def _next(state: MessagesState) -> str:
+def open_calls(messages: list[AnyMessage]) -> list[dict]:
+    """Lời gọi tool của lượt này chưa có kết quả."""
+    answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+    last = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
+    return [c for c in _calls(last) if c["id"] not in answered] if last else []
+
+
+def decided(messages: list[AnyMessage], conversation_id: str) -> list[ToolMessage]:
+    """Kết quả các việc chờ duyệt, đọc từ `pending_actions` chứ không từ thứ client gửi."""
+    calls = open_calls(messages)
+    found = actions.by_calls(conversation_id, [c["id"] for c in calls])
+    return [_data(c, actions.for_model(found[c["id"]])) for c in calls if c["id"] in found]
+
+
+def approval_node(state: MessagesState, runtime: Runtime[TurnContext]) -> dict:
+    interrupt("chờ khách duyệt")
+    return {"messages": decided(state["messages"], runtime.context.conversation_id)}
+
+
+def _after_model(state: MessagesState) -> str:
     return "tools" if _calls(state["messages"][-1]) else END
+
+
+def _after_tools(state: MessagesState) -> str:
+    return "approval" if open_calls(state["messages"]) else "model"
 
 
 def build(checkpointer):
     graph = StateGraph(MessagesState, context_schema=TurnContext)
     graph.add_node("model", model_node)
     graph.add_node("tools", tools_node)
+    graph.add_node("approval", approval_node)
     graph.add_edge(START, "model")
-    graph.add_conditional_edges("model", _next, ["tools", END])
-    graph.add_edge("tools", "model")
+    graph.add_conditional_edges("model", _after_model, ["tools", END])
+    graph.add_conditional_edges("tools", _after_tools, ["approval", "model"])
+    graph.add_edge("approval", "model")
     return graph.compile(checkpointer=checkpointer)

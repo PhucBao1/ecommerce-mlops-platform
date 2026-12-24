@@ -17,9 +17,10 @@ CLIENT_ID = "agent-buyer"
 class ToolError(Exception):
     """Lỗi kể lại được cho model và khách; không chứa chi tiết nội bộ."""
 
-    def __init__(self, message: str, code: str = "UNAVAILABLE"):
+    def __init__(self, message: str, code: str = "UNAVAILABLE", *, uncertain: bool = False):
         super().__init__(message)
         self.code = code
+        self.uncertain = uncertain  # không rõ phía kia đã làm hay chưa
 
 
 class Backends:
@@ -73,7 +74,7 @@ class CustomerApi:
             response = self._backends.request(service, method, path, headers=headers, **kwargs)
         except httpx.HTTPError as exc:
             logger.warning("backend_unreachable", extra={"service": service, "error": type(exc).__name__})
-            raise ToolError("Hệ thống đang bận, chưa lấy được thông tin này") from exc
+            raise ToolError("Hệ thống đang bận, chưa lấy được thông tin này", uncertain=True) from exc
         if response.is_success:
             return response.json() if response.content else {}
         try:
@@ -83,7 +84,7 @@ class CustomerApi:
         code = problem.get("code", f"HTTP_{response.status_code}")
         logger.info("backend_refused", extra={"service": service, "status": response.status_code, "code": code})
         if response.status_code >= 500:
-            raise ToolError("Hệ thống đang bận, chưa lấy được thông tin này", code)
+            raise ToolError("Hệ thống đang bận, chưa lấy được thông tin này", code, uncertain=True)
         raise ToolError(problem.get("detail") or "Yêu cầu không hợp lệ", code)
 
     def mode(self) -> int:
@@ -93,6 +94,10 @@ class CustomerApi:
         except (ToolError, KeyError):
             return 1
         return max((d["mode"] for d in items), default=1)
+
+    def mandate_status(self, mandate_id: str) -> str | None:
+        items = self.call("identity", "GET", "/v1/users/me/mandates", scope="delegation:read")["items"]
+        return next((m["status"] for m in items if m["id"] == mandate_id), None)
 
     def remembers(self) -> bool:
         try:
