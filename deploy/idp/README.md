@@ -4,7 +4,7 @@ Thiết kế: [identity-and-auth](../../docs/design/identity-and-auth.md) · quy
 
 - Issuer: `http://auth.localhost/realms/ecom` (giống nhau từ trình duyệt và từ container — Traefik có alias `auth.localhost` trong network `ecom`).
 - Admin console: `http://auth.localhost/admin`, tài khoản `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` trong `.env`.
-- `realm-ecom.json` được import khi Keycloak khởi động **lần đầu**; realm đã có trong `keycloak_db` thì bỏ qua. Sửa file này rồi muốn áp dụng: xoá realm trong admin console (hoặc `make down` + xoá volume `postgres-app-data`, mất mọi DB app) rồi khởi động lại.
+- `realm-ecom.json` được import khi Keycloak khởi động **lần đầu**; realm đã có trong `keycloak_db` thì bỏ qua. Thêm/sửa **client** trong file này rồi chạy `make idp-sync` (ghi đè client cùng tên, giữ user). Sửa phần khác của realm: đổi trong admin console, hoặc xoá realm rồi khởi động lại.
 - Secret client và mật khẩu user mẫu là placeholder `${KC_...}`, lấy từ env lúc import (`.env.example` mục KEYCLOAK).
 
 ## User mẫu (chỉ dev)
