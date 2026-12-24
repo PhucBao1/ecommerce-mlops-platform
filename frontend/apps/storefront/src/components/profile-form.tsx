@@ -12,6 +12,7 @@ export function ProfileForm({ initial }: { initial: UserProfile }) {
   const [displayName, setDisplayName] = useState(initial.display_name ?? "");
   const [phone, setPhone] = useState(initial.phone ?? "");
   const [locale, setLocale] = useState<"vi" | "en">(initial.locale === "en" ? "en" : "vi");
+  const [personalization, setPersonalization] = useState(initial.personalization);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   async function submit(e: FormEvent) {
@@ -21,6 +22,7 @@ export function ProfileForm({ initial }: { initial: UserProfile }) {
       display_name: displayName.trim() || null,
       phone: phone.trim() || null,
       locale,
+      personalization,
     };
     const res = await fetch("/api/me", {
       method: "PATCH",
@@ -57,6 +59,13 @@ export function ProfileForm({ initial }: { initial: UserProfile }) {
           <option value="en">English</option>
         </select>
       </div>
+      <label className="flex gap-3 text-sm">
+        <input type="checkbox" className="mt-0.5 size-4 accent-accent" checked={personalization} onChange={(e) => setPersonalization(e.target.checked)} />
+        <span>
+          <span className="font-medium">Gợi ý theo sở thích</span>
+          <span className="block text-muted">Dựa trên sản phẩm bạn đã xem và mua. Tắt thì trang chủ hiện hàng đang được mua nhiều.</span>
+        </span>
+      </label>
       <div className="flex items-center gap-3">
         <button type="submit" className={buttonClass.primary} disabled={status.kind === "saving"}>
           {status.kind === "saving" ? "Đang lưu…" : "Lưu"}

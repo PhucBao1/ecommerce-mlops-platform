@@ -1,0 +1,29 @@
+{
+  "type": "record",
+  "name": "RecommendationImpressedPayload",
+  "namespace": "ecom.events.track",
+  "doc": "track.recommendation.impressed.v1 — khối gợi ý hiện trong khung nhìn.",
+  "fields": [
+    {
+      "name": "recommendation_id",
+      "type": "string"
+    },
+    {
+      "name": "slot",
+      "type": "string",
+      "doc": "home.for_you | pdp.similar | cart.complements"
+    },
+    {
+      "name": "model_version",
+      "type": "string"
+    },
+    {
+      "name": "product_ids",
+      "type": {
+        "type": "array",
+        "items": "string"
+      },
+      "doc": "theo thứ tự hiển thị"
+    }
+  ]
+}

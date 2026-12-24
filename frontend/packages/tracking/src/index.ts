@@ -1,7 +1,7 @@
 import type { TrackEventName, TrackEvents } from "./events";
 import { sessionId } from "./session";
 
-export { TRACK_EVENT_FIELDS, viewSource, type TrackEventName, type TrackEvents, type ViewSource } from "./events";
+export { TRACK_EVENT_FIELDS, viewSource, type RecoSlot, type TrackEventName, type TrackEvents, type ViewSource } from "./events";
 export { sessionId } from "./session";
 
 export interface QueuedEvent {

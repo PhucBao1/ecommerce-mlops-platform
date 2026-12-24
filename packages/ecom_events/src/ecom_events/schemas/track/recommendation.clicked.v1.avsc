@@ -1,0 +1,21 @@
+{
+  "type": "record",
+  "name": "RecommendationClickedPayload",
+  "namespace": "ecom.events.track",
+  "doc": "track.recommendation.clicked.v1 — bấm một sản phẩm trong khối gợi ý.",
+  "fields": [
+    {
+      "name": "recommendation_id",
+      "type": "string"
+    },
+    {
+      "name": "product_id",
+      "type": "string"
+    },
+    {
+      "name": "position",
+      "type": "int",
+      "doc": "Bắt đầu từ 1"
+    }
+  ]
+}

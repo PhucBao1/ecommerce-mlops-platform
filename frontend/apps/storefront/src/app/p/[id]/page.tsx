@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { cache, Suspense } from "react";
 
 import { viewSource } from "@ecom/tracking";
 import { TrackOnMount } from "@ecom/tracking/react";
@@ -9,10 +9,12 @@ import { formatCents, Rating } from "@ecom/ui";
 
 import { AddToCart } from "@/components/add-to-cart";
 import { Gallery } from "@/components/gallery";
+import { ProductReviews } from "@/components/product-reviews";
+import { Recommendations } from "@/components/recommendations";
 import { categoryName, getProduct } from "@/lib/catalog";
 import { getStock } from "@/lib/shop";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ source?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ source?: string; stars?: string; reviews?: string }> };
 
 const loadProduct = cache(getProduct); // generateMetadata và trang dùng chung một lần gọi
 
@@ -22,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ProductPage({ params, searchParams }: Props) {
-  const [{ id }, { source }] = await Promise.all([params, searchParams]);
+  const [{ id }, { source, stars, reviews }] = await Promise.all([params, searchParams]);
   const product = await loadProduct(id);
   if (!product) notFound();
   const stock = await getStock(product.default_variant_id);
@@ -70,6 +72,13 @@ export default async function ProductPage({ params, searchParams }: Props) {
             <p lang="en" className="mt-3 whitespace-pre-line text-sm leading-relaxed">{product.description}</p>
           </section>
         ) : null}
+      </div>
+      <Suspense fallback={null}>
+        <ProductReviews productId={id} source={viewSource(source)} pageToken={reviews}
+          rating={["1", "2", "3", "4", "5"].includes(stars ?? "") ? Number(stars) : undefined} />
+      </Suspense>
+      <div className="mt-10">
+        <Recommendations title="Sản phẩm tương tự" input={{ slot: "pdp.similar", product_id: id, top_k: 10 }} />
       </div>
     </main>
   );
