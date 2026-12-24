@@ -16,7 +16,7 @@ Khung app có từ lát 0. Lát 1 làm các trang mua hàng. Agent panel giữ n
 |---|---|---|
 | Trang chủ | Khối `home.for_you`, danh mục nổi bật | `track.page.viewed.v1`, `track.recommendation.impressed.v1`, `track.recommendation.clicked.v1` |
 | Kết quả tìm kiếm / danh mục | Lọc (giá, brand, danh mục, còn hàng), sắp xếp, phân trang | `track.search.submitted.v1`, `track.search_result.clicked.v1` |
-| Chi tiết sản phẩm | Ảnh, giá, thuộc tính, tồn kho ("còn hàng"/"sắp hết"), review, `pdp.similar`; nhãn **"Bản dịch máy"** cạnh tiêu đề/tính năng và nút "Xem bản gốc (English)"; review tiếng Anh có nút dịch | `track.product.viewed.v1`, `track.cart_item.added.v1` |
+| Chi tiết sản phẩm | Ảnh, giá, thuộc tính, tồn kho ("còn hàng"/"sắp hết"), review, `pdp.similar`; nội dung sản phẩm tiếng Anh, giao diện tiếng Việt (ADR-0015) | `track.product.viewed.v1`, `track.cart_item.added.v1` |
 | Giỏ hàng | Dòng sản phẩm, đổi số lượng, `cart.complements`, tổng tiền | `track.cart_item.removed.v1`, `track.checkout.started.v1` |
 | Checkout | **Một trang tuyến tính**: địa chỉ → phương thức (giả lập/COD) → xem lại → Đặt hàng | — (đơn lấy từ event server) |
 | Kết quả đơn, Đơn của tôi | Trạng thái, lịch sử | — |

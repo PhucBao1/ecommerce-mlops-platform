@@ -369,7 +369,7 @@ Thay A/B cứng trong `recsys_api` (mục 1, #6). Thiết kế theo PRODUCT_RESE
 
 | Nguồn | Vai trò | Cách nạp |
 |---|---|---|
-| **Amazon Reviews 2023** (3 danh mục: Electronics, Cell_Phones_and_Accessories, Home_and_Kitchen) | Tầng dữ liệu đầy đủ cho ML (review, tương tác, metadata); **tập con 20.000 sản phẩm dịch sang tiếng Việt** làm catalog storefront | Batch → Iceberg; tập con → job dịch → catalog + review service |
+| **Amazon Reviews 2023** (3 danh mục: Electronics, Cell_Phones_and_Accessories, Home_and_Kitchen) | Tầng dữ liệu đầy đủ cho ML (review, tương tác, metadata); **tập con 20.000 sản phẩm** (nội dung tiếng Anh, ADR-0015) cho storefront/search/agent | Batch → Iceberg; tập con → catalog + review service |
 | **ViSpamReviews** | Review tiếng Việt thật có nhãn spam | Batch → Iceberg; huấn luyện/đánh giá fraud và mô hình tiếng Việt |
 | **REES46** (~285 triệu event) | Hành vi xem/giỏ/mua | Ánh xạ sang tập con 20.000 sản phẩm (theo danh mục + phân vị giá), rồi hai đường: **backfill** lịch sử thẳng vào Iceberg (không qua Kafka) và **simulator** gọi API thật với tốc độ cấu hình được → event sống đi qua tracking-ingest và saga — [data-foundation](../design/data-foundation.md) |
 
@@ -516,7 +516,7 @@ Mỗi lát cắt chạy được từ frontend tới dữ liệu và có metric 
 | Lát | Nội dung | Kết quả nhìn thấy được |
 |---|---|---|
 | **0. Nền móng** | REFACTOR_PLAN GĐ 0–2; compose theo profile + proxy; IdP + identity; LLM gateway; `ecom_events` (envelope, outbox); experiment service tối thiểu; frontend monorepo + design system | Đăng nhập được trên `shop.localhost`; agent hiện tại chạy qua LLM gateway |
-| **1. Mua hàng cơ bản** | catalog (tập con Amazon dịch tiếng Việt), search hybrid, recsys nối catalog, cart-order + saga, payment-sim, review, tracking-ingest, experiment, REES46 backfill + simulator | Tìm → xem → thêm giỏ → thanh toán giả lập → xem đơn; dashboard funnel từ event sống (simulator) và lịch sử (backfill) |
+| **1. Mua hàng cơ bản** | catalog (tập con Amazon, nội dung tiếng Anh), search hybrid, recsys nối catalog, cart-order + saga, payment-sim, review, tracking-ingest, experiment, REES46 backfill + simulator | Tìm → xem → thêm giỏ → thanh toán giả lập → xem đơn; dashboard funnel từ event sống (simulator) và lịch sử (backfill) |
 | **2. Agent mua sắm v2** | Tool = API nghiệp vụ, token ủy quyền, 4 chế độ, mandate, thẻ duyệt trong UI, môi trường eval kiểu τ-bench, notification | Agent tạo giỏ → người dùng duyệt → đơn được tạo; báo cáo pass^k |
 | **3. Seller center** | Quản lý sản phẩm/tồn kho/đơn; catalog enrichment; forecast + uplift; seller agent | Người bán xem dự báo, duyệt đề xuất giảm giá của agent |
 | **4. Vận hành** | Fraud/review moderation, dashboard thí nghiệm, data agent | Hàng đợi review nghi giả; hỏi dữ liệu bằng tiếng Việt |
@@ -612,8 +612,8 @@ Mức component/code không vẽ: chi tiết nằm trong design doc từng servi
 | R1 | Phạm vi quá lớn cho một người | Không lát cắt nào xong | Làm đúng thứ tự lát cắt; mỗi lát có demo |
 | R2 | RAM máy cá nhân không đủ chạy hết | Không demo được | Compose profile; `llm-local` tách riêng |
 | R3 | Token exchange cho agent trên Keycloak phức tạp hơn dự kiến | Trễ lát 2 | Đã kiểm qua tài liệu: V2 làm được scope/audience hẹp nhưng không có claim `act` → nhận diện agent bằng `azp` ([identity-and-auth](../design/identity-and-auth.md)); còn spike chạy thật |
-| R4 | Văn bản tiếng Việt là bản dịch máy; hành vi phiên REES46 ánh xạ nhiều-một; review Amazon không phải người mua Việt | Search/agent kém tự nhiên; kết luận hành vi không áp dụng cho thị trường VN | Đo chất lượng dịch; ghi rõ giới hạn trong báo cáo — [data-foundation](../design/data-foundation.md) mục 5 |
-| R6 | Giấy phép dữ liệu/model chưa rõ (Amazon Reviews 2023 không ghi giấy phép; VinAI Translate AGPL-3.0) | Không demo công khai được | Kiểm trước khi public — data-foundation mục 7 |
+| R4 | Nội dung sản phẩm tiếng Anh trên giao diện tiếng Việt (ADR-0015); hành vi phiên REES46 ánh xạ nhiều-một; review Amazon không phải người mua Việt | Search/agent kém tự nhiên; kết luận hành vi không áp dụng cho thị trường VN | Đo chất lượng dịch; ghi rõ giới hạn trong báo cáo — [data-foundation](../design/data-foundation.md) mục 5 |
+| R6 | Giấy phép dữ liệu/model chưa rõ (Amazon Reviews 2023 không ghi giấy phép) | Không demo công khai được | Kiểm trước khi public — data-foundation mục 7 |
 | R5 | LLM local yếu tiếng Việt | Không chuyển local được | Eval tiếng Việt trước (`EVAL_PLAN.md`) |
 | T1 | Nợ: `customer_id` trong body | Lỗ hổng | Lát 0 (mục 10) |
 | T2 | Nợ: A/B cứng md5 % 100 | Kết quả thí nghiệm sai | Lát 1 (mục 12) |

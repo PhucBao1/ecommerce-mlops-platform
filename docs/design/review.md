@@ -18,10 +18,10 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [events-and-outbox](events-
 
 ## 4. Kỹ thuật (lớp 2)
 ### 4.1 Dữ liệu (`review_db`)
-`reviews(id, product_id, user_id, order_id NULL, rating, title, content, content_vi NULL, language{en|vi}, is_verified_purchase, helpful_votes, source{amazon_import|native}, display_name, sentiment_score NULL, status{PUBLISHED|PENDING|HIDDEN}, created_at)`, UNIQUE `(user_id, product_id, order_id)`; `outbox`.
+`reviews(id, product_id, user_id, order_id NULL, rating, title, content, language{en|vi}, is_verified_purchase, helpful_votes, source{amazon_import|native}, display_name, sentiment_score NULL, status{PUBLISHED|PENDING|HIDDEN}, created_at)`, UNIQUE `(user_id, product_id, order_id)`; `outbox`.
 
 ### 4.2 Nạp review Amazon
-Từ `silver.reviews` cho các sản phẩm trong tập con 20.000: mỗi sản phẩm tối đa 50 review (ưu tiên `helpful_vote` cao và gần nhất) → `source=amazon_import`, `language=en`, `display_name="Khách hàng #<4 ký tự>"`, `is_verified_purchase = verified_purchase`. Dịch 5 review hữu ích nhất mỗi sản phẩm sang tiếng Việt (`content_vi`, cùng job dịch của data-foundation) để hiển thị; còn lại hiển thị bản gốc kèm nút dịch. Lọc che SĐT/email. Không phát event cho dữ liệu import (sentiment cho import tính bằng job batch).
+Từ `silver.reviews` cho các sản phẩm trong tập con 20.000: mỗi sản phẩm tối đa 50 review (ưu tiên `helpful_vote` cao và gần nhất) → `source=amazon_import`, `language=en`, `display_name="Khách hàng #<4 ký tự>"`, `is_verified_purchase = verified_purchase`. Hiển thị nguyên văn tiếng Anh (ADR-0015). Lọc che SĐT/email. Không phát event cho dữ liệu import (sentiment cho import tính bằng job batch).
 
 ### 4.3 API
 | Endpoint | Ghi chú |
@@ -34,7 +34,7 @@ Từ `silver.reviews` cho các sản phẩm trong tập con 20.000: mỗi sản 
 **Từ lát 4** sentiment đổi sang tiêu thụ `review.review.moderated.v1` để review rủi ro cao không vào sentiment/Feast (fraud-detection 4.1). Lát 1–3: `review.review.submitted.v1` (outbox) → consumer sentiment (refactor từ `stream.py`, đổi topic, thêm khử trùng `processed_events`) gọi nlp → cập nhật Feast như cũ và `PATCH` `sentiment_score` về review service (service account). Catalog tiêu thụ cùng event để cập nhật điểm sao.
 
 ## 5. ML/AI (lớp 3)
-- Sentiment theo ngôn ngữ: review tiếng Việt (viết trên sàn) → PhoBERT ONNX như cũ; review tiếng Anh nhập từ Amazon → mô hình tiếng Anh/đa ngôn ngữ (*chưa chọn, chưa research*) hoặc tạm dùng nhãn suy từ rating. Không chạy PhoBERT trên bản dịch máy.
+- Sentiment theo ngôn ngữ: review tiếng Việt (viết trên sàn) → PhoBERT ONNX như cũ; review tiếng Anh nhập từ Amazon → mô hình tiếng Anh/đa ngôn ngữ (*chưa chọn, chưa research*) hoặc tạm dùng nhãn suy từ rating.
 - Đánh giá PhoBERT trên dữ liệu tiếng Việt thật (bộ kiểm thử hiện có + ViSpamReviews cho nhiệm vụ spam).
 - Rating đi kèm review là nhãn yếu cho sentiment (rating ↔ cảm xúc).
 
@@ -43,7 +43,7 @@ Từ `silver.reviews` cho các sản phẩm trong tập con 20.000: mỗi sản 
 - Metric: độ trễ review → có sentiment, DLQ sentiment.
 
 ## 7. Bảo mật và quyền riêng tư
-- Không hiển thị `user_id` Amazon; review native hiển thị tên rút gọn do user chọn. Bản dịch review có nhãn "Bản dịch máy".
+- Không hiển thị `user_id` Amazon; review native hiển thị tên rút gọn do user chọn.
 - Giới hạn: 1 review / sản phẩm / đơn; rate limit tạo review; độ dài ≤ 5.000 ký tự (theo `schemas.py`).
 
 ## 8. Phương án đã cân nhắc

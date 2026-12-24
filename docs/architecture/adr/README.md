@@ -18,5 +18,7 @@
 | [0012](0012-data-sources-amazon-rees46-vispam.md) | Nguồn dữ liệu: Amazon Reviews 2023 + REES46 + ViSpamReviews, bỏ Tiki | Accepted | 13/12/2026 |
 | [0013](0013-money-in-usd.md) | Tiền trong hệ thống là cent USD; chỉ cổng VNPay quy đổi sang VND | Accepted | 13/12/2026 |
 | [0014](0014-data-platform-on-aws.md) | Dữ liệu đầy đủ trên S3; xử lý trên EC2 spot trước, EMR Serverless sau | Accepted | 13/12/2026 |
+| [0015](0015-english-product-content.md) | Nội dung sản phẩm giữ tiếng Anh gốc, không dịch máy (thay phần dịch của 0012) | Accepted | 24/12/2026 |
+| [0016](0016-dev-sample-built-locally.md) | Tạo mẫu dev trực tiếp trên máy local khi chưa có AWS (bổ sung 0014) | Accepted | 24/12/2026 |
 
 **Câu hỏi chưa thành ADR (quyết định trong design doc):** vector store cho RAG (giữ FAISS/Qdrant hay gộp pgvector) → `design/agent-v2`; ánh xạ REES46 → tập con catalog → `design/data-foundation`.

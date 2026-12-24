@@ -9,18 +9,18 @@
 - Guardrail: SLO search < 300 ms, trang sản phẩm p95 < 1 s, checkout thành công 99,5% (SLO.md); SRM trên mọi thí nghiệm.
 
 ## Bối cảnh
-Hiện người dùng chỉ có chatbot và Streamlit; không có tìm kiếm, giỏ, đơn. Lát 1 dựng hành trình mua cơ bản trên catalog 20.000 sản phẩm từ Amazon Reviews 2023 đã dịch tiếng Việt (ADR-0012); tương tác Amazon thật cho gợi ý, hành vi phiên REES46 cho funnel và thí nghiệm.
+Hiện người dùng chỉ có chatbot và Streamlit; không có tìm kiếm, giỏ, đơn. Lát 1 dựng hành trình mua cơ bản trên catalog tối đa 20.000 sản phẩm từ Amazon Reviews 2023, nội dung tiếng Anh, giao diện tiếng Việt (ADR-0012, ADR-0015); tương tác Amazon thật cho gợi ý, hành vi phiên REES46 cho funnel và thí nghiệm.
 
 ## Giả định
-- Bản dịch máy đủ tốt để search và trang sản phẩm dùng được — phải đo (data-foundation mục 4.7).
+- Người mua gõ tiếng Việt vẫn tìm được sản phẩm có nội dung tiếng Anh — phải đo riêng nhóm truy vấn tiếng Việt (search mục 5).
 - Ánh xạ REES46 → tập con đủ hợp lý cho funnel và simulator — kiểm bằng bảng ở data-foundation mục 4.7.
 - Thanh toán giả lập; dữ liệu mô phỏng — mọi số liệu báo cáo ghi rõ.
 
 ## User story
 
 ### US-1.1 Tìm kiếm bằng tiếng Việt có/không dấu · P1 · Bắt buộc · design: search
-**Là** Lan, **tôi muốn** gõ "tai nghe chong on" hay "tai nghe chống ồn" đều ra kết quả đúng, **để** tìm nhanh trên điện thoại.
-- AC1: Cho trước bộ 200 truy vấn có nhãn, Khi chạy ranker hybrid, Thì NDCG@10 cao hơn ranker chỉ từ khóa.
+**Là** Lan, **tôi muốn** gõ "tai nghe chong on" hay "tai nghe chống ồn" hay "noise cancelling headphones" đều ra kết quả đúng, **để** tìm nhanh trên điện thoại.
+- AC1: Cho trước bộ 200 truy vấn có nhãn (tiếng Việt có dấu, không dấu, tiếng Anh; báo riêng từng nhóm), Khi chạy ranker hybrid, Thì NDCG@10 cao hơn ranker chỉ từ khóa.
 - AC2: Cho trước truy vấn không dấu, Khi tìm, Thì kết quả trùng ít nhất 80% top 10 với truy vấn có dấu tương ứng (*ngưỡng đề xuất, chỉnh sau khi đo*).
 - AC3: Cho trước truy vấn có tên model chính xác ("iPhone 15 Pro Max 256GB"), Khi tìm, Thì sản phẩm đó nằm trong top 3 nếu có trong catalog.
 - AC4: Cho trước 1.000 request, Khi đo độ trễ, Thì 99% < 300 ms.
@@ -38,8 +38,7 @@ Hiện người dùng chỉ có chatbot và Streamlit; không có tìm kiếm, g
 ### US-1.4 Trang sản phẩm đầy đủ và nhanh · P1 · Bắt buộc · design: catalog, storefront-ui, review
 **Là** Lan, **tôi muốn** thấy giá, thuộc tính, tình trạng hàng, điểm sao và review, **để** quyết định mua.
 - AC1: Cho trước sản phẩm còn ≤ 5 cái, Khi xem, Thì hiện "sắp hết hàng"; hết hàng thì nút thêm giỏ bị vô hiệu.
-- AC2: Cho trước review nạp từ Amazon, Khi hiển thị, Thì không hiện `user_id`, chỉ "Khách hàng #xxxx"; review đã dịch có nhãn "Bản dịch máy".
-- AC4: Cho trước tiêu đề và tính năng tiếng Việt, Khi hiển thị, Thì có nhãn "Bản dịch máy" và nút xem bản gốc tiếng Anh.
+- AC2: Cho trước review nạp từ Amazon, Khi hiển thị, Thì không hiện `user_id`, chỉ "Khách hàng #xxxx".
 - AC3: Cho trước trang sản phẩm, Khi đo, Thì p95 render phía server < 1 s.
 
 ### US-1.5 Gợi ý ở trang chủ, trang sản phẩm, giỏ · P1 · Bắt buộc · design: recsys-v2
@@ -93,10 +92,9 @@ Hiện người dùng chỉ có chatbot và Streamlit; không có tìm kiếm, g
 - AC3: Cho trước recsys, Khi kiểm code, Thì không còn chia nhóm bằng `md5 % 100`.
 
 ### US-1.14 Dữ liệu hành vi dày và sống · P5 · Bắt buộc · design: data-foundation
-**Là** chủ dự án, **tôi muốn** catalog tiếng Việt từ dữ liệu thật, tương tác Amazon cho ML và hành vi phiên REES46 có lưu lượng sống, **để** gợi ý, phễu, thí nghiệm có dữ liệu.
+**Là** chủ dự án, **tôi muốn** catalog từ dữ liệu thật, tương tác Amazon cho ML và hành vi phiên REES46 có lưu lượng sống, **để** gợi ý, phễu, thí nghiệm có dữ liệu.
 - AC1: Cho trước backfill REES46 xong, Khi chạy báo cáo kiểm tra, Thì có đủ: tỉ lệ event giữ lại, phễu trước/sau, độ phủ catalog.
-- AC4: Cho trước tập con 20.000 sản phẩm, Khi kiểm, Thì mọi sản phẩm có tiêu đề tiếng Việt, ≥ 3 tính năng tiếng Việt, giá > 0 (cent USD); ≥ 99% sản phẩm giữ nguyên mã model/số trong bản dịch.
-- AC5: Cho trước mẫu 200 sản phẩm chấm tay, Khi so VinAI Translate với LLM, Thì có báo cáo điểm và lựa chọn model dịch được ghi vào data-foundation.
+- AC4: Cho trước tập con (2.000 sản phẩm khi phát triển, 20.000 khi chốt lát), Khi kiểm, Thì mọi sản phẩm có tiêu đề, ≥ 3 tính năng, ≥ 1 ảnh, giá > 0 (cent USD).
 - AC2: Cho trước simulator chạy 5 phiên/phút, Khi xem dashboard phễu, Thì có event sống với `simulated=true` và đơn đi qua saga thật.
 - AC3: Cho trước backfill, Khi kiểm Kafka, Thì không có event lịch sử nào bị phát lên topic nghiệp vụ.
 
@@ -109,8 +107,9 @@ Trang và component theo storefront-ui mục 3 và DESIGN_SYSTEM (`ProductCard`,
 | ~~Guest checkout ở lát 1?~~ — **Đã quyết:** checkout bắt buộc đăng nhập; guest checkout vào backlog | Chủ dự án | 13/12/2026 |
 | ~~Có crawl thêm danh mục Tiki?~~ — **Đã quyết:** bỏ Tiki, dùng Amazon Reviews 2023 (ADR-0012) | Chủ dự án | 13/12/2026 |
 | ~~Tỉ giá `USD_VND_RATE`~~ — **Đã quyết:** giữ giá USD, không quy đổi catalog (ADR-0013); dữ liệu đầy đủ đặt trên AWS (ADR-0014) | Chủ dự án | 13/12/2026 |
-| Kiểm giấy phép Amazon Reviews 2023, ViSpamReviews, VinAI Translate (AGPL) trước demo công khai | Chủ dự án | Trước demo công khai |
+| Kiểm giấy phép Amazon Reviews 2023, ViSpamReviews trước demo công khai | Chủ dự án | Trước demo công khai |
+| ~~Dịch catalog sang tiếng Việt?~~ — **Đã quyết:** giữ tiếng Anh gốc (ADR-0015) | Chủ dự án | 24/12/2026 |
 | Ngưỡng AC2 của US-1.1 | Đo bằng bộ truy vấn | Khi có bộ nhãn |
 
 ## Không làm
-Guest checkout (backlog, ứng viên A/B); nhiều variant màu/cỡ; phí vận chuyển; mã giảm giá (lát 3); đổi trả.
+Dịch nội dung sản phẩm (ADR-0015); guest checkout (backlog, ứng viên A/B); nhiều variant màu/cỡ; phí vận chuyển; mã giảm giá (lát 3); đổi trả.

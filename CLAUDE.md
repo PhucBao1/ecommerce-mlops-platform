@@ -25,7 +25,7 @@ Dự án: sàn TMĐT mô phỏng (storefront / seller / ops) + nền tảng MLOp
 - Hành động ghi của agent: duyệt lưu ở server (`pending_actions`) hoặc khớp mandate; không tin "đã duyệt" từ client (`docs/design/agent-v2.md`, `delegation-and-mandates.md`).
 - Mọi lời gọi LLM qua LLM gateway bằng alias (`chat-default`, `chat-cheap`, `judge`, `embed-default`), không gọi thẳng nhà cung cấp.
 - Không đưa PII (tên, email, SĐT, địa chỉ) vào event, log, prompt, bảng Gold.
-- **Nguồn dữ liệu (ADR-0012):** Amazon Reviews 2023 (3 danh mục, full cho ML; tập con 20.000 sản phẩm dịch tiếng Việt cho storefront), REES46 (hành vi phiên), ViSpamReviews (NLP tiếng Việt). **Không dùng Tiki** — crawler và model dbt Tiki sẽ gỡ. Văn bản tiếng Việt của sản phẩm là bản dịch máy: luôn hiện nhãn "Bản dịch máy".
+- **Nguồn dữ liệu (ADR-0012, ADR-0015):** Amazon Reviews 2023 (3 danh mục, full cho ML; tập con tới 20.000 sản phẩm cho storefront), REES46 (hành vi phiên), ViSpamReviews (NLP tiếng Việt). **Không dùng Tiki** — crawler và model dbt Tiki sẽ gỡ. Nội dung sản phẩm giữ **tiếng Anh gốc, không dịch**; giao diện tiếng Việt.
 - **Dữ liệu trên AWS (ADR-0014):** dữ liệu đầy đủ ở S3, job nặng chạy trên EC2 spot cùng region; máy dev chạy mẫu nhỏ trên MinIO (`DATA_ENV=dev|aws`). Mỗi job Spark là script `spark-submit` độc lập, chạy lại được, để sau chuyển EMR Serverless không phải sửa logic.
 - **Checkout bắt buộc đăng nhập** ở lát 1; guest checkout nằm ở backlog.
 - Không commit `.env`, secret; pre-commit có gitleaks.

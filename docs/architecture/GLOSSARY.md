@@ -34,9 +34,8 @@
 | Thuật ngữ (VI) | Tên trong code | Định nghĩa |
 |---|---|---|
 | Tầng dữ liệu | data tier | Ba danh mục Amazon Reviews 2023 nạp đầy đủ vào Iceberg cho ML/phân tích (tiếng Anh) |
-| Tập con catalog | catalog subset | 20.000 sản phẩm chọn từ tầng dữ liệu, dịch tiếng Việt, phục vụ storefront |
+| Tập con catalog | catalog subset | Tới 20.000 sản phẩm chọn từ tầng dữ liệu, giữ tiếng Anh gốc (ADR-0015), phục vụ storefront |
 | Sản phẩm gốc | parent_asin | ID sản phẩm trong Amazon Reviews 2023 = `products.source_id`; `asin` là biến thể (cỡ/màu) |
-| Bản dịch máy | machine translation | Văn bản tiếng Việt sinh bởi model dịch; luôn hiển thị nhãn và cho xem bản gốc |
 | Tiền (cent) | `*_cents` | Mọi số tiền là số nguyên cent USD, kèm `currency: "USD"` (ADR-0013); chỉ provider VNPay quy đổi sang VND và lưu `provider_amount`, `fx_rate` |
 | Mẫu dev | dev sample, `DATA_ENV=dev` | Bản dữ liệu nhỏ chạy trên MinIO ở máy dev: tập con 20.000 sản phẩm cùng review của chúng, cộng 1% user; dữ liệu đầy đủ ở S3 (`DATA_ENV=aws`, ADR-0014) |
 

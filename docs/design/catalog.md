@@ -5,7 +5,7 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [data-foundation](data-foun
 
 ## 1. Bối cảnh và phạm vi
 - Hiện không có service catalog: agent đọc `item_lookup.parquet`, recsys đọc parquet cùng loại, Streamlit hiển thị từ API recsys.
-- Dữ liệu nguồn (ADR-0012): tập con 20.000 sản phẩm Amazon Reviews 2023 đã dịch (`silver.catalog_subset` + `silver.catalog_vi`, xem [data-foundation](data-foundation.md)). Mỗi sản phẩm là một `parent_asin`, có danh mục phân cấp, `details` (thuộc tính), `store`, `bought_together`, ảnh; văn bản có bản tiếng Anh gốc và bản dịch tiếng Việt.
+- Dữ liệu nguồn (ADR-0012): tập con 20.000 sản phẩm Amazon Reviews 2023 (`silver.catalog_subset`, nội dung tiếng Anh — ADR-0015, xem [data-foundation](data-foundation.md)). Mỗi sản phẩm là một `parent_asin`, có danh mục phân cấp, `details` (thuộc tính), `store`, `bought_together`, ảnh.
 - Phạm vi lát 1: đọc sản phẩm/danh mục cho storefront, agent, search, recsys; nạp từ Silver. Ghi từ người bán ở lát 3.
 
 ## 2. Mục tiêu / Không phải mục tiêu
@@ -20,18 +20,18 @@ Trang danh mục, trang chi tiết sản phẩm (PDP) và thẻ sản phẩm dù
 ### 4.1 Mô hình dữ liệu (`catalog_db`)
 | Bảng | Cột chính | Ghi chú |
 |---|---|---|
-| `categories` | `id`, `parent_id`, `name_vi`, `name_en`, `slug`, `path` | Cây danh mục từ `categories` phân cấp của Amazon, cắt tối đa 3 cấp |
+| `categories` | `id`, `parent_id`, `name`, `name_vi` (NULL được, nhãn viết tay), `slug`, `path` | Cây danh mục từ `categories` phân cấp của Amazon, cắt tối đa 3 cấp |
 | `sellers` | `id`, `name`, `logo_url`, `status` | Từ trường `store` của Amazon; lát 3 gắn tài khoản Keycloak (`seller_id`) |
-| `products` | `id` (`prd_…`), `source_id` (`parent_asin`), `seller_id`, `category_id`, `brand`, `title_vi`, `title_en`, `features_vi[]`, `features_en[]`, `description_en`, `translation_model`, `rating_avg`, `rating_count`, `status`, `version` | Văn bản tiếng Việt là bản dịch máy (data-foundation 4.2) |
+| `products` | `id` (`prd_…`), `source_id` (`parent_asin`), `seller_id`, `category_id`, `brand`, `title`, `features[]`, `description`, `rating_avg`, `rating_count`, `status`, `version` | Tiếng Anh gốc (ADR-0015) |
 | `variants` | `id` (`var_…`), `product_id`, `sku`, `price_cents`, `list_price_cents`, `attributes jsonb` | Lát 1: **một variant mặc định** mỗi sản phẩm |
-| `product_attributes` | `product_id`, `key`, `value`, `source{dataset|seller|enrichment}`, `confidence` | Từ `details` của Amazon (khóa dịch qua từ điển); `source` dùng cho enrichment lát 3 |
+| `product_attributes` | `product_id`, `key`, `value`, `source{dataset|seller|enrichment}`, `confidence` | Từ `details` của Amazon, giữ khóa gốc; `source` dùng cho enrichment lát 3 |
 | `product_images` | `product_id`, `url`, `position` | Lát 1: chỉ `thumbnail_url` |
 | `outbox` | theo [events-and-outbox](events-and-outbox.md) | |
 
 Giá là **số nguyên cent USD**, lấy thẳng từ giá Amazon, không quy đổi ([ADR-0013](../architecture/adr/0013-money-in-usd.md)). `version` tăng mỗi lần sửa → khóa lạc quan và giúp consumer bỏ event cũ.
 
 ### 4.2 Nạp dữ liệu
-Job `catalog-import` (chạy tay / Airflow) đọc `silver.catalog_subset` + `silver.catalog_vi` → upsert theo `source_id` (`parent_asin`), mỗi sản phẩm thay đổi ghi một event vào outbox. `details` → `product_attributes(source=dataset)`, khóa dịch qua bảng từ điển. Amazon không có tồn kho → **tồn kho ban đầu sinh mô phỏng** theo độ phổ biến (`rating_number`) và xuất file cho cart-order nạp — catalog không giữ tồn kho. Một variant mặc định mỗi sản phẩm (metadata Amazon chỉ có ở mức `parent_asin`).
+Job `catalog-import` (chạy tay / Airflow) đọc `silver.catalog_subset` → upsert theo `source_id` (`parent_asin`), mỗi sản phẩm thay đổi ghi một event vào outbox. `details` → `product_attributes(source=dataset)`. Amazon không có tồn kho → **tồn kho ban đầu sinh mô phỏng** theo độ phổ biến (`rating_number`) và xuất file cho cart-order nạp — catalog không giữ tồn kho. Một variant mặc định mỗi sản phẩm (metadata Amazon chỉ có ở mức `parent_asin`).
 
 ### 4.3 API (đọc, lát 1)
 | Endpoint | Mô tả |
@@ -57,7 +57,7 @@ Lát 1 nạp `rating_avg/count` từ `average_rating`, `rating_number` của Ama
 
 ## 7. Bảo mật và quyền riêng tư
 - API đọc công khai qua BFF; ghi (lát 3) cần `seller` + `seller_id` trùng.
-- **Ảnh sản phẩm:** dùng URL ảnh của Amazon. Hiển thị lại ảnh của bên khác trên trang công khai có thể vi phạm điều khoản → chỉ dùng cho demo cục bộ/riêng tư; nếu công khai thì dùng ảnh placeholder. *Chưa kiểm điều khoản Tiki.*
+- **Ảnh sản phẩm:** dùng URL ảnh của Amazon. Hiển thị lại ảnh của bên khác trên trang công khai có thể vi phạm điều khoản → chỉ dùng cho demo cục bộ/riêng tư; nếu công khai thì dùng ảnh placeholder.
 
 ## 8. Phương án đã cân nhắc
 - Gộp catalog và search vào một service: loại — search có vòng đời index và đánh giá riêng.

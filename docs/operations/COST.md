@@ -16,7 +16,6 @@
 | agent-seller | 3 USD | 1mo | |
 | data-agent | 3 USD | 1mo | |
 | enrichment-jobs | 5 USD | 1mo | Chạy batch nhỏ, mẫu trước |
-| translation-jobs | 0 (mặc định dùng VinAI Translate local) | — | Chỉ cấp ngân sách khi bản so sánh 200 sản phẩm cho thấy LLM dịch tốt hơn rõ (data-foundation 4.2); ước tính 20–40 triệu token cho 20.000 sản phẩm |
 | eval | 5 USD | 1mo | Ưu tiên model local |
 
 ## 3. Đo
