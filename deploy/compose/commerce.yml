@@ -241,6 +241,86 @@ services:
       - ../../data/dev:/data:ro
     restart: "no"
 
+  # ------------------------------------------------------------ review
+  review-migrate:
+    build:
+      context: ../..
+      dockerfile: services/review/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/review:latest
+    container_name: review-migrate
+    profiles: [commerce]
+    command: ["alembic", "upgrade", "head"]
+    environment: &review-env
+      <<: *kafka-env
+      REVIEW_DATABASE_URL: postgresql+psycopg://review:${REVIEW_DB_PASSWORD:-}@postgres-app:5432/review_db
+      CART_ORDER_URL: http://cart-order:8000
+      SVC_CLIENT_SECRET: ${KC_CLIENT_SECRET_SVC_REVIEW:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      OIDC_AUDIENCE: review
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    depends_on:
+      postgres-app:
+        condition: service_healthy
+    restart: "no"
+
+  # Không route qua Traefik ở lát 1: chỉ BFF storefront và nlp gọi
+  review:
+    image: ${ECR_REGISTRY:-ecommerce-local}/review:latest
+    container_name: review
+    profiles: [commerce]
+    environment: *review-env
+    depends_on:
+      review-migrate:
+        condition: service_completed_successfully
+    healthcheck: *python-health
+    restart: unless-stopped
+
+  review-worker:
+    image: ${ECR_REGISTRY:-ecommerce-local}/review:latest
+    container_name: review-worker
+    profiles: [commerce]
+    command: ["python", "-m", "review.worker"]
+    environment: *review-env
+    depends_on:
+      review-migrate:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # make seed: review Amazon tiếng Anh; chạy lại chỉ thêm dòng còn thiếu
+  review-import:
+    image: ${ECR_REGISTRY:-ecommerce-local}/review:latest
+    profiles: [seed]
+    command: ["python", "-m", "review.importer", "--file", "/data/reviews.parquet"]
+    environment: *review-env
+    volumes:
+      - ../../data/dev:/data:ro
+    restart: "no"
+
+  # Chấm cảm xúc review mới (PhoBERT, ~1 GB RAM)
+  sentiment-worker:
+    build:
+      context: ../..
+      dockerfile: services/nlp/Dockerfile.worker
+    image: ${ECR_REGISTRY:-ecommerce-local}/sentiment-worker:latest
+    container_name: sentiment-worker
+    profiles: [commerce]
+    environment:
+      <<: *kafka-env
+      REVIEW_URL: http://review:8000
+      SVC_CLIENT_SECRET: ${KC_CLIENT_SECRET_SVC_NLP:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    depends_on:
+      schema-registry:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
   # ------------------------------------------------------------ tracking-ingest
   # Nhận event hành vi từ BFF, gửi Kafka track.*.v1. Không route qua Traefik: chỉ BFF gọi
   # nội bộ (http://tracking-ingest:8000), trình duyệt gửi vào /api/track của storefront.

@@ -17,6 +17,7 @@ declare -A TESTS=(
   [search]="services/search/tests"
   [payment-sim]="services/payment_sim/tests"
   [cart-order]="services/cart_order/tests"
+  [review]="services/review/tests"
   [identity]="services/identity/tests"
   [tracking-ingest]="services/tracking_ingest/tests"
   [recsys-api]="services/recsys/tests"

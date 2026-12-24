@@ -48,7 +48,7 @@ Tìm kiếm **không** ở đây (service `search`).
 `catalog.product.upserted.v1`: payload gồm bản chụp đủ để consumer không phải gọi lại (title, brand, category path, giá variant mặc định, thuộc tính chính, `version`, `status`). Consumer: search (index), recsys (bảng item), agent (RAG sản phẩm).
 
 ### 4.5 Điểm sao (rating)
-Lát 1 nạp `rating_avg/count` từ `average_rating`, `rating_number` của Amazon. Khi review service có review mới, catalog tiêu thụ `review.review.submitted.v1` và cập nhật lại (consumer idempotent).
+Lát 1 nạp `rating_avg/count` từ `average_rating`, `rating_number` của Amazon. Khi review service có review mới, catalog tiêu thụ `review.review.submitted.v1` và cập nhật lại (consumer idempotent, group `catalog-ratings`). Cột `rating_sum` giữ tổng sao để cộng dồn không lệch do làm tròn.
 
 ## 5. ML/AI (lớp 3)
 `product_attributes.source/confidence` là chỗ enrichment (lát 3) ghi đề xuất. Chưa có ML ở lát 1.

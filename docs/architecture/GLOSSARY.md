@@ -57,6 +57,7 @@
 ## Khuyến mãi & mô hình
 | Thuật ngữ (VI) | Tên trong code | Định nghĩa |
 |---|---|---|
+| Điểm cảm xúc | sentiment_score | Từ −1 (chê) tới 1 (khen), kèm `sentiment_model` cho biết ai chấm |
 | Mã giảm giá | coupon | Mã áp ở checkout; có thể được cấp riêng cho user (`coupon_grants`) |
 | Hiệu ứng tăng thêm | uplift (CATE) | Mức thay đổi hành vi **do** khuyến mãi gây ra ở một khách, so với không nhận khuyến mãi |
 | Workspace (data agent) | workspace | Nhóm bảng Gold + mô tả + SQL mẫu theo một miền nghiệp vụ |

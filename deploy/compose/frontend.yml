@@ -11,6 +11,7 @@ x-frontend-env: &frontend-env
   CATALOG_URL: http://catalog:8000
   SEARCH_URL: http://search:8000
   CART_ORDER_URL: http://cart-order:8000
+  REVIEW_URL: http://review:8000
   TRACKING_URL: http://tracking-ingest:8000
   # US-0.8: @vercel/otel export OTLP http/protobuf; không bật profile obs thì chỉ log lỗi export
   OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318

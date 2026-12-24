@@ -15,6 +15,7 @@ import logging
 import re
 import unicodedata
 from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 
 import pyarrow.compute as pc
@@ -113,7 +114,8 @@ def upsert_batch(session: Session, rows: list[dict]) -> list[str]:
         if product is None:
             # Điểm sao chỉ lấy từ Amazon lần đầu; sau đó do review service cập nhật (4.5)
             product = Product(id=f"prd_{source.lower()}", source_id=source, version=0, status="ACTIVE",
-                              rating_avg=row["rating_avg"], rating_count=row["rating_count"])
+                              rating_avg=row["rating_avg"], rating_count=row["rating_count"],
+                              rating_sum=Decimal(str(row["rating_avg"])) * row["rating_count"])
             product.variants = [Variant(id=f"var_{source.lower()}", sku=source, is_default=True,
                                         options={}, price_cents=row["price_cents"])]
             session.add(product)

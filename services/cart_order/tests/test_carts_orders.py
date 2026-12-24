@@ -120,6 +120,17 @@ def test_address_never_leaves_the_orders_table(shop, caplog):
     assert {e["field"] for e in r.json()["errors"]} == {"address.full_name", "address.phone", "address.line"}
 
 
+def test_us_1_12_order_items_only_for_review_service(shop):
+    order_id = shop.buy()
+    url = f"/v1/internal/orders/{order_id}/items"
+    for who in ({}, {"azp": "svc-storefront"}, {"azp": "agent-buyer"}):
+        assert shop.client.get(url, headers=shop.auth(**who)).status_code == 403
+    review = shop.auth("svc", azp="svc-review", roles=())
+    assert shop.client.get(url, headers=review).json() == {
+        "order_id": order_id, "user_id": "u1", "status": "AWAITING_PAYMENT", "product_ids": ["prd_a"]}
+    assert shop.client.get("/v1/internal/orders/ord_x/items", headers=review).status_code == 404
+
+
 def test_checkout_requires_key(shop):
     shop.add()
     body = {"address": ADDRESS, "payment_method": "cod", "expected_total_cents": 1000}

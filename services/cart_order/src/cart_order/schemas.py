@@ -123,3 +123,10 @@ class StockLevel(BaseModel):
 
 class StockList(BaseModel):
     items: list[StockLevel]
+
+
+class InternalOrder(BaseModel):
+    order_id: str
+    user_id: str
+    status: str
+    product_ids: list[str]

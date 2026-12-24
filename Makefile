@@ -63,9 +63,10 @@ sample:  ## lọc mẫu Amazon vào data/dev (đọc ~84 GB qua mạng, chạy l
 	UV_PROJECT_ENVIRONMENT=.venvs/spark-jobs uv sync --frozen --package spark-jobs --quiet
 	PYTHONPATH=pipelines/spark_jobs/src .venvs/spark-jobs/bin/python -m spark_jobs.jobs.make_dev_sample --out data/dev
 
-seed:  ## nạp sản phẩm và tồn kho từ data/dev: make seed [CATALOG_SIZE=20000]
+seed:  ## nạp sản phẩm, tồn kho, review từ data/dev: make seed [CATALOG_SIZE=20000]
 	HOST_UID=$$(id -u) HOST_GID=$$(id -g) $(COMPOSE) --profile commerce --profile seed run --rm catalog-import
 	$(COMPOSE) --profile commerce --profile seed run --rm stock-load
+	$(COMPOSE) --profile commerce --profile seed run --rm review-import
 
 compose-check:  ## docker compose config cho từng tổ hợp profile chính
 	@for p in $(CHECK_PROFILES); do \
