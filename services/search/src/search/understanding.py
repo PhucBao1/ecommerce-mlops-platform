@@ -174,6 +174,9 @@ def translate(text: str, dictionary: Dictionary) -> Translation:
     return Translation(" ".join(filter(None, english)), " ".join(filter(None, also)), vietnamese)
 
 
+_UNIT_TOKEN = re.compile(r"\d+(?:gb|tb|mb|w|v|mah|inch|mm|cm|oz|ft|hz|khz|mhz|ghz|kg|lbs?|k|p|pack|pcs|in)")
+
+
 @dataclass(frozen=True)
 class ParsedQuery:
     original: str
@@ -183,6 +186,12 @@ class ParsedQuery:
     vietnamese: bool
     min_price_cents: int | None = None
     max_price_cents: int | None = None
+
+    @property
+    def has_model_code(self) -> bool:
+        """Có mã model ("wh-1000xm4", "b08n5wrwnw"): khớp chữ chính xác hơn khớp nghĩa."""
+        return any(re.search(r"\d", w) and re.search(r"[a-z]", w) and len(w) >= 4 and not _UNIT_TOKEN.fullmatch(w)
+                   for w in re.findall(r"[a-z0-9][a-z0-9-]*", self.english))
 
     @property
     def embedding_text(self) -> str:

@@ -62,7 +62,7 @@
 | `agent.action.proposed.v1` / `.approved.v1` / `.rejected.v1` / `.executed.v1` | agent | Iceberg, notification (`proposed` mang cờ `user_connected`) | 2 |
 | `agent.feedback.given.v1` | agent | Iceberg, recsys | 2 |
 
-| `inventory.stock.adjusted.v1` | cart-order | search (`in_stock`), forecast, Iceberg | 3 |
+| `inventory.stock.adjusted.v1` | cart-order | search (`in_stock`), forecast, Iceberg | 1 |
 | `promotion.coupon.granted.v1` / `.redeemed.v1` | cart-order | Iceberg (dữ liệu uplift), experiment | 3 |
 | `fraud.risk.flagged.v1` | fraud | review (hàng đợi kiểm duyệt), ops | 4 |
 
