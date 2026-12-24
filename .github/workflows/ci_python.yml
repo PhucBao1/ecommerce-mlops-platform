@@ -28,8 +28,7 @@ jobs:
       - uses: dorny/paths-filter@v4
         id: filter
         with:
-          # Import chéo (GĐ3 sẽ gỡ): agent dùng recsys_api + recsys; recsys_api dùng recsys (SASRec);
-          # spark_jobs dùng recsys; agent_eval dùng agent_api.
+          # Import chéo (GĐ3 sẽ gỡ): recsys_api và spark_jobs dùng recsys
           filters: |
             shared:
               - pyproject.toml
@@ -44,10 +43,7 @@ jobs:
               - tools/check_schemas.py
             agent-api:
               - services/agent/**
-              - services/recsys/src/**
-              - ml/recsys/src/**
-              - configs/policies/**
-              - tools/scripts/make_fake_artifacts.py
+              - kb-docs/policies/**
             nlp-api:
               - services/nlp/**
               - tools/scripts/make_fake_artifacts.py
@@ -98,7 +94,6 @@ jobs:
               - services/recsys/src/**
             agent-eval:
               - ml/agent_eval/**
-              - services/agent/src/**
             spark-jobs:
               - pipelines/spark_jobs/**
               - ml/recsys/src/**

@@ -57,6 +57,7 @@ frontend/
 - **Đã cài (US-0.9, 15/12/2026):** danh mục event là interface `TrackEvents` viết tay, test so khớp tên + trường với file `.avsc` trong `ecom_events` (thay cho sinh từ TRACKING_PLAN — schema mới là nguồn máy đọc được). `PageViewTracker` (`@ecom/tracking/react`) đặt trong layout storefront, gửi `track.page.viewed.v1` mỗi lần đổi đường dẫn; `referrer` bỏ query/hash. `/api/track` công khai (proxy cho qua) và dùng `withOptionalAuth` của `@ecom/auth`. Chi tiết phía server: [tracking-and-experiment](tracking-and-experiment.md) mục 4.1.
 
 ### 4.5 AgentPanel nối agent hiện tại
+- *(Từ PR 2.1 của lát 2, agent bỏ `/chat/stream`; khung chat viết lại ở PR 3.1.)*
 - Lát 0: route handler `/api/agent/chat` gọi `agent:8003/chat/stream`, đính token user (sau identity-and-auth), chuyển stream về trình duyệt. **Đã làm** trên storefront: body chỉ có `message` (≤ 2000 ký tự), lỗi upstream → 502 `AGENT_UNAVAILABLE`; `AgentPanel` (`@ecom/ui/agent-panel`) đọc sự kiện `token`/`tool_start`/`blocked`/`done`, `aria-live`, nút Dừng.
 - Lát 2 đổi sang UI message stream của AI SDK (SSE, header `x-vercel-ai-ui-message-stream: v1`, có `tool-approval-request`) — [AI SDK stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol) 📗 (đã đọc ở ARCHITECTURE_V2). Lát 0 chỉ dựng component và hiển thị text.
 

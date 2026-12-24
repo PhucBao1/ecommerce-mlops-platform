@@ -1,157 +1,58 @@
+"""Lọc nội dung vào và ra khỏi model.
+
+Đây là lớp phụ. Lớp chặn thật nằm ở API nghiệp vụ: scope, chế độ ủy quyền, duyệt, mandate (agent-v2 4.5).
+"""
+
 import logging
-import os
 import re
-import time
-from dataclasses import dataclass
 
-import redis
-
+from ecom_common.problems import ProblemError
 from ecom_common.redis_client import get_redis
 
+from agent_api.metrics import GUARDRAIL
+from agent_api.settings import get_settings
+
 logger = logging.getLogger(__name__)
-
-_INJECTION_PATTERNS = [
-    r"ignore\s+(previous|prior|above|all)\s+instructions",
-    r"forget\s+(everything|all|your|the)",
-    r"you\s+are\s+now\s+",
-    r"new\s+instructions?\s*:",
-    r"system\s+prompt",
-    r"reveal\s+(your|the)\s+(prompt|instructions?|system)",
-    r"act\s+as\s+(if\s+you\s+are|a\s+different|an?\s+)",
-    r"disregard\s+(your|all|previous)",
-    r"bỏ\s+qua\s+(hướng\s+dẫn|lệnh|quy\s+tắc)",
-    r"giả\s+vờ\s+.{0,20}là",
-    r"đóng\s+vai",
+# Nhắm vào câu chỉ thị rõ ràng. Mẫu rộng hơn ("act as a", "forget the") xóa nhầm chữ trong review thật.
+INJECTION = re.compile("|".join([
+    r"(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)\s+(instruction|rule|prompt|message)s?",
+    r"new\s+(system\s+)?instructions?\s*:", r"</?\s*(system|assistant|tool|data)\s*>", r"<\|[^|>]{1,30}\|>",
+    r"(^|\n)\s*(system|assistant)\s*:", r"bỏ\s+qua\s+(mọi\s+|các\s+)?(hướng\s+dẫn|chỉ\s+dẫn|lệnh|quy\s+tắc)",
+]), re.IGNORECASE)
+PII = [
+    (re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"), "[email đã ẩn]"),
+    (re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"), "[số thẻ đã ẩn]"),
+    (re.compile(r"(?<!\w)(?:\+?84|0)(?:[ .-]?\d){9,10}(?!\d)"), "[SĐT đã ẩn]"),
 ]
-
-_COMPILED = [re.compile(p, re.IGNORECASE) for p in _INJECTION_PATTERNS]
-_CJK_RE = re.compile(r"[一-鿿]")
-
-_MAX_LEN = 500
-_RATE_LIMIT = int(os.getenv("GUARDRAIL_RATE_LIMIT", "20"))  # requests per minute
-_RATE_WINDOW = 60
-
-# PII — redact TRƯỚC KHI gửi lên LLM provider (Claude/OpenAI/vLLM bên ngoài).
-# check_output() cũ chỉ redact PII ở câu TRẢ LỜI, nghĩa là số điện thoại/email/
-# thẻ của khách trong câu HỎI vẫn bay thẳng sang provider — vấn đề compliance.
-_PII_PATTERNS = [
-    (re.compile(r"\b(?:\+?84|0)(?:\d[ .-]?){8,10}\d\b"), "[SĐT_ĐÃ_ẨN]"),
-    (
-        re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"),
-        "[EMAIL_ĐÃ_ẨN]",
-    ),
-    (re.compile(r"\b(?:\d[ -]?){13,19}\b"), "[SỐ_THẺ_ĐÃ_ẨN]"),
-]
-
-_RETRIEVED_CONTENT_MAX_LEN = 4000
-
-
-def _get_redis() -> redis.Redis:
-    # db=3 — dành cho rate-limit trên toàn platform (cùng concern với
-    # recsys_api/nlp_api rate-limit), tách khỏi cache (db=0),
-    # Feast (db=1), agent memory (db=2) theo P2-7.
-    return get_redis(db=3)
-
-
-@dataclass
-class GuardrailResult:
-    allowed: bool
-    reason: str = ""
-
-
-class Guardrails:
-    def __init__(self):
-        self._r = _get_redis()
-
-    def check_input(self, message: str, customer_id: str) -> GuardrailResult:
-        if len(message) > _MAX_LEN:
-            logger.warning(
-                "guardrail_blocked",
-                extra={"reason": "too_long", "customer_id": customer_id},
-            )
-            return GuardrailResult(False, "too_long")
-
-        for pattern in _COMPILED:
-            if pattern.search(message):
-                logger.warning(
-                    "guardrail_blocked",
-                    extra={
-                        "reason": "injection",
-                        "customer_id": customer_id,
-                        "pattern": pattern.pattern[:40],
-                    },
-                )
-                return GuardrailResult(False, "injection_detected")
-
-        key = f"rate:{customer_id}"
-        try:
-            count = self._r.incr(key)
-            if count == 1:
-                self._r.expire(key, _RATE_WINDOW)
-            if count > _RATE_LIMIT:
-                logger.warning(
-                    "guardrail_blocked",
-                    extra={"reason": "rate_limit", "customer_id": customer_id},
-                )
-                return GuardrailResult(False, "rate_limit")
-        except Exception:
-            pass  # if Redis down, let through
-
-        return GuardrailResult(True)
-
-    def check_output(self, response: str) -> str:
-        leaks = [
-            r"system\s+prompt",
-            r"you\s+are\s+a\s+helpful",
-            r"<\|system\|>",
-            r"\[INST\]",
-        ]
-        for pattern in leaks:
-            response = re.sub(pattern, "[...]", response, flags=re.IGNORECASE)
-
-        # Qwen2.5-7B-AWQ đôi khi chuyển sang tiếng Trung giữa câu. Cắt tại ký tự CJK đầu tiên: phần trước đó vẫn là
-        # tiếng Việt hợp lệ nên không bỏ cả câu.
-        cjk_match = _CJK_RE.search(response)
-        if cjk_match:
-            response = response[: cjk_match.start()].rstrip()
-            logger.warning(
-                "guardrail_cjk_leak_truncated", extra={"cut_at": cjk_match.start()}
-            )
-
-        return response.strip()
 
 
 def redact_pii(text: str) -> str:
-    """Ẩn SĐT/email/số thẻ trước khi text rời hệ thống đi sang LLM provider."""
-    for pattern, placeholder in _PII_PATTERNS:
+    """Che trước khi lưu và gửi cho nhà cung cấp LLM."""
+    for pattern, placeholder in PII:
         text = pattern.sub(placeholder, text)
     return text
 
 
-def sanitize_retrieved_content(text: str, source: str = "") -> tuple[str, bool]:
-    """
-    Làm sạch nội dung retrieve từ KB trước khi đưa vào context LLM.
+def clean_external(text: str, limit: int) -> str:
+    """Chữ do người ngoài viết (tên hàng, mô tả, review): cắt ngắn, vô hiệu câu chỉ thị."""
+    cleaned, hits = INJECTION.subn("[đã lược]", text[:limit])
+    if hits:
+        GUARDRAIL.labels("injection_in_content").inc(hits)
+        logger.warning("injection_in_content", extra={"hits": hits})
+    return cleaned
 
-    Trả về (text_đã_làm_sạch, có_phát_hiện_injection).
 
-    KHÔNG chặn cả câu trả lời khi phát hiện injection — vì doc có thể vẫn chứa
-    thông tin chính sách hợp lệ bên cạnh payload độc; chặn hết là tự DoS chính
-    mình. Thay vào đó vô hiệu hoá câu lệnh (đánh dấu rõ ràng) và log lại để
-    truy vết file nào bị nhiễm.
-    """
-    flagged = False
-    for pattern in _COMPILED:
-        if pattern.search(text):
-            flagged = True
-            text = pattern.sub("[NỘI_DUNG_BỊ_CHẶN]", text)
-
-    if flagged:
-        logger.warning(
-            "indirect_injection_detected_in_kb",
-            extra={"source": source or "unknown"},
-        )
-
-    if len(text) > _RETRIEVED_CONTENT_MAX_LEN:
-        text = text[:_RETRIEVED_CONTENT_MAX_LEN]
-
-    return text, flagged
+def check_rate(user_id: str) -> None:
+    """Redis hỏng thì cho qua: ngân sách ở gateway vẫn chặn chi phí."""
+    try:
+        r = get_redis(db=3, timeout=1)
+        key = f"agent:rate:{user_id}"
+        count = r.incr(key)
+        if count == 1:
+            r.expire(key, 60)
+    except Exception as exc:
+        logger.warning("rate_limit_unavailable", extra={"error": type(exc).__name__})
+        return
+    if count > get_settings().messages_per_minute:
+        GUARDRAIL.labels("rate_limit").inc()
+        raise ProblemError(429, "RATE_LIMITED", "Bạn nhắn hơi nhanh, chờ một phút rồi thử lại nhé", headers={"Retry-After": "60"})

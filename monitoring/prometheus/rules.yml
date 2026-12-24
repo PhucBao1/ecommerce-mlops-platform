@@ -130,60 +130,34 @@ groups:
     interval: 30s
     rules:
 
-      - alert: AgentChatP99LatencyTooHigh
+      # SLO: chữ đầu tiên < 3 s (docs/operations/SLO.md)
+      - alert: AgentFirstTextSlow
+        expr: histogram_quantile(0.95, sum(rate(agent_first_text_seconds_bucket[10m])) by (le)) > 3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Trợ lý trả lời chậm: P95 chữ đầu tiên > 3 s"
+          description: "P95 = {{ $value | humanizeDuration }}. Xem trace của lượt chậm: do LLM hay do tool."
+
+      - alert: AgentTurnErrorRateHigh
         expr: >
-          histogram_quantile(0.99,
-            sum(rate(llm_latency_seconds_bucket[5m])) by (le, backend)
-          ) > 3
-        for: 5m
+          sum(rate(agent_turns_total{outcome!="ok"}[10m]))
+          / sum(rate(agent_turns_total[10m])) > 0.05
+        for: 10m
         labels:
           severity: critical
         annotations:
-          summary: "Agent chat P99 latency > 3s SLO"
-          description: >
-            Backend {{ $labels.backend }} P99 latency is {{ $value | humanizeDuration }}.
-            SLO: < 3s. Check Ollama container health or Claude API quota.
+          summary: "Hơn 5% lượt trả lời của trợ lý bị lỗi"
+          description: "outcome=budget: gateway hết ngân sách. outcome=error: xem log turn_failed của agent-api."
 
-      - alert: AgentChatP95LatencyHigh
-        expr: >
-          histogram_quantile(0.95,
-            sum(rate(llm_latency_seconds_bucket[5m])) by (le, backend)
-          ) > 1.5
-        for: 5m
+      - alert: AgentGlobalBudgetReached
+        expr: increase(agent_guardrail_total{reason="global_budget"}[10m]) > 0
         labels:
           severity: warning
         annotations:
-          summary: "Agent chat P95 latency > 1.5s"
-          description: >
-            Backend {{ $labels.backend }} P95 is {{ $value | humanizeDuration }}.
-            Consider switching AGENT_LLM_BACKEND=claude or scaling Ollama replicas.
-
-      - alert: AgentFallbackRateHigh
-        expr: >
-          sum(rate(agent_fallback_total[5m])) by (tier)
-          /
-          sum(rate(llm_request_total[5m]))
-          > 0.2
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Agent fallback rate > 20% (tier {{ $labels.tier }})"
-          description: >
-            LLM is failing for > 20% of requests and falling back to tier {{ $labels.tier }}.
-            Check Ollama logs or ANTHROPIC_API_KEY validity.
-
-      - alert: GuardrailBlockRateHigh
-        expr: >
-          sum(rate(guardrail_block_total[5m])) by (reason) > 0.1
-        for: 2m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Guardrail blocking > 6 req/min ({{ $labels.reason }})"
-          description: >
-            High block rate for reason '{{ $labels.reason }}' — possible prompt injection attack.
-            Investigate: docker logs agent-api | grep guardrail
+          summary: "Trợ lý đã chạm trần chi phí trong ngày"
+          description: "Khách nhận ASSISTANT_BUSY tới 0h UTC. Kiểm tra có ai lạm dụng trước khi nâng GLOBAL_DAILY_BUDGET_USD."
 
       - alert: AgentAPIDown
         expr: up{job="agent-api"} == 0

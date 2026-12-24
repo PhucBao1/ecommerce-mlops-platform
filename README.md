@@ -61,7 +61,7 @@ Live demo recordings: recommendations + product search in [§V](#v-deploy-servin
 ```txt
 ├── services/                      # Mỗi service: src/<package>, tests/, Dockerfile, pyproject.toml (member uv)
 │   ├── recsys/                    # recsys_api — FastAPI POST /recommend, /recommend/session
-│   ├── agent/                     # agent_api — LangGraph shopping agent, POST /chat/stream
+│   ├── agent/                     # agent_api — LangGraph shopping agent, POST /v1/conversations/{id}/messages
 │   ├── nlp/                       # nlp_api — FastAPI POST /predict (PhoBERT)
 │   ├── stream_producer/           # FastAPI POST /api/v1/reviews → Kafka
 │   ├── stream_consumer/           # Kafka consumer — sentiment, Feast/Iceberg writes, cache invalidation
@@ -218,44 +218,19 @@ RECSYS_URL=http://localhost:8001 AGENT_URL=http://localhost:8003 \
 
 ---
 
-## VI. Deploy the LLM Shopping Agent (LangGraph + RAG + vLLM)
+## VI. LLM Shopping Agent (LangGraph + LLM gateway)
 
-Built as a **hand-rolled LangGraph `StateGraph`** (not the prebuilt
-`create_react_agent`): a `Router` node decides explicitly via
-`add_conditional_edges` — policy questions go straight to `search_kb`, product
-questions let the LLM pick 1 of 4 tools via `bind_tools()`. `customer_id` is
-injected via `InjectedState` so the LLM never has to guess/transcribe an ID.
-Responses stream token-by-token via `astream_events(version="v2")`.
-
-The agent is served by **vLLM** (Qwen2.5-7B-Instruct-AWQ) running on a real AWS
-GPU instance — OpenAI-compatible API, PagedAttention + continuous batching.
-The agent reaches every model through the **LLM gateway** (LiteLLM Proxy, alias
-`chat-default`): API → 2 vLLM replicas → Ollama with retry, cooldown and fallback,
-per-service budgets. Switching models is a gateway config change, not a code change.
+A hand-rolled LangGraph `StateGraph` (model ↔ tools, at most 8 steps per turn) whose tools
+are the shop's real APIs: search, catalog, reviews, recommendations, cart, orders, store policies.
+Identity comes from the customer's JWT, exchanged at Keycloak for a narrow token per service.
+Responses stream in the AI SDK UI message stream format. The model is reached only through the
+**LLM gateway** (LiteLLM Proxy, alias `chat-default`), so switching models is a config change.
 
 ```bash
-# .env: LLM_GATEWAY_CONFIG=config.aws.yaml, VLLM_A_URL / VLLM_B_URL = http://<vllm-host>:8000/v1
-make up PROFILES="ai agent llm-local"
-curl -X POST http://api.localhost/agent/admin/kb/reindex -H "X-API-Key: $ADMIN_API_KEY"  # build RAG index
-# /chat/stream needs a Keycloak token (services/agent/README.md)
+make up PROFILES="commerce frontend agent" ENV_FILE=data/dev/local.env
 ```
 
-| Tool | Purpose |
-|---|---|
-| `search_products` | Search catalog by Vietnamese keyword |
-| `get_recommendations` | Personalized recommendations (calls recsys-api) |
-| `filter_by_price` | Filter products by price range |
-| `get_product_detail` | Product detail by `product_id` |
-| `search_kb` | RAG lookup over Tiki policies (returns, warranty, shipping) |
-
-**RAG pipeline:** `kb-docs/` → sentence-aware chunking (~600 chars) →
-Sentence-Transformers embeddings → FAISS `IndexFlatIP` → cross-encoder reranker
-→ LLM. Because small models don't reliably tool-call for policy questions,
-`search_kb` is **not** left to the LLM's discretion — the Router detects policy
-questions by keyword and routes straight to a `kb_search` node, guaranteeing
-grounded answers instead of risking a skipped tool call.
-
-![LLM shopping agent demo — RAG + tool-calling chat](docs/image/agent_demo.gif)
+Details: [services/agent/README.md](services/agent/README.md), design: [docs/design/agent-v2.md](docs/design/agent-v2.md).
 
 ---
 

@@ -1,20 +1,13 @@
 """
-Load test for the Shopping Agent API (services/agent/src/agent_api), port 8003.
+Load test cho trợ lý mua sắm (services/agent). **Gọi LLM thật nên tốn tiền**: chạy ít user, thời gian ngắn.
 
-Run (stack có Keycloak, xem deploy/idp/README.md):
-    set -a; . ./.env; set +a
-    locust -f tools/loadtest/agent.py --host http://api.localhost/agent
+Agent không mở cổng ra ngoài, nên trỏ thẳng IP container (Linux):
+    set -a; . ./data/dev/local.env; set +a
+    locust -f tools/loadtest/agent.py --headless -u 3 -r 1 -t 2m \\
+        --host "http://$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' agent-api):8003"
 
-/chat/stream và /feedback cần JWT (US-0.4): lúc bắt đầu, script tạo 50 user mới
-trong realm `ecom` qua admin API (tài khoản KEYCLOAK_ADMIN_USER/PASSWORD) rồi lấy
-token cho từng user qua client `dev-cli`. Chỉ dùng với Keycloak dev.
-
-Notes:
-- /chat/stream is Server-Sent Events. We consume the full stream and time it
-  manually via events.request.fire() so Locust reports true end-to-end
-  latency (prefill + decode + tool calls), not just time-to-headers.
-- Keep concurrency modest for this one — Ollama here is CPU-only (no GPU
-  batching), so it saturates fast compared to /recommend on recsys_api.
+Lúc bắt đầu, script tạo 50 user trong realm `ecom` qua admin API (KEYCLOAK_ADMIN_USER/PASSWORD) rồi lấy token qua
+client `dev-cli`. Chỉ dùng với Keycloak dev. Báo riêng thời gian tới chữ đầu tiên (SLO < 3 s) và cả lượt.
 """
 
 import json
@@ -27,8 +20,6 @@ import uuid
 import requests
 from locust import HttpUser, between, events, task
 
-# Mỗi lần chạy dùng tập user Keycloak mới (danh tính lấy từ JWT). Dùng lại user cũ thì hội thoại lưu trong Redis
-# dài dần, kích hoạt summarize_node (thêm một lời gọi LLM) và làm P95 cao giả.
 _RUN_PREFIX = str(random.randint(100000, 999999))
 LOADTEST_USERNAMES = [f"lt{_RUN_PREFIX}u{i}" for i in range(50)]
 _LOADTEST_PASSWORD = uuid.uuid4().hex
@@ -108,128 +99,57 @@ class _TokenCache:
 
 _tokens = _TokenCache()
 
-# Routes to the KB search node (policy questions — see graph.py Router).
-POLICY_MESSAGES = [
-    "Chính sách đổi trả hàng của shop như thế nào?",
-    "Tui mún hoàn trả thì làm sao?",
-    "Đơn hàng giao trễ thì xử lý ra sao?",
-    "Có được đổi size sau khi mua không?",
-    "Thanh toán bằng những hình thức nào?",
-]
-
-# Routes to the agent/tool node (search_products tool).
-PRODUCT_MESSAGES = [
-    "Có áo thun nam nào giá dưới 300k không?",
-    "Tìm giúp tui giày sneaker nữ màu trắng",
-    "Balo laptop 15 inch giá rẻ có không?",
-    "Sản phẩm nào đang bán chạy nhất tuần này?",
-]
-
-# Routes to get_recommendations tool (InjectedState auto-fills customer_id).
-RECOMMEND_MESSAGES = [
-    "Gợi ý cho tui vài sản phẩm phù hợp với tui đi",
-    "Dựa vào lịch sử mua hàng, tui nên mua gì tiếp theo?",
-]
-
-SEARCH_QUERIES = ["áo thun", "giày sneaker", "balo laptop", "tai nghe bluetooth"]
-FEEDBACK_ACTIONS = ["click", "purchase", "ignore"]
+QUESTIONS = {
+    "policy": ["Đổi trả trong bao nhiêu ngày?", "Có những cách thanh toán nào?", "Giao hàng mất bao lâu?"],
+    "search": ["Tìm tai nghe chống ồn dưới 100 đô", "Có máy xay sinh tố nào dưới 50 đô không?", "Tìm bàn phím cơ giá rẻ"],
+    "recommend": ["Gợi ý cho mình vài món hợp với mình"],
+}
 
 
 class AgentUser(HttpUser):
-    wait_time = between(
-        1, 3
-    )  # LLM turns are slow — don't hammer faster than a real user would
+    wait_time = between(5, 15)
 
     def on_start(self):
-        # check_ip_rate_limit chặn 60 request/60 giây theo IP và trả HTTP 200 kèm {"type":"blocked"}, dễ bị đếm nhầm là
-        # thành công. Mỗi user mô phỏng một X-Forwarded-For riêng để có hạn mức riêng.
-        self._fake_ip = f"10.{random.randint(0,255)}.{random.randint(0,255)}.{random.randint(1,254)}"
+        # Trần chi phí và rate limit tính theo user, nên mỗi khách mô phỏng dùng một tài khoản riêng
+        self.username = LOADTEST_USERNAMES.pop()
 
-    def _auth_headers(self) -> dict:
-        token = _tokens.get(random.choice(LOADTEST_USERNAMES))
-        return {"Authorization": f"Bearer {token}", "X-Forwarded-For": self._fake_ip}
+    def _headers(self) -> dict:
+        return {"Authorization": f"Bearer {_tokens.get(self.username)}"}
 
-    def _chat(self, message: str, request_name: str):
-        """POST /chat/stream and consume the whole SSE body, timed manually."""
-        headers = self._auth_headers()
-        start = time.perf_counter()
-        exception = None
-        response_length = 0
-        full_body = ""
-        try:
-            with self.client.post(
-                "/chat/stream",
-                json={"message": message},
-                headers=headers,
-                stream=True,
-                catch_response=True,
-                name=request_name,
-            ) as resp:
-                if resp.status_code != 200:
-                    resp.failure(f"HTTP {resp.status_code}: {resp.text[:200]}")
-                    exception = Exception(f"HTTP {resp.status_code}")
-                else:
-                    for chunk in resp.iter_lines():
-                        if chunk:
-                            response_length += len(chunk)
-                            full_body += chunk.decode("utf-8", errors="ignore")
-                    # "blocked" (ip/budget/policy rate-limit) trả HTTP 200 thật
-                    # — phải check nội dung body, không chỉ status_code, nếu
-                    # không sẽ đếm nhầm request bị chặn thành thành công.
-                    if '"type": "blocked"' in full_body:
-                        resp.failure("blocked_by_guardrail")
-                        exception = Exception("blocked_by_guardrail")
-                    else:
-                        resp.success()
-        except Exception as exc:
-            exception = exc
-        total_time = (time.perf_counter() - start) * 1000
-        events.request.fire(
-            request_type="SSE",
-            name=request_name,
-            response_time=total_time,
-            response_length=response_length,
-            exception=exception,
-        )
+    def _ask(self, kind: str) -> None:
+        created = self.client.post("/v1/conversations", json={}, headers=self._headers(), name="create conversation")
+        if not created.ok:
+            return
+        start, first_text, error = time.perf_counter(), None, None
+        with self.client.post(
+            f"/v1/conversations/{created.json()['id']}/messages", json={"text": random.choice(QUESTIONS[kind])},
+            headers=self._headers(), stream=True, catch_response=True, name=f"send ({kind}): headers",
+        ) as resp:
+            if not resp.ok:
+                resp.failure(f"HTTP {resp.status_code}")
+                return
+            for line in resp.iter_lines():
+                if not line.startswith(b"data: {"):
+                    continue
+                chunk = json.loads(line[6:])
+                if chunk["type"] == "text-delta" and first_text is None:
+                    first_text = time.perf_counter()
+                elif chunk["type"] == "error":
+                    error = RuntimeError(chunk["errorText"])
+            resp.success()
+        for name, end in ((f"{kind}: first text", first_text), (f"{kind}: whole turn", time.perf_counter())):
+            if end is not None:
+                self.environment.events.request.fire(request_type="SSE", name=name, response_time=(end - start) * 1000,
+                                                     response_length=0, exception=error)
 
     @task(3)
-    def chat_policy_question(self):
-        """KB/RAG path — router sends this straight to search_kb, no tool ambiguity."""
-        self._chat(random.choice(POLICY_MESSAGES), "/chat/stream [policy]")
+    def policy(self):
+        self._ask("policy")
 
-    @task(4)
-    def chat_product_search(self):
-        """Agent path — LLM decides to call search_products."""
-        self._chat(random.choice(PRODUCT_MESSAGES), "/chat/stream [product]")
-
-    @task(2)
-    def chat_recommendation(self):
-        """Agent path — get_recommendations with InjectedState customer_id."""
-        self._chat(random.choice(RECOMMEND_MESSAGES), "/chat/stream [recommend]")
-
-    @task(3)
-    def search_direct(self):
-        """Direct RAG search, no LLM — exercises FAISS + reranker + semantic cache only."""
-        self.client.get(
-            "/search",
-            params={"q": random.choice(SEARCH_QUERIES), "top_k": 10},
-            name="/search",
-        )
-
-    @task(2)
-    def feedback(self):
-        self.client.post(
-            "/feedback",
-            headers=self._auth_headers(),
-            json={
-                "product_id": str(random.randint(1, 500)),
-                "action": random.choice(FEEDBACK_ACTIONS),
-                "session_id": str(uuid.uuid4()),
-                "source": "loadtest",
-            },
-            name="/feedback",
-        )
+    @task(5)
+    def search(self):
+        self._ask("search")
 
     @task(1)
-    def health(self):
-        self.client.get("/health")
+    def recommend(self):
+        self._ask("recommend")

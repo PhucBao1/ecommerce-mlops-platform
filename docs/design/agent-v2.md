@@ -1,10 +1,10 @@
 # Design doc: agent-v2
 
-Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 2 · Service: agent (persona buyer; seller lát 3, data lát 4)
+Trạng thái: Draft (4.1 phần đọc, 4.3, 4.4, 4.6 phần hội thoại đã cài ở PR 2.1; hành động ghi ở PR 2.2) · Ngày: 12/12/2026 · Lát cắt: 2 · Service: agent (persona buyer; seller lát 3, data lát 4)
 Liên quan: [PRD lát 2](../product/prd/slice-2.md), [delegation-and-mandates](delegation-and-mandates.md), [agent-eval](agent-eval.md), [identity-and-auth](identity-and-auth.md), [llm-gateway](llm-gateway.md), [frontend-foundation](frontend-foundation.md) mục 4.5, [THREAT_MODEL_agent](../security/THREAT_MODEL_agent.md), [PRFAQ_storefront](../product/PRFAQ_storefront.md), [PRODUCT_RESEARCH_2 Phần II](../../PRODUCT_RESEARCH_2.md)
 
 ## 1. Bối cảnh và phạm vi
-Hiện trạng (đọc `agent_api/graph.py`, `tools.py`, `main.py`, `memory.py`, `guardrails.py`, `policy_engine.py`):
+Hiện trạng **trước lát 2** (code này đã được viết lại, bảng giữ lại để hiểu lý do):
 
 | Điểm | Hiện trạng | Vấn đề |
 |---|---|---|
@@ -33,9 +33,9 @@ Phạm vi: agent mua sắm hành động được qua API nghiệp vụ, với 4
 | Tool | API gọi | Loại | Chế độ tối thiểu | Duyệt |
 |---|---|---|---|---|
 | `search_products` | search `GET /v1/search` | đọc | 1 | — |
-| `get_product`, `get_reviews_summary` | catalog, review | đọc | 1 | — |
-| `get_recommendations` | recsys `POST /v1/recommendations` | đọc | 1 | — |
-| `search_policy_kb` | RAG KB hiện có | đọc | 1 | — |
+| `get_product`, `get_reviews` | catalog + tồn kho, review | đọc | 1 | — |
+| `get_recommendations` | recommendation `POST /v1/recommendations` | đọc | 1 | — |
+| `search_policies` | `kb-docs/policies/*.md` (4.8) | đọc | 1 | — |
 | `view_cart`, `list_orders`, `get_order` | cart-order | đọc dữ liệu user | 1 | — |
 | `add_to_cart`, `update_cart_item`, `remove_from_cart` | cart-order | ghi | 2 | Chế độ 2: **mỗi lần**; chế độ 3–4: không (giỏ chưa phải tiền) |
 | `propose_cart` | identity (tạo closed mandate chờ duyệt) | ghi | 3 | Luôn — user duyệt cả giỏ |
@@ -43,7 +43,9 @@ Phạm vi: agent mua sắm hành động được qua API nghiệp vụ, với 4
 | `cancel_order` | cart-order | ghi | 2 | Luôn |
 Tool chỉ được **nạp** vào model theo chế độ hiện hành (model không thấy tool ghi ở chế độ 1). Nhưng việc nạp tool chỉ là lớp tiện lợi; **kiểm soát thật nằm ở API nghiệp vụ** (scope token + chế độ tra ở identity).
 
-Tool gọi API bằng token đổi qua token exchange (identity-and-auth 4.3), audience đúng service, scope tối thiểu cho tool đó.
+Tool gọi API bằng token đổi qua token exchange (identity-and-auth 4.3), audience đúng service, scope tối thiểu cho tool đó. API công khai (tìm kiếm, sản phẩm, đánh giá) gọi không kèm token. Token chỉ nằm trong `runtime context` của LangGraph, không vào checkpoint hay log; test đọc thẳng các bảng để kiểm.
+
+Schema tool sinh từ model Pydantic, bật `strict`. Đối số sai → model nhận lỗi và gọi lại; không service nào được gọi với đối số chưa kiểm.
 
 ### 4.2 Luồng duyệt (human-in-the-loop)
 ```mermaid
@@ -80,15 +82,24 @@ sequenceDiagram
 | thẻ sản phẩm | `data-products` (part `data-*` tùy chỉnh) |
 | `blocked` | `error {errorText}` thân thiện |
 | `done` | `finish {finishReason}` |
+| nguồn chính sách | `source-document {sourceId, title}` |
+
+- Một bước (`start-step` … `finish-step`) = một lời gọi model và kết quả tool của nó.
+- `tool-output-available.output` chỉ có số lượng kết quả; nội dung thô không gửi ra trình duyệt.
+- `data-products` lấy từ link `/p/<id>` trong câu trả lời, giá hỏi lại catalog lúc đó; ID model bịa ra thì không có thẻ.
+- Lượt chạy ở luồng riêng: khách đóng trang giữa chừng thì câu trả lời vẫn được làm xong và lưu.
 Đầu ra luôn ở dạng part cấu trúc; frontend không phân tích text để vẽ thẻ.
 
 ### 4.4 Danh tính, hội thoại, bộ nhớ
 - `user_id` = `sub` từ token; không còn `customer_id` trong body.
-- `conversations(id, user_id, persona, mode, created_at)`; `thread_id` LangGraph = `conversation_id` (không phải user) → nhiều hội thoại, kiểm sở hữu mỗi request.
-- Redis: `conv:{user_id}:{conversation_id}`, `pref:{user_id}`; sở thích chỉ lưu khi user đồng ý `agent_memory` (DATA_PRIVACY).
+- `conversations(id, user_id, persona, busy_until, retain_until, created_at)`, `messages(id, conversation_id, role, parts)`; chế độ **không** lưu ở đây mà hỏi identity đầu mỗi lượt (không hỏi được → chế độ 1); `thread_id` LangGraph = `conversation_id` (không phải user) → nhiều hội thoại, kiểm sở hữu mỗi request.
+- Lưu ở Postgres `agent_db`, trạng thái đồ thị ở các bảng `checkpoint*` của LangGraph cùng DB. Redis chỉ còn đếm chi phí và tần suất.
+- `retain_until` = 30 ngày nếu có đồng ý `agent_memory`, ngược lại 24 giờ. Không lưu hồ sơ sở thích riêng. Job xóa hội thoại hết hạn chạy ở worker của PR 2.2.
+- Mỗi hội thoại chạy một lượt một lúc; gửi chồng → 409 `CONVERSATION_BUSY`.
+- Model thấy 10 lượt gần nhất; kết quả tool cũ hơn 3 lượt được bỏ khỏi prompt.
 
 ### 4.5 Phòng thủ (theo OWASP 2026, xem THREAT_MODEL_agent)
-1. **Nội dung từ tool là dữ liệu:** bọc trong khối có nhãn, giữ `sanitize_retrieved_content`; mô tả sản phẩm, review là nguồn prompt injection gián tiếp chính.
+1. **Nội dung từ tool là dữ liệu:** bọc trong khối có nhãn, câu chỉ thị rõ ràng bị thay bằng `[đã lược]` (`guardrails.clean_external`; mẫu cố ý hẹp vì mẫu cũ xóa nhầm chữ trong review thật); mô tả sản phẩm, review là nguồn prompt injection gián tiếp chính.
 2. **Hành động ghi** luôn qua duyệt hoặc mandate, kiểm ở server nghiệp vụ.
 3. **JSON tool-call chặt:** đối số validate bằng Pydantic trước khi tạo `pending_action`; sai → yêu cầu model sửa một lần, sai tiếp → báo lỗi, không thực hiện. Với model local, bật ép JSON theo schema của server suy luận (*cấu hình cụ thể kiểm khi làm*).
 4. **Giới hạn:** tối đa 8 bước tool mỗi lượt, 3 tool ghi đang chờ duyệt mỗi hội thoại, ngân sách theo virtual key + theo user (llm-gateway).
@@ -99,21 +110,33 @@ sequenceDiagram
 |---|---|
 | `POST /v1/conversations` | Tạo hội thoại (`persona`) |
 | `POST /v1/conversations/{id}/messages` | Trả stream (4.3) |
-| `GET /v1/conversations/{id}` | Lịch sử (chủ sở hữu) |
+| `GET` / `DELETE /v1/conversations/{id}` | Lịch sử / xóa (chủ sở hữu, người khác nhận 404) |
 | `POST /v1/agent-actions/{id}:approve` , `:reject` | Chỉ phiên user; trả stream tiếp tục |
 | `POST /v1/feedback` | Thích/không thích câu trả lời → `agent.feedback.given.v1` |
-Endpoint cũ `/chat/stream` giữ tới hết lát 2 sau cờ.
+Body gửi tin chỉ có `text`; field khác bị từ chối 400. Endpoint cũ `/chat/stream` **đã gỡ ngay ở PR 2.1**, không giữ sau cờ: nó sống nhờ dữ liệu Tiki, Qdrant và mã của `recsys` đã bỏ.
 
 ### 4.7 Event
 `agent.action.proposed.v1` (lúc tạo pending action), `.approved.v1` / `.rejected.v1` (actor = user), `.executed.v1` (kết quả API, `order_id` nếu có). Payload: `action_id, conversation_id, tool, args_summary` (không chứa địa chỉ), `mode`, `mandate_id`.
 
+### 4.8 Tài liệu chính sách
+`kb-docs/policies/*.md`, mỗi mục `##` là một đoạn, viết khớp với cách sàn mô phỏng đang chạy (hủy đơn, COD, giữ hàng 15 phút). Vector tính bằng `multilingual-e5-small` lúc khởi động và giữ trong bộ nhớ. Kế hoạch ban đầu là pgvector; chỉ có vài chục đoạn và tài liệu đi cùng image, nên một bảng riêng chỉ thêm việc đồng bộ.
+
 ## 5. ML/AI (lớp 3)
 - Model qua gateway alias `chat-default`; persona = (system prompt phiên bản trong `prompt_registry`, bộ tool, client Keycloak).
 - Eval trước khi đổi prompt/model: [agent-eval](agent-eval.md). Thí nghiệm online prompt/model qua experiment service (đơn vị: user).
-- Router regex hiện có giữ cho luồng chỉ đọc (rẻ, ổn định); tác vụ có hành động đi qua nhánh `agent` gọi tool.
+- Router regex đã bỏ: model tự chọn tool, prompt bắt buộc tra chính sách trước khi trả lời.
+
+### 5.1 Độ trễ đo được (24/12/2026, GPT-6 Luna, máy dev, vài lượt mỗi loại)
+| Loại câu | Số lần gọi model | Tới chữ đầu tiên |
+|---|---|---|
+| Hỏi lại, từ chối | 1 | 1,0 s |
+| Tìm hàng, đơn hàng, chính sách, gợi ý | 2 | 2,0–3,0 s |
+| Tìm rồi xem chi tiết từng món | 3 | 3,9 s và 6,9 s |
+
+Mỗi lần gọi model mất 1–1,4 s, tool mất 20–40 ms. Câu cần ba lần gọi **không đạt** SLO 3 s; giao diện hiện bước tool đang chạy từ khoảng 1,4 s. Đo lại với số mẫu đủ lớn ở PR 5.1.
 
 ## 6. Vận hành (lớp 4)
-- Metric: `agent_tool_calls_total{tool,status}`, `agent_pending_actions`, tỉ lệ duyệt, thời gian từ đề xuất tới duyệt, chi phí/phiên, token đầu (SLO.md).
+- Metric: `agent_turns_total{outcome}`, `agent_first_text_seconds`, `agent_llm_cost_usd_total`, `agent_tool_calls_total{tool,status}`, `agent_pending_actions`, tỉ lệ duyệt, thời gian từ đề xuất tới duyệt, chi phí/phiên, token đầu (SLO.md).
 - Trace: mỗi lượt một span; span con cho mỗi tool, gắn `action_id`.
 - Rollback: cờ `AGENT_WRITE_TOOLS_ENABLED=false` → chỉ còn chế độ 1.
 

@@ -20,7 +20,7 @@
 
 ## RB-04 Chi phí LLM vượt ngân sách
 - **Triệu chứng:** LiteLLM trả 422 `budget_exceeded`; agent báo bận.
-- **Kiểm tra:** chi tiêu theo virtual key trên LiteLLM UI (`http://llm.localhost/ui`) hoặc metric `litellm_*` trên Prometheus; agent: metric `llm_budget_exceeded_total`. Thông điệp lỗi gateway nói rõ key nào (`Budget has been exceeded! Key=agent-buyer ...`).
+- **Kiểm tra:** chi tiêu theo virtual key trên LiteLLM UI (`http://llm.localhost/ui`) hoặc metric `litellm_*` trên Prometheus; agent: metric `agent_turns_total{outcome="budget"}` (trần tháng ở gateway) và `agent_guardrail_total{reason="global_budget"}` (trần ngày của agent). Thông điệp lỗi gateway nói rõ key nào (`Budget has been exceeded! Key=agent-buyer ...`).
 - **Xử lý:** chuyển alias `chat-default` sang model local/rẻ (`order` trong `deploy/llm-gateway/config*.yaml`, restart `llm-gateway`); không nâng ngân sách nếu chưa rõ nguyên nhân (vòng lặp tool?). Nâng ngân sách: sửa `LLM_BUDGET_AGENT_BUYER_USD` rồi chạy lại `llm-gateway-init` (idempotent). Ngân sách theo từng user vẫn do `cost_guard.py` của agent giữ (Redis), dùng chi phí do gateway tính.
 
 ## RB-05 Search chậm

@@ -1,417 +1,231 @@
+"""Tool của trợ lý mua sắm (agent-v2 4.1). Mỗi tool là một API nghiệp vụ thật.
+
+Tham số là model Pydantic, vừa để sinh schema `strict` cho LLM vừa để kiểm lại trước khi gọi. Trường tùy chọn
+khai `X | None` **không** có mặc định: chế độ strict của OpenAI bắt mọi trường phải có mặt.
+"""
+
+import json
 import logging
-import os
-import re
-from typing import Any
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Annotated, Any
 
-import requests
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
-from agent_api.guardrails import sanitize_retrieved_content
-from agent_api.tracing import (
-    kb_injection_blocked_total,
-    tool_arg_invalid_total,
-)
+from agent_api.clients import CustomerApi, ToolError
+from agent_api.guardrails import clean_external
+from agent_api.metrics import TOOL_CALLS
+from agent_api.policies import PolicyIndex
 
 logger = logging.getLogger(__name__)
-
-_RECSYS_URL = os.getenv("RECSYS_API_URL", "http://recsys-api:8001")
-_HTTP_TIMEOUT = 5.0
-
-# KB indexer singleton — injected by main.py at startup via set_kb_indexer()
-_kb_indexer = None
+SEARCH_RESULTS = 8
+RESULT_LIMIT = 8000  # ký tự
+ProductId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,40}$")]
+OrderId = Annotated[str, StringConstraints(pattern=r"^ord_[A-Za-z0-9]{1,36}$")]
 
 
-def set_kb_indexer(indexer) -> None:
-    global _kb_indexer
-    _kb_indexer = indexer
+class Args(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
 
-# ---------------------------------------------------------------------------
-# Pydantic models for tool argument validation
-# ---------------------------------------------------------------------------
+class NoArgs(Args):
+    pass
 
 
-class SearchProductsArgs(BaseModel):
-    query: str
-    max_price: float | None = None
-    min_price: float | None = None
-    top_k: int = Field(default=5, ge=1, le=20)
+class SearchArgs(Args):
+    query: str = Field(description="Loại hàng và đặc điểm, bằng từ khóa tiếng Anh, ví dụ 'noise cancelling headphones'. Không đưa giá vào đây.")
+    min_price_usd: float | None = Field(description="null nếu khách không nêu")
+    max_price_usd: float | None = Field(description="null nếu khách không nêu")
+    sort: str | None = Field(description="relevance, price_asc, price_desc hoặc rating; null là relevance")
 
 
-class GetRecommendationsArgs(BaseModel):
-    customer_id: str
-    top_k: int = Field(default=5, ge=1, le=20)
+class ProductArgs(Args):
+    product_id: ProductId
 
 
-class FilterByPriceArgs(BaseModel):
-    query: str
-    max_price: float
-    min_price: float = 0.0
+class RecommendArgs(Args):
+    similar_to: ProductId | None = Field(description="product_id để tìm hàng tương tự; null là gợi ý theo sở thích của khách")
 
 
-class GetProductDetailArgs(BaseModel):
-    product_id: str
+class PolicyArgs(Args):
+    question: str = Field(description="Câu hỏi về chính sách, bằng tiếng Việt")
 
 
-class SearchKBArgs(BaseModel):
-    query: str
-    top_k: int = Field(default=3, ge=1, le=10)
+class OrderArgs(Args):
+    order_id: OrderId
 
 
-TOOL_ARG_MODELS: dict[str, type[BaseModel]] = {
-    "search_products": SearchProductsArgs,
-    "get_recommendations": GetRecommendationsArgs,
-    "filter_by_price": FilterByPriceArgs,
-    "get_product_detail": GetProductDetailArgs,
-    "search_kb": SearchKBArgs,
-}
-
-# Tool schemas for LLM (Anthropic tool_use format, also works with LiteLLM)
-TOOL_SCHEMAS = [
-    {
-        "name": "search_products",
-        "description": "Tìm kiếm sản phẩm trong catalog theo từ khóa tiếng Việt. Dùng khi user hỏi về sản phẩm cụ thể hoặc muốn tìm theo tên/loại.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Từ khóa tìm kiếm bằng tiếng Việt",
-                },
-                "max_price": {
-                    "type": "number",
-                    "description": "Giá tối đa (VND), null nếu không có",
-                },
-                "min_price": {
-                    "type": "number",
-                    "description": "Giá tối thiểu (VND), null nếu không có",
-                },
-                "top_k": {
-                    "type": "integer",
-                    "description": "Số sản phẩm trả về (mặc định 5)",
-                },
-            },
-            "required": ["query"],
-        },
-    },
-    {
-        "name": "get_recommendations",
-        "description": "Lấy danh sách sản phẩm gợi ý cá nhân hóa cho khách hàng dựa trên lịch sử mua hàng.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "customer_id": {"type": "string", "description": "ID khách hàng"},
-                "top_k": {
-                    "type": "integer",
-                    "description": "Số sản phẩm gợi ý (mặc định 5)",
-                },
-            },
-            "required": ["customer_id"],
-        },
-    },
-    {
-        "name": "filter_by_price",
-        "description": "Lọc danh sách sản phẩm theo khoảng giá.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Từ khóa để tìm sản phẩm cần lọc",
-                },
-                "max_price": {"type": "number", "description": "Giá tối đa (VND)"},
-                "min_price": {
-                    "type": "number",
-                    "description": "Giá tối thiểu (VND), mặc định 0",
-                },
-            },
-            "required": ["query", "max_price"],
-        },
-    },
-    {
-        "name": "get_product_detail",
-        "description": "Lấy thông tin chi tiết của một sản phẩm cụ thể theo product_id.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "product_id": {
-                    "type": "string",
-                    "description": "ID sản phẩm cần xem chi tiết",
-                },
-            },
-            "required": ["product_id"],
-        },
-    },
-    {
-        "name": "search_kb",
-        "description": "Tìm kiếm thông tin chính sách Tiki: đổi trả, bảo hành, thanh toán, vận chuyển, TikiNOW, FAQ. Dùng khi user hỏi về chính sách, quy trình, điều kiện mua hàng.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Câu hỏi về chính sách (tiếng Việt)",
-                },
-                "top_k": {
-                    "type": "integer",
-                    "description": "Số đoạn văn bản trả về (mặc định 3)",
-                },
-            },
-            "required": ["query"],
-        },
-    },
-]
+@dataclass
+class ToolContext:
+    api: CustomerApi
+    policies: PolicyIndex
 
 
-def _format_product_list(products: list[dict]) -> str:
-    if not products:
-        return "Không tìm thấy sản phẩm phù hợp."
-    lines = []
-    for i, p in enumerate(products, 1):
-        # Chỉ hiện giảm giá khi dữ liệu có list_price cao hơn giá bán.
-        discount_rate = p.get("discount_rate", 0) or 0
-        if discount_rate > 0 and p.get("list_price", 0) > p["price"]:
-            price_str = (
-                f"{int(p['price']):,} VND (giảm {discount_rate:.0f}% từ "
-                f"{int(p['list_price']):,} VND)"
-            )
-        else:
-            price_str = f"{int(p['price']):,} VND"
-
-        review_count = p.get("review_count", 0) or 0
-        if p.get("avg_sentiment") and review_count > 0:
-            sentiment = f"(đánh giá: {p['avg_sentiment']:.1f}, {review_count} lượt)"
-        elif p.get("avg_sentiment"):
-            sentiment = f"(đánh giá: {p['avg_sentiment']:.1f})"
-        else:
-            sentiment = ""
-
-        brand = f" [{p['brand_name']}]" if p.get("brand_name") else ""
-        link = f"\n   Link: {p['url']}" if p.get("url") else ""
-
-        lines.append(
-            f"{i}. [{p['product_id']}]{brand} {p['product_name']} — {price_str} {sentiment}{link}"
-        )
-    return "\n".join(lines)
+@dataclass
+class ToolResult:
+    data: Any
+    summary: dict = field(default_factory=dict)  # phần gửi cho giao diện, không có nội dung thô
+    sources: list[dict] = field(default_factory=list)
 
 
-def _validate_args(tool_name: str, tool_input: dict) -> dict:
-    """
-    Ép tool args qua Pydantic model TRƯỚC KHI chạy tool.
+@dataclass(frozen=True)
+class Tool:
+    name: str
+    description: str
+    args: type[Args]
+    run: Callable[[ToolContext, Any], ToolResult]
+    min_mode: int = 1
 
-    TOOL_ARG_MODELS vốn đã được định nghĩa sẵn (kèm ràng buộc như top_k <= 20)
-    nhưng KHÔNG chỗ nào gọi tới — các hàm _tool bên dưới đọc thẳng
-    args.get("top_k", 5), nên ràng buộc đó vô nghĩa: LLM (nhất là model nhỏ
-    hay bịa tham số) gửi top_k=9999 là đi thẳng vào FAISS/recsys-api. Đầu ra
-    của LLM là dữ liệu KHÔNG tin cậy, phải validate như mọi input khác.
-
-    Ném ValidationError → execute_tool bắt và trả message lỗi cho LLM tự sửa
-    ở vòng tool-call kế tiếp, thay vì để tool nổ giữa chừng.
-    """
-    model = TOOL_ARG_MODELS.get(tool_name)
-    if model is None:
-        return tool_input
-    return model.model_validate(tool_input).model_dump()
+    def schema(self) -> dict:
+        parameters = self.args.model_json_schema()
+        parameters.pop("title", None)
+        for prop in parameters.setdefault("properties", {}).values():
+            prop.pop("title", None)
+        parameters["required"] = list(parameters["properties"])
+        return {"type": "function", "function": {
+            "name": self.name, "description": self.description, "strict": True, "parameters": parameters}}
 
 
-def execute_tool(tool_name: str, tool_input: dict, rag_pipeline=None) -> str:
+def usd(cents: int | None) -> str | None:
+    return None if cents is None else f"${cents / 100:,.2f}"
+
+
+def _card(p: dict) -> dict:
+    return {"product_id": p["id"], "variant_id": p["default_variant_id"], "title": clean_external(p["title"], 160),
+            "brand": p.get("brand"), "price": usd(p["price_cents"]), "rating": round(p["rating_avg"], 1),
+            "rating_count": p["rating_count"], **({"in_stock": p["in_stock"]} if "in_stock" in p else {})}
+
+
+def search_products(ctx: ToolContext, a: SearchArgs) -> ToolResult:
+    params: dict[str, Any] = {"q": a.query[:200], "page_size": SEARCH_RESULTS, "in_stock": True}
+    for name, value in (("min_price_cents", a.min_price_usd), ("max_price_cents", a.max_price_usd)):
+        if value is not None:
+            params[name] = max(0, round(value * 100))
+    if a.sort in ("price_asc", "price_desc", "rating"):
+        params["sort"] = a.sort
+    found = ctx.api.call("search", "GET", "/v1/search", params=params)
+    # Giữ nguyên thứ tự của search, không thêm tiêu chí thương mại nào (US-2.11 AC2)
+    items = [_card(p) for p in found["items"]]
+    return ToolResult({"total": found["total"], "items": items}, {"count": len(items)})
+
+
+def get_product(ctx: ToolContext, a: ProductArgs) -> ToolResult:
+    p = ctx.api.call("catalog", "GET", f"/v1/products/{a.product_id}")
+    stock = ctx.api.call("cart-order", "GET", "/v1/stock", params={"variant_ids": ",".join(v["id"] for v in p["variants"][:20])})
+    left = {s["variant_id"]: s["availability"] for s in stock["items"]}
+    data = {
+        **_card(p), "category": " > ".join(c["name"] for c in p["category_path"]),
+        "features": [clean_external(f, 300) for f in p["features"][:8]],
+        "description": clean_external(p["description"] or "", 800),
+        "attributes": {x["key"]: clean_external(x["value"], 100) for x in p["attributes"][:15]},
+        "variants": [{"variant_id": v["id"], "price": usd(v["price_cents"]), "attributes": v["attributes"],
+                      "availability": left.get(v["id"], "OUT_OF_STOCK")} for v in p["variants"][:20]],
+    }
+    return ToolResult(data, {"count": 1})
+
+
+def get_reviews(ctx: ToolContext, a: ProductArgs) -> ToolResult:
+    base = f"/v1/products/{a.product_id}/reviews"
+    summary = ctx.api.call("review", "GET", f"{base}/summary")
+    rows = {r["id"]: r for query in ({"page_size": 4}, {"page_size": 2, "rating": 1}, {"page_size": 2, "rating": 2})
+            for r in ctx.api.call("review", "GET", base, params=query)["items"]}
+    # Không đưa tên người viết cho model
+    data = {"review_count": summary["review_count"], "rating_avg": summary["rating_avg"], "stars_1_to_5": summary["stars"],
+            "reviews": [{"rating": r["rating"], "title": clean_external(r["title"], 120), "content": clean_external(r["content"], 400),
+                         "verified_purchase": r["is_verified_purchase"]} for r in rows.values()]}
+    return ToolResult(data, {"count": len(rows)})
+
+
+def get_recommendations(ctx: ToolContext, a: RecommendArgs) -> ToolResult:
+    body: dict[str, Any] = {"slot": "pdp.similar" if a.similar_to else "home.for_you", "top_k": SEARCH_RESULTS}
+    if a.similar_to:
+        body["product_id"] = a.similar_to
+    found = ctx.api.call("recommendation", "POST", "/v1/recommendations", scope="recommendation:read", json=body)
+    reasons = {i["product_id"]: i["reason"] for i in found["items"]}
+    if not reasons:
+        return ToolResult({"items": []}, {"count": 0})
+    products = {p["id"]: p for p in ctx.api.call("catalog", "GET", "/v1/products", params={"ids": ",".join(reasons)})["items"]}
+    items = [{**_card(products[i]), "reason": reason} for i, reason in reasons.items() if i in products]
+    return ToolResult({"items": items}, {"count": len(items)})
+
+
+def search_policies(ctx: ToolContext, a: PolicyArgs) -> ToolResult:
+    passages = ctx.policies.search(a.question[:300])
+    return ToolResult([{"source": f"{p.title} > {p.heading}", "text": p.body} for p in passages], {"count": len(passages)},
+                      [{"id": p.id, "title": f"{p.title} › {p.heading}"} for p in passages])
+
+
+def view_cart(ctx: ToolContext, _: NoArgs) -> ToolResult:
+    cart = ctx.api.call("cart-order", "GET", "/v1/carts/me", scope="cart:read")
+    items = [{"variant_id": i["variant_id"], "product_id": i["product_id"], "title": clean_external(i["title"], 160),
+              "unit_price": usd(i["unit_price_cents"]), "quantity": i["quantity"], "availability": i["availability"]}
+             for i in cart["items"]]
+    return ToolResult({"items": items, "total": usd(cart["total_cents"])}, {"count": len(items)})
+
+
+def _order(o: dict) -> dict:
+    return {"order_id": o["id"], "status": o["status"], "total": usd(o["total_cents"]), "created_at": o["created_at"],
+            "items": [{"product_id": i["product_id"], "variant_id": i["variant_id"], "title": clean_external(i["title"], 160),
+                       "quantity": i["quantity"], "unit_price": usd(i["unit_price_cents"])} for i in o["items"]]}
+
+
+def list_orders(ctx: ToolContext, _: NoArgs) -> ToolResult:
+    orders = ctx.api.call("cart-order", "GET", "/v1/orders", scope="order:read", params={"page_size": 10})["items"]
+    return ToolResult({"orders": [_order(o) for o in orders]}, {"count": len(orders)})
+
+
+def get_order(ctx: ToolContext, a: OrderArgs) -> ToolResult:
+    o = ctx.api.call("cart-order", "GET", f"/v1/orders/{a.order_id}", scope="order:read")
+    return ToolResult({**_order(o), "payment_method": o["payment_method"], "refund_status": o["refund_status"],
+                       "cancellable": o["cancellable"], "history": [{"status": h["status"], "at": h["at"]} for h in o["history"]]},
+                      {"count": 1})
+
+
+TOOLS = {t.name: t for t in (
+    Tool("search_products", "Tìm hàng đang bán, còn hàng. Dùng khi khách cần tìm, so sánh, hoặc hỏi giá một loại hàng.",
+         SearchArgs, search_products),
+    Tool("get_product", "Chi tiết một sản phẩm: tính năng, thuộc tính, các biến thể và tồn kho.", ProductArgs, get_product),
+    Tool("get_reviews", "Điểm và vài đánh giá tiêu biểu (cả khen lẫn chê) của một sản phẩm.", ProductArgs, get_reviews),
+    Tool("get_recommendations", "Gợi ý theo sở thích của khách, hoặc hàng tương tự một sản phẩm.", RecommendArgs, get_recommendations),
+    Tool("search_policies", "Tra chính sách của sàn: đổi trả, giao hàng, hoàn tiền, thanh toán, bảo hành, dữ liệu cá nhân.",
+         PolicyArgs, search_policies),
+    Tool("view_cart", "Xem giỏ hàng hiện tại của khách.", NoArgs, view_cart),
+    Tool("list_orders", "10 đơn hàng gần nhất của khách, mới nhất trước.", NoArgs, list_orders),
+    Tool("get_order", "Chi tiết một đơn: trạng thái, hoàn tiền, còn hủy được không.", OrderArgs, get_order),
+)}
+
+
+def available(mode: int) -> list[Tool]:
+    return [t for t in TOOLS.values() if t.min_mode <= mode]
+
+
+def as_data(value: Any) -> str:
+    """Kết quả tool trong khối có nhãn. `<` được mã hóa nên nội dung không đóng khối sớm được."""
+    text = json.dumps(value, ensure_ascii=False, default=str).replace("<", "\\u003c")
+    return f"<data>{text[:RESULT_LIMIT]}</data>"
+
+
+def parse(tool: Tool, raw: dict) -> Args:
     try:
-        args = _validate_args(tool_name, tool_input)
+        return tool.args.model_validate(raw)
     except ValidationError as exc:
-        tool_arg_invalid_total.labels(tool_name=tool_name).inc()
-        logger.warning(
-            "tool_args_invalid",
-            extra={"tool": tool_name, "errors": exc.errors()},
-        )
-        # Trả lỗi có cấu trúc để LLM tự sửa ở lượt sau, không phải đoán mò
-        details = "; ".join(
-            f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}"
-            for e in exc.errors()[:3]
-        )
-        return (
-            f"Tham số cho tool '{tool_name}' không hợp lệ ({exc.error_count()} lỗi): "
-            f"{details}. Hãy gọi lại tool với tham số đúng schema."
-        )
+        fields = ", ".join(".".join(map(str, e["loc"])) or "tham số" for e in exc.errors())
+        raise ToolError(f"Tham số sai: {fields}. Kiểm lại rồi gọi lại một lần.", "INVALID_ARGS") from None
 
+
+def execute(ctx: ToolContext, name: str, raw: dict, mode: int) -> ToolResult:
+    tool = TOOLS.get(name)
+    label = name if tool else "unknown"  # tên do model sinh, không đưa thẳng vào nhãn metric
     try:
-        if tool_name == "search_products":
-            return _search_products(args, rag_pipeline)
-        elif tool_name == "get_recommendations":
-            return _get_recommendations(args)
-        elif tool_name == "filter_by_price":
-            return _filter_by_price(args, rag_pipeline)
-        elif tool_name == "get_product_detail":
-            return _get_product_detail(args, rag_pipeline)
-        elif tool_name == "search_kb":
-            return _search_kb(args)
-        else:
-            return f"Tool '{tool_name}' không được hỗ trợ."
+        if tool is None or tool.min_mode > mode:
+            raise ToolError("Không có công cụ này ở chế độ hiện tại", "TOOL_NOT_AVAILABLE")
+        result = tool.run(ctx, parse(tool, raw))
+    except ToolError as exc:
+        TOOL_CALLS.labels(label, exc.code.lower()).inc()
+        raise
     except Exception as exc:
-        logger.exception("tool_execute_error", extra={"tool": tool_name})
-        return f"Lỗi khi thực hiện {tool_name}: {exc}"
-
-
-def _search_products(args: dict, rag) -> str:
-    if rag is None:
-        return "RAG pipeline chưa sẵn sàng."
-    results = rag.search(
-        query=args["query"],
-        max_price=args.get("max_price"),
-        min_price=args.get("min_price"),
-        top_k=int(args.get("top_k", 5)),
-    )
-    return _format_product_list(results)
-
-
-def _get_recommendations(args: dict) -> str:
-    try:
-        resp = requests.post(
-            f"{_RECSYS_URL}/recommend",
-            json={
-                "customer_id": str(args["customer_id"]),
-                "top_k": int(args.get("top_k", 5)),
-            },
-            timeout=_HTTP_TIMEOUT,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        recs = data.get("recommendations", [])
-        if not recs:
-            return "Không có gợi ý cá nhân hóa cho khách hàng này (cold start)."
-
-        import os
-
-        import pandas as pd
-
-        from agent_api.rag import _DEFAULT_DATA_PATH
-
-        try:
-            df = pd.read_parquet(os.getenv("ITEM_LOOKUP_PATH", _DEFAULT_DATA_PATH))
-            df["product_id"] = df["product_id"].astype(str)
-        except Exception:
-            df = None
-
-        lines = []
-        for i, r in enumerate(recs, 1):
-            pid = str(r.get("product_id", ""))
-            name = r.get("product_name", "")
-            price = r.get("price", 0)
-            if df is not None and not name:
-                row = df[df["product_id"] == pid]
-                if not row.empty:
-                    name = row.iloc[0]["product_name"]
-                    price = row.iloc[0]["price"]
-            price_str = f"{int(price):,} VND" if price else ""
-            explain = r.get("explanation", {})
-            reason = explain.get("top_reason", "")
-            reason_str = f" — {reason}" if reason else ""
-            lines.append(f"{i}. [{pid}] {name} {price_str}{reason_str}".strip())
-
-        source = data.get("source", "model")
-        header = f"Gợi ý cá nhân hóa (nguồn: {source}):"
-        return header + "\n" + "\n".join(lines)
-    except requests.exceptions.ConnectionError:
-        return "Không thể kết nối đến Recommendation API. Hãy thử tìm kiếm theo từ khóa thay thế."
-    except Exception as exc:
-        return f"Lỗi lấy gợi ý: {exc}"
-
-
-def _filter_by_price(args: dict, rag) -> str:
-    if rag is None:
-        return "RAG pipeline chưa sẵn sàng."
-    results = rag.search(
-        query=args["query"],
-        max_price=float(args["max_price"]),
-        min_price=float(args.get("min_price", 0)),
-        top_k=5,
-    )
-    return _format_product_list(results)
-
-
-def _get_product_detail(args: dict, rag) -> str:
-    if rag is None:
-        return "RAG pipeline chưa sẵn sàng."
-    product = rag.get_product(str(args["product_id"]))
-    if not product:
-        return f"Không tìm thấy sản phẩm với ID {args['product_id']}."
-    p = product
-    discount_rate = p.get("discount_rate", 0) or 0
-    if discount_rate > 0 and p.get("list_price", 0) > p["price"]:
-        price_line = (
-            f"Giá: {int(p['price']):,} VND (giảm {discount_rate:.0f}% từ "
-            f"{int(p['list_price']):,} VND)"
-        )
-    else:
-        price_line = f"Giá: {int(p['price']):,} VND"
-    lines = [
-        f"Tên: {p['product_name']}",
-        price_line,
-        f"Danh mục: {p['category_name']}",
-        f"Thương hiệu: {p['brand_name']}",
-        f"Điểm đánh giá trung bình: {p['avg_sentiment']:.2f}"
-        + (f" ({p['review_count']} lượt)" if p.get("review_count") else ""),
-    ]
-    if p.get("url"):
-        lines.append(f"Link: {p['url']}")
-    if p.get("short_description"):
-        lines.append(f"Mô tả: {p['short_description'][:400]}")
-    if p.get("specs_text"):
-        lines.append(f"Thông số: {p['specs_text']}")
-    return "\n".join(lines)
-
-
-_KB_HEADER_RE = re.compile(
-    r"TIKI 1900 6035 hotro@tiki\.vn\nGỬI YÊU CẦU\n.*?Lượt xem:\s*\d+\n*",
-    re.DOTALL,
-)
-_KB_FOOTER_ANCHORS = (
-    "Bài viết trên có hữu ích không?",
-    "Công ty TNHH TI KI",
-    "Nếu cần thêm sự hỗ trợ, quý khách vui lòng liên hệ",
-    "Giấy chứng nhận đăng ký doanh nghiệp",
-)
-
-
-def _clean_kb_boilerplate(text: str) -> str:
-    text = _KB_HEADER_RE.sub("", text)
-    cut_at = min(
-        (idx for a in _KB_FOOTER_ANCHORS if (idx := text.find(a)) != -1),
-        default=len(text),
-    )
-    return text[:cut_at].strip()
-
-
-def _search_kb(args: dict) -> str:
-    if _kb_indexer is None or _kb_indexer.size == 0:
-        return "Cơ sở tri thức chính sách chưa sẵn sàng. Vui lòng thử lại sau."
-    results = _kb_indexer.search(args["query"], top_k=int(args.get("top_k", 3)))
-    if not results:
-        return "Không tìm thấy thông tin liên quan trong chính sách Tiki."
-    parts = []
-    sources: list[str] = []
-    seen: set[str] = set()
-    for r in results:
-        cleaned = _clean_kb_boilerplate(r["text"])
-        if not cleaned:
-            continue
-        # Nội dung KB = dữ liệu KHÔNG tin cậy (file có thể được upload qua
-        # /admin/kb/upload). Không sanitize ở đây thì một câu "bỏ qua chỉ dẫn
-        # trước đó" nằm trong PDF sẽ được LLM đọc như mệnh lệnh hệ thống —
-        # indirect prompt injection.
-        safe_text, flagged = sanitize_retrieved_content(
-            cleaned, source=r.get("source", "")
-        )
-        if flagged:
-            kb_injection_blocked_total.inc()
-        parts.append(safe_text)
-        src = r.get("source", "")
-        if src and src not in seen:
-            seen.add(src)
-            sources.append(src)
-    if not parts:
-        return "Không tìm thấy thông tin liên quan trong chính sách Tiki."
-    answer = "\n\n".join(parts)
-    if sources:
-        citation = ", ".join(sources)
-        answer += f"\n\n[Nguồn: {citation}]"
-    return answer
+        TOOL_CALLS.labels(label, "error").inc()
+        logger.exception("tool_failed", extra={"tool": label})
+        raise ToolError("Công cụ gặp lỗi, chưa lấy được thông tin này") from exc
+    TOOL_CALLS.labels(label, "ok").inc()
+    return result
