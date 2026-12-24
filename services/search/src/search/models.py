@@ -28,6 +28,7 @@ class SearchDocument(Base):
     status: Mapped[str]
     version: Mapped[int]
     tsv: Mapped[str] = mapped_column(TSVECTOR, deferred=True)  # cột sinh, không bao giờ ghi
+    head_tsv: Mapped[str] = mapped_column(TSVECTOR, deferred=True)  # chỉ tiêu đề, brand, danh mục
     embedding: Mapped[list[float]] = mapped_column(Vector(DIMENSIONS), deferred=True)
     embedding_model: Mapped[str]
 
