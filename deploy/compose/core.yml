@@ -161,7 +161,7 @@ services:
     restart: unless-stopped
 
   # LLM gateway (ADR-0007, design doc llm-gateway): mọi lời gọi LLM qua đây bằng
-  # alias. Khóa nhà cung cấp (ANTHROPIC_API_KEY) chỉ nằm ở container này (A7).
+  # alias. Khóa nhà cung cấp (OPENAI_API_KEY, ANTHROPIC_API_KEY) chỉ nằm ở container này (A7).
   llm-gateway:
     image: ghcr.io/berriai/litellm-database:v1.110.4
     container_name: llm-gateway
@@ -172,6 +172,7 @@ services:
       # Model chỉ khai trong config.yaml (không thêm/sửa qua UI) → config là nguồn sự thật
       STORE_MODEL_IN_DB: "False"
       OLLAMA_API_BASE: ${OLLAMA_API_BASE:-http://ollama:11434}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       VLLM_A_URL: ${VLLM_A_URL:-}
       VLLM_B_URL: ${VLLM_B_URL:-}
@@ -204,7 +205,8 @@ services:
       LITELLM_KEY_AGENT_BUYER: ${LITELLM_KEY_AGENT_BUYER:-}
       LITELLM_KEY_EVAL: ${LITELLM_KEY_EVAL:-}
       LLM_BUDGET_AGENT_BUYER_USD: ${LLM_BUDGET_AGENT_BUYER_USD:-5.0}
-      LLM_BUDGET_EVAL_USD: ${LLM_BUDGET_EVAL_USD:-2.0}
+      LLM_BUDGET_EVAL_USD: ${LLM_BUDGET_EVAL_USD:-5.0}
+      LLM_BUDGET_DURATION: ${LLM_BUDGET_DURATION:-1mo}
     volumes:
       - ../llm-gateway/bootstrap_keys.py:/bootstrap_keys.py:ro
     depends_on:

@@ -23,10 +23,10 @@ MASTER_KEY = os.environ["LITELLM_MASTER_KEY"]
 KEYS = [
     ("agent-buyer", "LITELLM_KEY_AGENT_BUYER", "LLM_BUDGET_AGENT_BUYER_USD", 5.0,
      ["chat-default", "chat-cheap", "chat-local"]),
-    ("eval", "LITELLM_KEY_EVAL", "LLM_BUDGET_EVAL_USD", 2.0,
-     ["chat-default", "chat-cheap", "judge"]),
+    ("eval", "LITELLM_KEY_EVAL", "LLM_BUDGET_EVAL_USD", 5.0,
+     ["chat-default", "chat-cheap", "judge", "chat-reasoning"]),
 ]
-BUDGET_DURATION = os.getenv("LLM_BUDGET_DURATION", "1d")
+BUDGET_DURATION = os.getenv("LLM_BUDGET_DURATION", "1mo")
 
 
 def call(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:

@@ -20,8 +20,12 @@ Người dùng không thấy gateway; họ thấy: agent không chết khi một
 ## 4. Kỹ thuật (lớp 2)
 
 ### 4.1 Cấu hình `deploy/llm-gateway/config.yaml`
-**Đã cài (lát 0):** hai file, chọn bằng `LLM_GATEWAY_CONFIG`:
-- `config.yaml` (mặc định, local — chưa có EC2/GPU): `chat-default`, `chat-cheap`, `judge` đều trỏ `ollama_chat/qwen2.5:3b`.
+**Đang dùng (lát 2):** `config.openai.yaml` — `chat-default`, `chat-cheap`, `judge` đều là `openai/gpt-6-luna`, không fallback. Chủ dự án chọn chỉ dùng model này. Giá 0,10 USD vào / 0,50 USD ra mỗi 1 triệu token ([OpenAI](https://developers.openai.com/api/docs/models/gpt-6-luna.md) 📗).
+- Chat Completions của OpenAI chỉ cho Luna gọi tool khi `reasoning_effort=none` ([OpenAI](https://developers.openai.com/api/docs/models/gpt-6-luna.md) 📗) → ba alias trên đặt `none`.
+- `chat-reasoning`: cùng model, `reasoning_effort=low`, LiteLLM chuyển sang Responses API bằng tiền tố `openai/responses/`. Đặt `store: false` vì mặc định OpenAI giữ nội dung 30 ngày. Chỉ key `eval` được gọi.
+
+**Đã cài (lát 0):** hai file khác, chọn bằng `LLM_GATEWAY_CONFIG`:
+- `config.yaml` (mặc định khi không đặt biến, local — chưa có EC2/GPU): `chat-default`, `chat-cheap`, `judge` đều trỏ `ollama_chat/qwen2.5:3b`.
 - `config.aws.yaml`: `chat-default` = Anthropic (`order: 1`) → 2 replica vLLM (`order: 2`, `VLLM_A_URL`/`VLLM_B_URL`) → fallback `chat-local` (Ollama); `judge` = Anthropic, không fallback.
 - Image `ghcr.io/berriai/litellm-database:v1.110.4`; `STORE_MODEL_IN_DB=False` (model chỉ khai trong file).
 
@@ -68,7 +72,7 @@ Thứ tự (API trước, local sau) phản ánh chính sách hiện tại "gọ
 ### 4.2 Virtual key và ngân sách
 Theo ADR-0007 và COST.md: mỗi service một virtual key (`agent-buyer`, `agent-seller`, `data-agent`, `enrichment-jobs`, `eval`) với `max_budget` + `budget_duration`. Key tạo bằng script `deploy/llm-gateway/bootstrap_keys.py` (gọi `/key/generate` bằng master key) và ghi vào `.env` của từng service.
 
-**Đã cài:** giá trị key nằm trong `.env` (`LITELLM_KEY_AGENT_BUYER`, `LITELLM_KEY_EVAL`, bắt đầu `sk-`); container một lần `llm-gateway-init` chạy `bootstrap_keys.py` (chỉ thư viện chuẩn) để tạo hoặc cập nhật key với `max_budget` (`LLM_BUDGET_*_USD`), `budget_duration` (1 ngày) và danh sách alias được gọi (`agent-buyer` gọi `judge` → 403). Chạy lại an toàn.
+**Đã cài:** giá trị key nằm trong `.env` (`LITELLM_KEY_AGENT_BUYER`, `LITELLM_KEY_EVAL`, bắt đầu `sk-`); container một lần `llm-gateway-init` chạy `bootstrap_keys.py` (chỉ thư viện chuẩn) để tạo hoặc cập nhật key với `max_budget` (`LLM_BUDGET_*_USD`), `budget_duration` (`LLM_BUDGET_DURATION`, mặc định 1 tháng theo COST.md; trước lát 2 biến này không được truyền vào container nên luôn là 1 ngày) và danh sách alias được gọi (`agent-buyer` gọi `judge` → 403). Chạy lại an toàn.
 
 **Ngân sách mỗi người dùng** (thay `USER_DAILY_BUDGET_USD`): agent gửi trường `user` = `sub` của JWT (định danh giả) cùng request.
 - **Kết quả kiểm (v1.110.4):** `litellm_settings.max_end_user_budget` **không chặn** — end-user chỉ được ghi chi tiêu (theo lô ~60 s, xem `/customer/info`), không bị từ chối dù vượt. Ngân sách theo key thì chặn đúng: HTTP 422, `type: budget_exceeded`, thông điệp `Budget has been exceeded! Key=...`.
@@ -104,6 +108,17 @@ Theo ADR-0007 và COST.md: mỗi service một virtual key (`agent-buyer`, `agen
 | Chi phí | Deployment tính phí (mock) | `usage.cost` tới agent và vào `cost_guard` |
 | Phân quyền key | Key `agent-buyer` gọi `judge`; key sai | 403; 401 |
 
+**GPT-6 Luna (24/12/2026)** — `python -m agent_eval.tool_probe chat-default chat-reasoning --runs 5`: 10 kịch bản gọi tool, kết quả tool giả, mỗi kịch bản 5 lần, qua gateway thật.
+
+| Alias | Đúng | Một lời gọi (trung vị / p95) | Khách thấy chữ đầu tiên (trung vị / p95) | Dưới 3 s | Chi phí |
+|---|---|---|---|---|---|
+| `chat-default` (không suy luận) | 50/50 | 0,86 / 1,31 s | 2,68 / 3,34 s | 41/50 | 0,0089 USD |
+| `chat-reasoning` (`low`) | 50/50 | 0,61 / 1,31 s | 1,74 / 2,87 s | 48/50 | 0,0071 USD |
+
+- Hai cách đúng ngang nhau nên giữ `chat-default` cho agent, theo tiêu chí đặt trước (chỉ đổi khi đúng hơn rõ rệt). `chat-reasoning` nhanh hơn trong lần đo này; so lại trên agent thật ở agent-eval, vì chữ đầu tiên đang sát SLO 3 s.
+- Kịch bản dễ và ít tool hơn agent thật: kết quả chỉ cho biết model và gateway gọi tool được, không thay cho pass^k.
+- Chưa lần nào trúng prompt cache (prompt thử trung bình vài trăm token). Đo lại với prompt thật của agent.
+
 Chưa kiểm: Anthropic và vLLM thật (chưa có khóa API, chưa có GPU/EC2) — cấu hình `config.aws.yaml` mới chỉ được LiteLLM nạp, chưa gọi thật.
 
 ## 5. ML/AI (lớp 3)
@@ -126,7 +141,7 @@ Chưa kiểm: Anthropic và vLLM thật (chưa có khóa API, chưa có GPU/EC2)
 
 ## 9. Câu hỏi mở
 - `embed-default` chưa khai trong config (embedding RAG vẫn chạy trong process agent, mục 4.3).
-- Model API cụ thể cho `chat-default` và `judge`: chọn khi chạy eval đầu tiên, dựa trên giá tại thời điểm đó.
+- `judge` và agent cùng là GPT-6 Luna nên điểm chấm câu trả lời có thể thiên vị: phải so với nhãn chấm tay trước khi dùng (EVAL_PLAN mục 1).
 
 ## 10. Nguồn
 [LiteLLM — Proxy load balancing](https://docs.litellm.ai/docs/proxy/load_balancing) 📗 · [LiteLLM — Reliability](https://docs.litellm.ai/docs/proxy/reliability) 📘 · [LiteLLM — Budgets](https://docs.litellm.ai/docs/proxy/budgets) 📘 · Code: `docker-compose.app.yml`, `nginx/vllm.conf`, `agent_api/graph.py`, `cost_guard.py`.
