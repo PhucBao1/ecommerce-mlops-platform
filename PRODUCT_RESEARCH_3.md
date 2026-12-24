@@ -108,7 +108,7 @@ Airbnb báo độ nhất quán của thanh toán đạt 99,999% sau khi dùng th
 
 ## 8. Chỗ còn thiếu và đề xuất
 
-Đây là đề xuất, **chưa vào ROADMAP hay PRD**.
+Mục 1, 2, 3 và 5 đã vào [PRD lát 3](docs/product/prd/slice-3.md) (US-3.12–3.15). Các mục còn lại là đề xuất.
 
 | # | Còn thiếu | Vì sao đáng làm | Đề xuất |
 |---|---|---|---|

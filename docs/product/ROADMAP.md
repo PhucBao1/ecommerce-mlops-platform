@@ -27,8 +27,8 @@ Tool = API nghiệp vụ, token ủy quyền, 4 chế độ, mandate, thẻ duy�
 
 ## Lát cắt 3 — Seller Center
 **PRD:** [slice-3](prd/slice-3.md)
-Quản lý sản phẩm/tồn kho, enrichment, forecast + uplift (đề xuất khuyến mãi), agent người bán.
-**Service:** enrichment, forecast, agent (seller). **Design doc:** `seller-center`, `catalog-enrichment`, `demand-forecast`, `promotion-uplift`.
+Sổ cái tiền, trả tiền người bán, đổi trả; quản lý sản phẩm/tồn kho, enrichment, forecast + uplift (đề xuất khuyến mãi), agent người bán.
+**Service:** enrichment, forecast, agent (seller); mở rộng payment-sim, cart-order. **Design doc:** `ledger-and-payout`, `returns`, `seller-center`, `catalog-enrichment`, `demand-forecast`, `promotion-uplift`.
 
 ## Lát cắt 4 — Ops Console
 **PRD:** [slice-4](prd/slice-4.md)

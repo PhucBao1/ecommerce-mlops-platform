@@ -9,7 +9,7 @@ Bài học ngành dùng cho doc này (đã tóm trong PRODUCT_RESEARCH 8.2): tr�
 
 ## 2. Mục tiêu / Không phải mục tiêu
 - **Mục tiêu:** người bán tự quản lý sản phẩm/tồn kho/đơn của mình; agent đề xuất (mô tả, nhập hàng, giảm giá, khuyến mãi) và **mọi thay đổi cần người bán duyệt**; mọi thay đổi có nhật ký.
-- **Không phải:** nhiều nhân viên trong một shop với phân quyền chi tiết; tài chính/đối soát doanh thu người bán.
+- **Không phải:** nhiều nhân viên trong một shop với phân quyền chi tiết; rút tiền về ngân hàng thật, thuế, hóa đơn.
 
 ## 3. Sản phẩm (lớp 1)
 | Trang | Nội dung |
@@ -18,6 +18,8 @@ Bài học ngành dùng cho doc này (đã tóm trong PRODUCT_RESEARCH 8.2): tr�
 | Sản phẩm | Danh sách, tạo/sửa; khi tạo: gợi ý thuộc tính và mô tả (enrichment), người bán sửa rồi lưu |
 | Tồn kho | Số tồn, đã giữ, dự báo 14 ngày (khoảng p10–p90), đề xuất nhập hàng |
 | Đơn hàng | Đơn có sản phẩm của shop; xác nhận giao (giả lập vận chuyển) |
+| Doanh thu | Tiền đang giữ, có thể rút, đã rút; chi tiết theo đơn; rút tiền ([ledger-and-payout](ledger-and-payout.md)) |
+| Trả hàng | Hàng đợi yêu cầu trả, hạn 2 ngày ([returns](returns.md)) |
 | Khuyến mãi | Tạo mã giảm giá; đề xuất nhắm khách theo uplift (promotion-uplift) |
 | Trợ lý | Khung agent persona seller với thẻ duyệt |
 Metric (PRFAQ_seller): thời gian đăng một sản phẩm, tỉ lệ đề xuất được chấp nhận không sửa, tỉ lệ ngày hết hàng.
