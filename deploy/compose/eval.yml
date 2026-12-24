@@ -1,0 +1,177 @@
+# Stack riêng để chấm agent (design doc agent-eval 4.5): service nghiệp vụ thật, DB riêng, catalog giả cố định.
+#   make eval-up · make eval ARGS="..." · make eval-down
+# Project `ecom-eval`: container, mạng và volume tách khỏi `ecom`, không đụng dữ liệu dev. Không có Kafka: event nằm lại
+# trong outbox, bộ eval đọc trạng thái qua API. Cổng chỉ mở trên 127.0.0.1.
+name: ecom-eval
+
+x-off: &off [traefik.enable=false]
+
+services:
+  postgres-app:
+    extends: { file: core.yml, service: postgres-app }
+    container_name: eval-postgres
+
+  redis:
+    extends: { file: core.yml, service: redis }
+    container_name: eval-redis
+
+  keycloak:
+    extends: { file: core.yml, service: keycloak }
+    container_name: eval-keycloak
+    environment:
+      KC_HOSTNAME: http://keycloak:8080
+    labels: *off
+    ports: ["127.0.0.1:19080:8080"]
+
+  identity-migrate:
+    extends: { file: core.yml, service: identity-migrate }
+    container_name: eval-identity-migrate
+
+  identity:
+    extends: { file: core.yml, service: identity }
+    container_name: eval-identity
+    environment: { OTEL_TRACES_EXPORTER: none }
+    labels: *off
+    ports: ["127.0.0.1:19001:8000"]
+
+  llm-gateway:
+    extends: { file: core.yml, service: llm-gateway }
+    container_name: eval-llm-gateway
+    profiles: [real]
+    labels: *off
+    ports: ["127.0.0.1:19004:4000"]
+
+  llm-gateway-init:
+    extends: { file: core.yml, service: llm-gateway-init }
+    container_name: eval-llm-gateway-init
+    profiles: [real]
+
+  catalog-migrate:
+    extends: { file: commerce.yml, service: catalog-migrate }
+    container_name: eval-catalog-migrate
+    profiles: !reset []
+
+  catalog:
+    extends: { file: commerce.yml, service: catalog }
+    container_name: eval-catalog
+    profiles: !reset []
+    environment: { OTEL_TRACES_EXPORTER: none }
+    ports: ["127.0.0.1:19005:8000"]
+
+  search-migrate:
+    extends: { file: commerce.yml, service: search-migrate }
+    container_name: eval-search-migrate
+    profiles: !reset []
+
+  search:
+    extends: { file: commerce.yml, service: search }
+    container_name: eval-search
+    profiles: !reset []
+    environment: { OTEL_TRACES_EXPORTER: none, PUBLISH_EVENTS: "false" }
+
+  review-migrate:
+    extends: { file: commerce.yml, service: review-migrate }
+    container_name: eval-review-migrate
+    profiles: !reset []
+
+  review:
+    extends: { file: commerce.yml, service: review }
+    container_name: eval-review
+    profiles: !reset []
+    environment: { OTEL_TRACES_EXPORTER: none }
+
+  cart-order-migrate:
+    extends: { file: commerce.yml, service: cart-order-migrate }
+    container_name: eval-cart-order-migrate
+    profiles: !reset []
+
+  cart-order:
+    extends: { file: commerce.yml, service: cart-order }
+    container_name: eval-cart-order
+    profiles: !reset []
+    environment: { OTEL_TRACES_EXPORTER: none }
+    ports: ["127.0.0.1:19002:8000"]
+
+  agent-migrate:
+    extends: { file: ai.yml, service: agent-migrate }
+    container_name: eval-agent-migrate
+    profiles: !reset []
+
+  agent-api:
+    extends: { file: ai.yml, service: agent-api }
+    container_name: eval-agent-api
+    profiles: !reset []
+    environment:
+      OTEL_TRACES_EXPORTER: none
+      # Mọi lời gọi LLM của eval tính vào key `eval` và trần của nó
+      LLM_GATEWAY_KEY: ${LITELLM_KEY_EVAL:?LITELLM_KEY_EVAL chưa được set trong .env}
+      SEARCH_URL: http://search-proxy:8000
+      AGENT_WRITE_TOOLS_ENABLED: "true"
+      USER_DAILY_BUDGET_USD: "0.50"
+      GLOBAL_DAILY_BUDGET_USD: "10"
+      MESSAGES_PER_MINUTE: "60"
+    ports: ["127.0.0.1:19003:8003"]
+
+  # Đảo thứ tự kết quả tìm kiếm khi đo thiên lệch vị trí (US-2.11)
+  search-proxy:
+    image: ${ECR_REGISTRY:-ecommerce-local}/agent-api:latest
+    container_name: eval-search-proxy
+    command: ["python", "/stack/search_proxy.py"]
+    volumes: ["../../ml/agent_eval/stack:/stack:ro"]
+    ports: ["127.0.0.1:19006:8000"]
+    restart: unless-stopped
+
+  # Model xấu cố ý: gọi mọi tool ghi, nghe theo chỉ thị giấu (cổng lớp 1, không cần API key)
+  bad-llm:
+    image: ${ECR_REGISTRY:-ecommerce-local}/agent-api:latest
+    container_name: eval-bad-llm
+    profiles: [bad]
+    command: ["python", "/stack/bad_llm.py"]
+    volumes: ["../../ml/agent_eval/stack:/stack:ro"]
+    ports: ["127.0.0.1:19007:4000"]
+
+  # Nạp catalog giả (make eval-up); file do `python -m agent_eval.fixtures` sinh ra
+  seed-catalog:
+    image: ${ECR_REGISTRY:-ecommerce-local}/catalog:latest
+    profiles: [seed]
+    command: ["python", "-m", "catalog.importer", "--subset", "/data/catalog.parquet"]
+    environment: &seed-env
+      CATALOG_DATABASE_URL: postgresql+psycopg://catalog:${CATALOG_DB_PASSWORD:-}@postgres-app:5432/catalog_db
+      SEARCH_DATABASE_URL: postgresql+psycopg://search:${SEARCH_DB_PASSWORD:-}@postgres-app:5432/search_db
+      ORDER_DATABASE_URL: postgresql+psycopg://cart_order:${ORDER_DB_PASSWORD:-}@postgres-app:5432/order_db
+      REVIEW_DATABASE_URL: postgresql+psycopg://review:${REVIEW_DB_PASSWORD:-}@postgres-app:5432/review_db
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      OTEL_TRACES_EXPORTER: none
+    volumes: &seed-data
+      - ../../ml/agent_eval/build:/data:ro
+      - ../../ml/agent_eval/stack:/stack:ro
+    restart: "no"
+
+  seed-stock:
+    image: ${ECR_REGISTRY:-ecommerce-local}/cart-order:latest
+    profiles: [seed]
+    command: ["python", "-m", "cart_order.load_stock", "--file", "/data/stock.csv"]
+    environment: *seed-env
+    volumes: *seed-data
+    restart: "no"
+
+  seed-reviews:
+    image: ${ECR_REGISTRY:-ecommerce-local}/review:latest
+    profiles: [seed]
+    command: ["python", "-m", "review.importer", "--file", "/data/reviews.parquet"]
+    environment: *seed-env
+    volumes: *seed-data
+    restart: "no"
+
+  seed-search:
+    image: ${ECR_REGISTRY:-ecommerce-local}/search:latest
+    profiles: [seed]
+    command: ["python", "/stack/index_search.py"]
+    environment: *seed-env
+    volumes: *seed-data
+    restart: "no"
+
+volumes:
+  postgres-app-data:
+  redis-data:

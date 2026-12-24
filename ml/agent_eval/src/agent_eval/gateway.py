@@ -120,7 +120,7 @@ def http_clients(
 
 
 def openai_clients(settings: GatewaySettings, usage: GatewayUsage):
-    """(OpenAI, AsyncOpenAI) trỏ gateway — dùng cho judge của DeepEval."""
+    """(OpenAI, AsyncOpenAI) trỏ gateway."""
     from openai import AsyncOpenAI, OpenAI
 
     sync_http, async_http = http_clients(settings, usage)
@@ -137,18 +137,3 @@ def openai_clients(settings: GatewaySettings, usage: GatewayUsage):
     )
 
 
-def langchain_chat(settings: GatewaySettings, usage: GatewayUsage, **kwargs):
-    """ChatOpenAI trỏ gateway — dùng cho judge của RAGAS (LangchainLLMWrapper)."""
-    from langchain_openai import ChatOpenAI
-
-    sync_http, async_http = http_clients(settings, usage)
-    return ChatOpenAI(
-        model=settings.alias,
-        base_url=settings.base_url,
-        api_key=settings.api_key,
-        default_headers=settings.default_headers,
-        http_client=sync_http,
-        http_async_client=async_http,
-        max_retries=1,
-        **kwargs,
-    )

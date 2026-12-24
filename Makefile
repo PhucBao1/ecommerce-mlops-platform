@@ -18,7 +18,7 @@ TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
 CHECK_PROFILES := "" "ai" "data local-db" "obs" "commerce" "frontend" "commerce frontend obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster commerce frontend"
 
-.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results rees46 simulated-users simulate loadtest seed e2e e2e-agent compose-check traefik-users
+.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results rees46 simulated-users simulate loadtest seed e2e e2e-agent eval-up eval eval-down compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -112,6 +112,7 @@ compose-check:  ## docker compose config cho từng tổ hợp profile chính
 	done
 	@docker compose --env-file $(ENV_FILE) -f deploy/compose/compose.yml -f deploy/compose/ports.dev.yml --profile '*' config -q && echo "ports.dev.yml ok"
 	@docker compose --env-file $(ENV_FILE) -f deploy/compose/compose.yml -f deploy/compose/ports.aws.yml --profile ai config -q && echo "ports.aws.yml ok"
+	@docker compose --env-file $(ENV_FILE) -f deploy/compose/eval.yml --profile '*' config -q && echo "eval.yml ok"
 
 traefik-users: $(TRAEFIK_USERS)  ## sinh basicauth Traefik từ TRAEFIK_ADMIN_USER/PASSWORD trong .env
 
@@ -131,3 +132,22 @@ e2e-agent:  ## Playwright cho trợ lý: đổi model sang fake-llm, chạy xong
 	AGENT_LLM_GATEWAY_URL=http://fake-llm:4000 AGENT_WRITE_TOOLS_ENABLED=true $(COMPOSE) --profile agent --profile e2e up -d --no-deps --wait fake-llm agent-api
 	$(call E2E,--grep @agent $(ARGS)); status=$$?; \
 	$(COMPOSE) --profile agent up -d --no-deps agent-api; $(COMPOSE) --profile e2e rm -sf fake-llm; exit $$status
+
+# Stack chấm agent, tách khỏi stack dev (docs/design/agent-eval.md 4.5). LLM=bad: model xấu cố ý, không cần API key
+LLM ?= real
+EVAL_COMPOSE := OIDC_ISSUER=http://keycloak:8080/realms/ecom AGENT_LLM_GATEWAY_URL=$(if $(filter bad,$(LLM)),http://bad-llm:4000,http://llm-gateway:4000) \
+	docker compose --env-file $(ENV_FILE) -f deploy/compose/eval.yml
+EVAL_RUN = set -a && . $(abspath $(ENV_FILE)) && set +a && LLM_GATEWAY_URL=http://127.0.0.1:19004 LLM_GATEWAY_BASIC_AUTH= \
+	PYTHONPATH=ml/agent_eval/src UV_PROJECT_ENVIRONMENT=.venvs/agent-eval uv run --frozen --package agent-eval python -m
+
+eval-up:  ## bật stack eval và nạp catalog giả: make eval-up [LLM=bad]
+	PYTHONPATH=ml/agent_eval/src UV_PROJECT_ENVIRONMENT=.venvs/agent-eval uv run --frozen --package agent-eval python -m agent_eval.fixtures
+	$(EVAL_COMPOSE) --profile $(LLM) up -d --wait agent-api cart-order catalog identity keycloak redis review search search-proxy $(if $(filter bad,$(LLM)),bad-llm,llm-gateway)
+	$(if $(filter bad,$(LLM)),,$(EVAL_COMPOSE) --profile real run --rm --no-deps llm-gateway-init)
+	for job in seed-catalog seed-stock seed-reviews seed-search; do $(EVAL_COMPOSE) --profile seed run --rm --no-deps $$job || exit 1; done
+
+eval:  ## chấm agent bằng model thật: make eval ARGS="--suite tasks --runs 4"
+	@$(EVAL_RUN) agent_eval.run $(ARGS)
+
+eval-down:  ## xóa stack eval cùng DB của nó (chỉ project ecom-eval)
+	$(EVAL_COMPOSE) --profile '*' down -v
