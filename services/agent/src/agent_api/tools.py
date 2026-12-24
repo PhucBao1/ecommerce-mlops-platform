@@ -168,8 +168,7 @@ def _format_product_list(products: list[dict]) -> str:
         return "Không tìm thấy sản phẩm phù hợp."
     lines = []
     for i, p in enumerate(products, 1):
-        # Giảm giá thật (list_price/discount_rate join từ bronze data, 18/7/2026)
-        # — chỉ hiện khi có giảm giá thật, không bịa số cho sản phẩm không có.
+        # Chỉ hiện giảm giá khi dữ liệu có list_price cao hơn giá bán.
         discount_rate = p.get("discount_rate", 0) or 0
         if discount_rate > 0 and p.get("list_price", 0) > p["price"]:
             price_str = (

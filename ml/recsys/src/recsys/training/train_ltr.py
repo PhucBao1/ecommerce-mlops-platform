@@ -7,35 +7,17 @@ the hand-tuned weighted-sum formula in recsys_api/reranker.py (0.05*price +
 0.03*sentiment + 0.02*quality) with weights actually learned from real
 interaction data.
 
-Bug thật 17/7/2026 (BENCHMARK_RESULTS.md mục 13/14): bản trước KHÔNG chạy
-được — `history["action"]` (purchase/click/ignore) không tồn tại trong
-user_history.parquet thật (schema thật: customer_id, product_id,
-purchased_at, total_reviews_so_far, avg_price_preference,
-positive_review_ratio, has_history — không có "action"). Nguồn dữ liệu
-click/ignore đúng cách (`/feedback` → Kafka `user_actions` →
-feedback_processor.py) tồn tại trong code nhưng KHÔNG được deploy (không có
-trong bất kỳ docker-compose nào) — và kể cả có cũng ghi vào Feast (online
-feature) chứ không phải log lịch sử dùng để train offline. `semantic_score`/
-`tfidf_score`/`rrf_score` cũ bị fill cứng 0.0 (3/7 feature vô dụng).
-
-Fix trong bản này:
-  - Positive = mỗi dòng trong user_history.parquet (review/mua thật).
-  - Negative = random sampling item KHÔNG nằm trong tập positive của khách đó
-    (cùng pattern đã dùng + verify trong train_sasrec.py).
-  - semantic_score = cosine similarity THẬT giữa user_vector/item_vector từ
-    chính Two-Tower model đã train (best_two_tower.pt), không fill giả.
-  - category_complement (MỚI) = 1 nếu category của item là phụ kiện đi kèm
-    category khách đã tương tác gần đây (vd điện thoại → phụ kiện điện
-    thoại) — gộp yêu cầu cross-sell vào làm 1 feature cho model tự học
-    trọng số, thay vì hard-code boost tay trong inference_faiss.py.
+Dữ liệu và feature:
+  - Positive = mỗi dòng trong user_history.parquet. File này không có cột "action" (click/ignore).
+  - Negative = item lấy ngẫu nhiên ngoài tập positive của khách đó, như train_sasrec.py.
+  - semantic_score = cosine giữa user_vector và item_vector của chính Two-Tower đã train (best_two_tower.pt).
+  - category_complement = 1 nếu category của item là phụ kiện đi kèm category khách tương tác gần đây (điện
+    thoại → phụ kiện điện thoại); để model tự học trọng số thay vì cộng điểm tay trong inference_faiss.py.
 
 Data reality check: user_history.parquet — 78,076 customer, chỉ 13,219
 (~17%) có >=2 review dùng được để suy ra "category đã tương tác trước đó"
 đáng tin; phần còn lại category_match/category_complement sẽ =0 cho khách
-mới (đúng, không giả định gì thêm). Đây là giới hạn quy mô data (catalog
-1744 item/3 category), không phải giới hạn của cách làm — cùng khuyến nghị
-đã note trong BENCHMARK_RESULTS.md: xử lý bronze 35k-item sẽ cải thiện trực
-tiếp NDCG khi có nhiều sequence dài hơn.
+mới. Đây là giới hạn quy mô dữ liệu (1.744 item, 3 category), không phải của cách làm.
 
 Usage:
     python -m recsys.training.train_ltr
@@ -481,11 +463,8 @@ def train_ltr(n_estimators: int = 300, max_depth: int = 6, lr: float = 0.1) -> f
 
         Path(_MODEL_OUT).parent.mkdir(parents=True, exist_ok=True)
         model.save_model(_MODEL_OUT)
-        # File local đã lưu xong ở dòng trên — đây là artifact serving THẬT
-        # SỰ dùng. Upload MLflow chỉ để tracking/hiển thị, lỗi artifact-store
-        # (MinIO 500, transient) không được phép làm mất kết quả training đã
-        # chạy xong (bug thật gặp 17/7/2026: log_artifact lỗi khiến cả hàm
-        # crash trước khi return, dù model đã train + save xong).
+        # Serving dùng file local đã lưu ở trên. Upload MLflow chỉ để theo dõi, nên lỗi artifact store không
+        # được làm hỏng kết quả train.
         try:
             mlflow.log_artifact(_MODEL_OUT, "ltr_model")
         except Exception as exc:

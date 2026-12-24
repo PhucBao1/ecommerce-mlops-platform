@@ -109,12 +109,8 @@ class Guardrails:
         for pattern in leaks:
             response = re.sub(pattern, "[...]", response, flags=re.IGNORECASE)
 
-        # Bug #14 (BENCHMARK_RESULTS.md, 17/7/2026): Qwen2.5-7B-AWQ đôi khi
-        # degenerate giữa chừng, lẫn hẳn 1 đoạn tiếng Trung vào response tiếng
-        # Việt (100% tái hiện với 1 câu hỏi search_kb cụ thể qua 3 lần test, dù
-        # đã thử giảm context/frequency_penalty, không dứt điểm được ở tầng
-        # generation). Cắt response tại điểm bắt đầu xuất hiện CJK — phần trước
-        # đó luôn là tiếng Việt hợp lệ, không cần bỏ cả câu trả lời.
+        # Qwen2.5-7B-AWQ đôi khi chuyển sang tiếng Trung giữa câu. Cắt tại ký tự CJK đầu tiên: phần trước đó vẫn là
+        # tiếng Việt hợp lệ nên không bỏ cả câu.
         cjk_match = _CJK_RE.search(response)
         if cjk_match:
             response = response[: cjk_match.start()].rstrip()

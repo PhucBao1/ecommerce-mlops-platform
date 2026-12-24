@@ -39,7 +39,7 @@ def _uniformity_loss(x, t=2.0):
 def _mean_pairwise_cosine(x, n_sample=256):
     """Diagnostic only (no grad): mean off-diagonal cosine similarity of a
     random subsample — near 1.0 means the embedding space has collapsed
-    (every item/user points the same direction, see BENCHMARK_RESULTS.md §17)."""
+    (every item/user points the same direction)."""
     with torch.no_grad():
         if x.size(0) > n_sample:
             idx = torch.randperm(x.size(0), device=x.device)[:n_sample]
@@ -59,7 +59,7 @@ def train_one_epoch_infonce(
     observed to converge to a degenerate solution where nearly all item
     embeddings point in the same direction (mean pairwise cosine ~0.915
     across 500 random catalog items), making recommendations effectively
-    identical regardless of user (see BENCHMARK_RESULTS.md §17 investigation).
+    identical regardless of user.
     """
     model.train()
     losses = []

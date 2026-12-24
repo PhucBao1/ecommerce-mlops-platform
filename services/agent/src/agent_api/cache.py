@@ -97,8 +97,7 @@ class SemanticCache:
     def lookup_or_claim(self, query: str, lock_ttl: int = 30):
         """Chống 'thundering herd' — nhiều request TRÙNG câu hỏi tới đồng thời
         lúc cache còn rỗng thì đều tự generate riêng thay vì đợi 1 lần
-        (đo thật: hit rate rơi 50.9% ở 100 concurrent, xem BENCHMARK_RESULTS.md
-        mục 21). Trả (cached, is_leader):
+        (hit rate đo được chỉ 50,9% ở 100 request đồng thời). Trả (cached, is_leader):
           - cached is not None: dùng luôn (is_leader luôn False).
           - cached is None, is_leader=True: request này THẮNG quyền generate —
             PHẢI gọi store() lúc xong, hoặc release_lock() nếu lỗi giữa chừng.
@@ -112,7 +111,7 @@ class SemanticCache:
         rơi xuống lookup() (FAISS semantic, luôn phải _encode()) — 2 lý do:
         (1) rẻ hơn hẳn cho case phổ biến nhất là hỏi lại NGUYÊN VĂN câu đã
         cache, đo saturation-test cho thấy CPU-bound đúng ở bước _encode()
-        này (xem BENCHMARK_RESULTS.md mục 22b); (2) khi chạy nhiều uvicorn
+        này; (2) khi chạy nhiều uvicorn
         worker (--workers N), FAISS index sống TRONG TỪNG PROCESS riêng
         (không share qua Redis) nên lookup() semantic chỉ thấy đúng các câu
         do CHÍNH worker đó store — worker khác sẽ generate trùng dù Redis

@@ -73,8 +73,7 @@ def load_bronze_comments() -> pd.DataFrame:
     logger.info("Bronze comments raw: %d dòng, %d category file", len(df), len(files))
 
     df["product_id"] = df["product_id"].astype(str)
-    # customer_id — cùng ép kiểu + assert như preprocessing.py, tránh lặp lại
-    # bug thật đã gặp (hậu tố ".0" làm USER_MAPPING trùng class trong loaders.py).
+    # Ép kiểu và assert như preprocessing.py: hậu tố ".0" làm USER_MAPPING trùng lớp trong loaders.py.
     # replace("") — vài dòng bronze thật có customer_id là chuỗi rỗng (không
     # phải NaN, fillna không bắt được), coalesce về customer_id="0" (placeholder
     # đã biết, bị loại ở train_sasrec.py/train_ltr.py) giống hệt cách NaN được xử lý.

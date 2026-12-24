@@ -119,12 +119,9 @@ class GatewayJudge(DeepEvalBaseLLM):
             "temperature": 0.0,
             "max_tokens": 512,
         }
-        # Bug that 19/7/2026 (judge Qwen2.5-7B-AWQ qua vLLM): JSON sai cu phap, roi
-        # dung cu phap nhung SAI TEN FIELD vi base class DeepEvalBaseLLM goi
-        # a_generate(prompt, schema=schema) ma ham cu khong nhan schema (TypeError bi
-        # nuot). extra_body guided_json cua vLLM cu cung khong con duoc nhan. Fix dung:
-        # response_format json_schema chuan OpenAI — gateway (LiteLLM) dich sang dang
-        # rieng cua tung provider (vLLM, Ollama format, Anthropic tool-use).
+        # DeepEvalBaseLLM gọi a_generate(prompt, schema=schema): thiếu tham số schema thì TypeError bị nuốt và judge
+        # trả sai tên field. Dùng response_format json_schema chuẩn OpenAI, gateway (LiteLLM) đổi sang dạng riêng của
+        # từng provider.
         if schema is not None:
             kwargs["response_format"] = {
                 "type": "json_schema",
@@ -143,9 +140,8 @@ class GatewayJudge(DeepEvalBaseLLM):
         return resp.choices[0].message.content or ""
 
     async def a_generate(self, prompt: str, schema=None) -> str:
-        # Bug that 19/7/2026: ban cu goi self.generate() (sync, blocking) trong
-        # coroutine - chan event loop, pha AsyncConfig(max_concurrent) va gay cascade
-        # "Task was destroyed". Dung client async that su.
+        # Phải dùng client async: gọi bản sync trong coroutine sẽ chặn event loop, làm AsyncConfig(max_concurrent) mất
+        # tác dụng.
         resp = await self._aclient.chat.completions.create(
             **self._build_kwargs(prompt, schema)
         )

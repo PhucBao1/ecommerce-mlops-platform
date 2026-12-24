@@ -31,6 +31,7 @@ def call(url: str, data: bytes | None, headers: dict[str, str]) -> dict | list:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--env-file", type=Path, default=Path(".env"))
+    parser.add_argument("--simulated-users", type=int, default=0, help="tạo thêm tài khoản sim-0001… cho simulator")
     args = parser.parse_args()
     env = read_env(args.env_file)
     base = f"http://auth.{env.get('DOMAIN') or 'localhost'}"
@@ -57,6 +58,14 @@ def main() -> None:
         if client["clientId"] in enabled:
             call(f"{admin}/clients/{client['id']}/service-account-user", None, headers)
     print({k: result.get(k) for k in ("added", "overwritten", "skipped")})
+    if args.simulated_users:
+        # Chỉ client `simulator` cấp token cho chúng với `sub` = tên tài khoản, nên event nhận ra được là mô phỏng
+        password = {"type": "password", "value": env["SIMULATOR_USER_PASSWORD"], "temporary": False}
+        users = [{"username": f"sim-{i:04d}", "enabled": True, "emailVerified": True, "firstName": "Khách", "lastName": f"mô phỏng {i}",
+                  "email": f"sim-{i:04d}@example.test", "credentials": [password]} for i in range(1, args.simulated_users + 1)]
+        result = call(f"{admin}/partialImport",
+                      json.dumps({"ifResourceExists": "OVERWRITE", "users": users}).encode(), headers)
+        print({"simulated_users": args.simulated_users, "added": result.get("added"), "overwritten": result.get("overwritten")})
 
 
 if __name__ == "__main__":

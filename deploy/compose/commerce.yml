@@ -225,13 +225,30 @@ services:
     container_name: cart-order-worker
     profiles: [commerce]
     command: ["python", "-m", "cart_order.worker"]
-    environment: *cart-order-env
+    environment:
+      <<: *cart-order-env
+      WORKER_METRICS_PORT: 9000
     depends_on:
       cart-order-migrate:
         condition: service_completed_successfully
       schema-registry:
         condition: service_healthy
     restart: unless-stopped
+
+  # make simulate: khách mô phỏng gọi API thật, event mang simulated=true
+  simulator:
+    build:
+      context: ../..
+      dockerfile: tools/simulator/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/simulator:latest
+    profiles: [simulator]
+    environment:
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      SIMULATOR_CLIENT_SECRET: ${KC_CLIENT_SECRET_SIMULATOR:-}
+      SIMULATOR_USER_PASSWORD: ${SIMULATOR_USER_PASSWORD:-}
+    volumes:
+      - ../../data/dev/replay_sessions.jsonl:/data/replay_sessions.jsonl:ro
+    restart: "no"
 
   # make seed: tồn kho mô phỏng; biến thể đã có thì giữ nguyên số
   stock-load:

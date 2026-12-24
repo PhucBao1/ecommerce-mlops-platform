@@ -29,10 +29,7 @@ scrape_configs:
           - recsys-api:8001
         labels:
           backend: "cpu"
-      # recsys-api-gpu — benchmark GPU vs CPU cho Two-Tower/SASRec (16/7/2026).
-      # Deploy thủ công trên GPU instance (không qua docker-compose, không có
-      # EC2 tag Role=vllm-gpu riêng cho service này) nên khai báo static target
-      # thẳng IP private thay vì ec2_sd_configs như job vllm-gpu-metrics bên dưới.
+      # recsys-api-gpu: bản GPU deploy tay để so với CPU, không có EC2 tag nên khai báo IP tĩnh thay vì ec2_sd_configs.
       - targets:
           - 10.0.1.115:8001
         labels:
@@ -50,6 +47,21 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["identity:8000"]
+
+  # Service của sàn (lát 1), cùng dùng khung ecom_common.service
+  - job_name: "commerce"
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - catalog:8000
+          - search:8000
+          - cart-order:8000
+          - payment-sim:8000
+          - review:8000
+          - recommendation:8000
+          - tracking-ingest:8000
+          - experiment:8000
+          - cart-order-worker:9000
 
   # LLM gateway (LiteLLM): request, độ trễ, chi phí theo key/model (design doc llm-gateway 4.4)
   - job_name: "llm-gateway"

@@ -10,7 +10,6 @@ commit theo epoch nên chạy lại không nhân đôi. Outbox là at-least-once
 import argparse
 import json
 import logging
-from functools import lru_cache
 
 import requests
 from pyspark.sql import functions as F
@@ -25,11 +24,18 @@ ENVELOPE = StructType([*(StructField(f, StringType()) for f in FIELDS), StructFi
                        StructField("simulated", BooleanType()), StructField("payload", StringType())])
 
 
-@lru_cache(maxsize=None)
-def _writer_schema(registry_url: str, schema_id: int) -> dict:
-    response = requests.get(f"{registry_url}/schemas/ids/{schema_id}", timeout=10)
-    response.raise_for_status()
-    return json.loads(response.json()["schema"])
+def schema_lookup(registry_url: str):
+    """id → schema lúc ghi, nhớ trong từng task. Không dùng lru_cache: Spark không pickle được nó từ `__main__`."""
+    known: dict[int, dict] = {}
+
+    def lookup(schema_id: int) -> dict:
+        if schema_id not in known:
+            response = requests.get(f"{registry_url}/schemas/ids/{schema_id}", timeout=10)
+            response.raise_for_status()
+            known[schema_id] = json.loads(response.json()["schema"])
+        return known[schema_id]
+
+    return lookup
 
 
 def decode(topic: str, value: bytes, writer_schema) -> tuple:
@@ -58,8 +64,8 @@ def main() -> None:
         session_id string, anonymous_id string, occurred_at timestamp, simulated boolean, payload string)
         USING iceberg PARTITIONED BY (days(occurred_at)) TBLPROPERTIES ('format-version'='2')""")
     before = spark.table(TABLE).count()
-    registry_url = args.registry
-    to_event = F.udf(lambda topic, value: decode(topic, bytes(value), lambda i: _writer_schema(registry_url, i)), ENVELOPE)
+    writer_schema = schema_lookup(args.registry)
+    to_event = F.udf(lambda topic, value: decode(topic, bytes(value), writer_schema), ENVELOPE)
     messages = (spark.readStream.format("kafka").option("kafka.bootstrap.servers", args.bootstrap)
                 .option("subscribePattern", TOPICS).option("startingOffsets", "earliest")
                 .option("maxOffsetsPerTrigger", 200_000).load())

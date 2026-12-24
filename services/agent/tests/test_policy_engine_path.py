@@ -1,9 +1,8 @@
 """
 Đường dẫn rule của policy_engine không phụ thuộc độ sâu thư mục.
 
-Bug: mặc định tính `Path(__file__).parents[4]` lúc import → trong image
-(`/app/src/agent_api/policy_engine.py`, chỉ 4 thư mục cha) ném IndexError,
-agent-api không khởi động được trong Docker từ khi dời thư mục (GĐ2).
+Trong image, module chỉ có 4 thư mục cha (`/app/src/agent_api/policy_engine.py`), nên `parents[4]` lúc import sẽ
+ném IndexError và agent-api không khởi động được.
 """
 
 import importlib.util
@@ -27,7 +26,7 @@ def _load_copy(app_root: Path):
     spec = importlib.util.spec_from_file_location("policy_engine_copy", target / "policy_engine.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules.pop("policy_engine_copy", None)
-    spec.loader.exec_module(module)  # trước đây ném IndexError ở đây
+    spec.loader.exec_module(module)
     module._load_rules.cache_clear()
     return module
 

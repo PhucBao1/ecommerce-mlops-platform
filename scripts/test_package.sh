@@ -19,6 +19,7 @@ declare -A TESTS=(
   [cart-order]="services/cart_order/tests"
   [review]="services/review/tests"
   [recommendation]="services/recommendation/tests"
+  [simulator]="tools/simulator/tests"
   [experiment]="services/experiment/tests"
   [identity]="services/identity/tests"
   [tracking-ingest]="services/tracking_ingest/tests"

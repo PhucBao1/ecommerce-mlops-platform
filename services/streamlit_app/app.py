@@ -524,16 +524,8 @@ with tab_shop:
                                         "source", "model"
                                     )
                             else:
-                                # Bug thật 17/7/2026: sleep(3) cố định không đủ —
-                                # đo trực tiếp pipeline thật (Kafka → PhoBERT →
-                                # Feast → invalidate cache Redis) trên EC2 mất tới
-                                # ~4.2s trong lúc box chịu tải (2vCPU chia sẻ toàn
-                                # bộ stack), khiến lần gọi lại /recommend đôi khi
-                                # tới TRƯỚC khi cache kịp invalidate, vẫn trả kết
-                                # quả cũ y hệt → tưởng gợi ý "không load lại".
-                                # Poll thay vì sleep mù: hỏi lại tới khi list sản
-                                # phẩm thực sự đổi (hoặc hết timeout), có margin an
-                                # toàn thay vì đoán 1 con số cố định.
+                                # Hỏi lại tới khi danh sách đổi hoặc hết giờ, không sleep cố định: Kafka → PhoBERT → Feast
+                                # → xóa cache Redis mất tới khoảng 4,2 giây khi máy chịu tải, gọi sớm hơn sẽ nhận kết quả cũ.
                                 old_ids = {
                                     r["product_id"]
                                     for r in (st.session_state.recs or [])

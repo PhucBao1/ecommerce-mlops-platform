@@ -57,9 +57,7 @@ agent_graph = None  # compiled LangGraph ReAct agent
 policy_engine: PolicyEngine | None = None
 kb_indexer: KBIndexer | None = None
 
-# Singleton — trước đây /feedback tạo 1 Producer mới mỗi request (mỗi request
-# phải mở connection + handshake + fetch metadata cluster từ đầu). Tạo 1 lần
-# ở module-level, dùng chung cho mọi request, chỉ flush() lúc process tắt.
+# Một Producer cho cả process: tạo mới mỗi request phải bắt tay và tải metadata cluster lại từ đầu.
 _feedback_producer = build_producer()
 flush_on_exit(_feedback_producer, "feedback_producer")
 
@@ -277,12 +275,8 @@ async def chat_stream(
     # các khách khác nhau, khác product_search/recommend phụ thuộc catalog/
     # lịch sử theo thời gian thực. Cache hit bỏ qua hẳn LLM generation.
     #
-    # lookup_or_claim() chống thundering herd: đo thật ở 100 concurrent, hit
-    # rate rơi còn 50.9% (đáng lẽ gần 100% chỉ với 4 câu hỏi) vì nhiều request
-    # TRÙNG câu hỏi tới cùng lúc lúc cache còn rỗng đều tự generate riêng —
-    # xem BENCHMARK_RESULTS.md mục 21. Request đầu tiên (leader) generate
-    # bình thường rồi store(); các request trùng đến sau đó (follower) ĐỢI
-    # thay vì tự generate riêng.
+    # lookup_or_claim() chống thundering herd: khi cache còn rỗng, nhiều request trùng câu hỏi tới cùng lúc sẽ
+    # cùng gọi LLM. Request đầu (leader) generate rồi store(); các request trùng (follower) chờ kết quả đó.
     cacheable = _is_kb_query(safe_message)
     cached = None
     is_leader = False
@@ -363,11 +357,8 @@ async def _wait_for_chat_cache(
     generate ngay, tối đa max_wait giây (đủ ngắn so với latency LLM thật
     ~5-9s để không làm follower chờ lâu hơn nếu tự generate riêng).
 
-    Dùng lookup_exact() (Redis GET thẳng theo key hash), KHÔNG dùng lookup()
-    (semantic, phải tính embedding CPU-bound mỗi lần) — bug thật tự gây ra +
-    tự sửa cùng phiên: nhiều follower poll bằng lookup() làm nghẽn CPU 100%,
-    toàn bộ request timeout dưới tải dù server không hề deadlock (xem
-    BENCHMARK_RESULTS.md mục 21b)."""
+    Dùng lookup_exact() (Redis GET theo key hash), không dùng lookup(): lookup() tính embedding mỗi lần, nhiều
+    follower cùng poll sẽ chiếm hết CPU và làm mọi request timeout."""
     waited = 0.0
     while waited < max_wait:
         await asyncio.sleep(poll_interval)

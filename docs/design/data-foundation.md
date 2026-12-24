@@ -46,6 +46,20 @@ Giữ phương pháp của bản cũ, đổi đích:
 1. Bảng tay `configs/data/rees46_amazon_category_map.csv`: `category_code` REES46 → nhánh danh mục Amazon trong tập con (`electronics.smartphone` → Cell Phones/…/Smartphones, `appliances.kitchen.*` → Home_and_Kitchen/…).
 2. Trong mỗi cặp danh mục: ánh xạ theo **phân vị giá**, ưu tiên cùng brand. Cho phép nhiều-một.
 3. Bảng `silver.rees46_product_map(rees46_product_id, parent_asin, method, price_pct_gap)`.
+4. Nhóm hàng catalog không có (tủ lạnh, máy giặt, giày dép, đồ xây dựng…) thì **bỏ**, không ép vào danh mục gần giống.
+
+**Kết quả backfill 24/12/2026** (tháng 11/2019, đọc luồng 67.501.979 event, giữ trọn 5% người dùng = 3.360.730 event của 183.983 người; nguồn: [REES46](https://rees46.com)):
+
+| | Trước ánh xạ | Sau ánh xạ |
+|---|---|---|
+| Event (đã bỏ 4.857 dòng trùng) | 3.355.873 | 1.768.546 (**giữ 52,7%**) |
+| Phiên | 680.459 | 406.327 |
+| Phiên có thêm giỏ | 12,68% | 13,37% |
+| Phiên có mua | 5,52% | 6,05% |
+
+- Phần rơi: 1.094.766 dòng không có `category_code`, còn lại là nhóm hàng catalog không có.
+- Phễu **có lệch** vì các nhóm bị bỏ có tỉ lệ mua thấp hơn; bản thân việc đổi ID không làm đổi phễu.
+- Độ phủ: 2.436/20.000 sản phẩm có hành vi (**12,2%**). 28.308 sản phẩm REES46 dồn vào chừng đó sản phẩm, nên dữ liệu này không dùng để đánh giá độ phổ biến từng món.
 - REES46 dùng cho **funnel, simulator, mô hình phiên**; **không** dùng làm nguồn chính cho gợi ý cá nhân hóa (đã có tương tác Amazon thật) → giảm ảnh hưởng của ánh xạ nhiều-một.
 
 ### 4.4 ViSpamReviews
@@ -59,15 +73,19 @@ Tải từ GitHub của tác giả → `bronze.vispam_reviews` → Silver (che S
 | Gold | `dim_product`, `dim_category`, `dim_store`, `dim_date`, `dim_customer` (chỉ ID giả), `fct_reviews`, `fct_user_item_interactions`, `fct_daily_product_demand`, `fct_sessions`, `fct_funnel_daily` |
 
 ### 4.6 Đưa hành vi vào hệ thống (giữ từ bản cũ)
-1. **Backfill lịch sử** (Spark batch) vào Iceberg, **không** qua Kafka.
-2. **Simulator sống** (`tools/simulator/`): phát lại phiên REES46 đã ánh xạ bằng cách **gọi API thật** (search, xem, thêm giỏ, checkout) với tốc độ cấu hình được; event có `simulated=true`.
+1. **Backfill lịch sử** (Spark batch, `make rees46`) vào Iceberg, **không** qua Kafka: `silver.rees46_product_map`, `silver.behavior_events`, `gold.fct_sessions`, `gold.fct_funnel_daily`. Chạy lại thì chỉ thay phần `source = rees46_backfill`. Offset mọi topic Kafka trước và sau khi chạy giống nhau (US-1.14 AC3).
+2. **Simulator sống** (`tools/simulator/`): phát lại phiên REES46 đã ánh xạ bằng cách **gọi API thật** (search, xem, thêm giỏ, checkout) với tốc độ cấu hình được; event có `simulated=true`. `make simulated-users` (một lần), rồi `make simulate ARGS="--rate 5 --minutes 10"`.
+   - Phiên có thêm giỏ hoặc mua dùng tài khoản `sim-0001…0100`; phiên chỉ xem là khách vãng lai. Token do client Keycloak `simulator` cấp với `sub` = tên tài khoản, nên đơn hàng cũng nhận ra được là mô phỏng.
+   - REES46 không có truy vấn tìm kiếm. Câu gõ và việc bấm kết quả là **giả định** trong `tools/simulator/src/simulator/behavior.py`: khách tìm một món cụ thể, xem từ trên xuống, dễ bấm món đúng danh mục.
+   - Chờ giữa hai thao tác bị chặn ở 5 giây, nên thời lượng phiên mô phỏng không dùng để phân tích.
+   - Dashboard Grafana "Sàn — phễu mua hàng" (`commerce_funnel.json`) lọc được người thật / mô phỏng.
 
 ### 4.7 Kiểm tra (Great Expectations + báo cáo)
 | Kiểm tra | Ngưỡng |
 |---|---|
 | Tập con: mọi sản phẩm có tiêu đề, ≥ 3 tính năng, ≥ 1 ảnh, `price_cents` > 0 | 100% |
 | REES46: tỉ lệ event giữ lại sau ánh xạ danh mục | Báo cáo |
-| REES46: phễu view → cart → purchase trước/sau | Không đổi |
+| REES46: phễu view → cart → purchase trước/sau | Báo cáo cả hai (lệch do bỏ nhóm hàng, xem 4.3) |
 | Review: khử trùng, `parent_asin` tồn tại trong meta | 100% |
 
 ## 5. ML/AI (lớp 3)

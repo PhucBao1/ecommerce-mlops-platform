@@ -43,8 +43,7 @@ RUN chown -R app:app /app
 # gắn SAU build image — Docker tự tạo thư mục host chưa tồn tại với quyền root,
 # "RUN chown" lúc build không chạm tới được) để chown đúng các path bind-mount
 # (model_cache/*) về uid app, rồi mới hạ quyền qua gosu trước khi exec uvicorn.
-# Bug thật đã gặp: thiếu bước này làm agent-api crash "PermissionError" ngay khi
-# lần đầu container tạo thư mục model_cache trên host mới (chưa từng chạy).
+# Thiếu bước này thì agent-api dừng với PermissionError trên host chưa từng có thư mục model_cache.
 COPY services/agent/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
