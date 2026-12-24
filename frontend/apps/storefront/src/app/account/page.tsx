@@ -1,8 +1,10 @@
-import { getMyProfile } from "@/lib/profile";
+import { getMyAddresses, getMyConsents, getMyProfile } from "@/lib/profile";
+import { AddressBook } from "@/components/address-book";
+import { MemoryConsent } from "@/components/memory-consent";
 import { ProfileForm } from "@/components/profile-form";
 
 export default async function AccountPage() {
-  const profile = await getMyProfile();
+  const [profile, addresses, consents] = await Promise.all([getMyProfile(), getMyAddresses(), getMyConsents()]);
   if (!profile) {
     return (
       <main className="mx-auto max-w-xl px-4 py-16 text-danger">
@@ -25,6 +27,8 @@ export default async function AccountPage() {
       </dl>
       <p className="mt-2 text-xs text-muted">Tên, email do Keycloak quản lý; đổi ở trang tài khoản Keycloak.</p>
       <ProfileForm initial={profile} />
+      <AddressBook addresses={addresses} />
+      <MemoryConsent granted={consents?.agent_memory ?? false} />
     </main>
   );
 }

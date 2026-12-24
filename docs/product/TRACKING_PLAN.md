@@ -21,13 +21,11 @@
 | `track.cart_item.added.v1` | Thêm giỏ | `variant_id`, `quantity`, `source` | |
 | `track.cart_item.removed.v1` | Bớt khỏi giỏ | `variant_id`, `quantity` | |
 | `track.checkout.started.v1` | Vào checkout | `cart_value_cents`, `item_count` | Phễu |
-| `track.agent_message.sent.v1` | Gửi tin cho agent | `conversation_id`, `mode` (KHÔNG gửi nội dung tin) | Mức dùng agent |
-| `track.agent_approval.decided.v1` | Bấm Duyệt/Từ chối | `action_id`, `tool`, `decision` | Tin tưởng agent |
 | `track.experiment.exposed.v1` | Thấy biến thể **của thí nghiệm chỉ ở giao diện** (màu, bố cục) | `experiment_id`, `variant` | Phân tích A/B |
 
 **Exposure:** thí nghiệm do backend quyết định (ranker search, mô hình gợi ý) log `experiment.exposure.logged.v1` phía server lúc trả kết quả; thí nghiệm chỉ ở giao diện dùng `track.experiment.exposed.v1`. Một thí nghiệm chỉ dùng một trong hai (khai báo trong YAML thí nghiệm). Chi tiết: `docs/design/tracking-and-experiment.md`.
 
-Event phía server (đơn hàng, thanh toán) **không** lặp lại ở client — lấy từ `order.*`, `payment.*` (nguồn sự thật).
+Event phía server (đơn hàng, thanh toán, duyệt hành động của trợ lý) **không** lặp lại ở client — lấy từ `order.*`, `payment.*`, `agent.action.*` (nguồn sự thật).
 
 ## Metric tree (tóm tắt)
 - **OEC:** doanh thu / người dùng (GMV per user) trong cửa sổ thí nghiệm.

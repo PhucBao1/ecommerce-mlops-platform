@@ -10,11 +10,13 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@ai-sdk/react": "4.0.216",
     "@ecom/api-client": "workspace:*",
     "@ecom/auth": "workspace:*",
     "@ecom/telemetry": "workspace:*",
     "@ecom/tracking": "workspace:*",
     "@ecom/ui": "workspace:*",
+    "ai": "7.1.20",
     "next": "16.5.1",
     "next-auth": "4.24.15",
     "react": "19.3.1",

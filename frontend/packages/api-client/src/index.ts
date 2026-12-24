@@ -4,6 +4,7 @@
  */
 import createClient from "openapi-fetch";
 
+import type { components as AgentComponents, paths as AgentPaths } from "./generated/agent-api";
 import type { components as OrderComponents, paths as OrderPaths } from "./generated/cart-order";
 import type { components as CatalogComponents, paths as CatalogPaths } from "./generated/catalog";
 import type { components, paths as IdentityPaths } from "./generated/identity";
@@ -14,6 +15,10 @@ import type { components as TrackingComponents, paths as TrackingPaths } from ".
 
 export type UserProfile = components["schemas"]["UserProfile"];
 export type UserProfilePatch = components["schemas"]["UserProfilePatch"];
+
+export type Address = components["schemas"]["AddressOut"];
+export type AddressInput = components["schemas"]["AddressIn"];
+export type Consents = components["schemas"]["Consents"];
 
 export function identityClient(baseUrl: string, accessToken: string) {
   return createClient<IdentityPaths>({
@@ -125,4 +130,11 @@ export function recommendationClient(baseUrl: string, accessToken: string | null
     },
     cache: "no-store",
   });
+}
+
+export type Conversation = AgentComponents["schemas"]["ConversationDetail"];
+
+/** Các endpoint trả JSON của agent; stream thì BFF chuyển nguyên phản hồi. */
+export function agentClient(baseUrl: string, accessToken: string) {
+  return createClient<AgentPaths>({ baseUrl, headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
 }

@@ -1,5 +1,5 @@
 # Profile frontend — storefront, seller, ops (design doc frontend-foundation).
-#   make up PROFILES="frontend"          # + "agent llm-local" để thử AgentPanel
+#   make up PROFILES="frontend"          # + "commerce agent" để dùng trợ lý
 # Mỗi app nghe 3000 trong container, Traefik route theo host (compose-and-gateway mục 4.3).
 # BFF gọi service bằng DNS nội bộ; Keycloak qua alias auth.<DOMAIN> trên Traefik
 # để issuer trong token khớp với issuer trình duyệt thấy.

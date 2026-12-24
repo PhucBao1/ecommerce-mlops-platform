@@ -56,10 +56,13 @@ frontend/
 - `session_id` sinh ở client (cookie 30 phút trượt); `user_id` do BFF gắn từ session, client không tự gửi.
 - **Đã cài (US-0.9, 15/12/2026):** danh mục event là interface `TrackEvents` viết tay, test so khớp tên + trường với file `.avsc` trong `ecom_events` (thay cho sinh từ TRACKING_PLAN — schema mới là nguồn máy đọc được). `PageViewTracker` (`@ecom/tracking/react`) đặt trong layout storefront, gửi `track.page.viewed.v1` mỗi lần đổi đường dẫn; `referrer` bỏ query/hash. `/api/track` công khai (proxy cho qua) và dùng `withOptionalAuth` của `@ecom/auth`. Chi tiết phía server: [tracking-and-experiment](tracking-and-experiment.md) mục 4.1.
 
-### 4.5 AgentPanel nối agent hiện tại
-- *(Từ PR 2.1 của lát 2, agent bỏ `/chat/stream`; khung chat viết lại ở PR 3.1.)*
-- Lát 0: route handler `/api/agent/chat` gọi `agent:8003/chat/stream`, đính token user (sau identity-and-auth), chuyển stream về trình duyệt. **Đã làm** trên storefront: body chỉ có `message` (≤ 2000 ký tự), lỗi upstream → 502 `AGENT_UNAVAILABLE`; `AgentPanel` (`@ecom/ui/agent-panel`) đọc sự kiện `token`/`tool_start`/`blocked`/`done`, `aria-live`, nút Dừng.
-- Lát 2 đổi sang UI message stream của AI SDK (SSE, header `x-vercel-ai-ui-message-stream: v1`, có `tool-approval-request`) — [AI SDK stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol) 📗 (đã đọc ở ARCHITECTURE_V2). Lát 0 chỉ dựng component và hiển thị text.
+### 4.5 Trợ lý ở storefront (lát 2, đã cài)
+- `components/agent/` trong app storefront: `AgentPanel` nằm ở layout nên có ở mọi trang và giữ cuộc trò chuyện khi chuyển trang; AI SDK (`ai` 7.1, `@ai-sdk/react` 4.0) chỉ tải khi khách mở khung. Seller-center (lát 3) cần dùng chung thì chuyển vào `packages/ui`.
+- Trình duyệt chỉ gửi câu mới hoặc mã hành động vừa bấm, không gửi lại lịch sử. Bấm Duyệt là `sendMessage()` không kèm tin nhắn, nên stream nối tiếp vào đúng câu trả lời đang dở. Lỗi thì đọc lại cuộc trò chuyện từ server.
+- Route BFF: `/api/agent/{conversations,messages,actions,mode,feedback}`, `/api/me/{addresses,consents}`. `/api/agent/actions` duyệt mandate ở identity bằng phiên của khách rồi mới gọi agent.
+- Trình duyệt chỉ nhớ mã cuộc trò chuyện (localStorage); mã của tài khoản khác nhận 404 và bị bỏ.
+- Câu trả lời của model hiện qua `RichText`: chỉ link `/p/<id>` bấm được; link ngoài, ảnh, HTML là chữ thường (A1).
+- E2E: `make e2e-agent` chạy với model giả `tools/fake_llm` rồi trả lại model thật; `make e2e` bỏ qua nhóm này.
 
 ## 5. ML/AI (lớp 3)
 Không. Khối gợi ý trên trang chủ (recsys) thuộc lát 1.
