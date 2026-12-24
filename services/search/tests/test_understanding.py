@@ -64,3 +64,9 @@ def test_model_names_and_units():
 def test_pii_is_masked():
     assert mask_pii("gọi 0912 345 678 hoặc a.b@mail.com") == "gọi [phone] hoặc [email]"
     assert mask_pii("iphone 15 256gb 1000") == "iphone 15 256gb 1000"
+
+
+def test_us_1_1_ac3_model_code_is_detected():
+    assert parse("sony wh-1000xm4").has_model_code and parse("B08N5WRWNW").has_model_code
+    for q in ("iphone 15 pro max 256gb", "tai nghe chống ồn", "đèn 100w", "loa dưới 50 đô"):
+        assert not parse(q).has_model_code, q
