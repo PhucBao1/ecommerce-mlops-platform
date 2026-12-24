@@ -7,7 +7,7 @@
 |---|---|---|---|
 | Tìm kiếm | Tỉ lệ request `GET /v1/search` trả 2xx/4xx trong < 300 ms | 99% | 1% |
 | Trang sản phẩm | p95 thời gian render phía server < 1 s | 95% số cửa sổ 5 phút | |
-| Gợi ý | `recsys /recommend` < 150 ms và không lỗi 5xx | 99% | 1% |
+| Gợi ý | `POST /v1/recommendations` < 150 ms và không lỗi 5xx | 99% | 1% |
 | Checkout | `POST /v1/checkout` thành công (không tính hết hàng/thanh toán bị từ chối do giả lập) | 99,5% | 0,5% |
 | Checkout độ trễ | p95 < 1,5 s | 95% số cửa sổ 5 phút | |
 | Agent token đầu tiên | Thời gian tới token đầu < 3 s (model API) | 95% | 5% |

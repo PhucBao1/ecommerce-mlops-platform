@@ -2,9 +2,11 @@
 
 Dự án: sàn TMĐT mô phỏng (storefront / seller / ops) + nền tảng MLOps (recsys, search, agent, forecast, fraud). Mục tiêu: portfolio MLE/MLOps/AI Engineer, luận văn, sản phẩm chạy thật. Tài liệu viết bằng **tiếng Việt**; code, tên bảng, API, event bằng **tiếng Anh** theo `docs/architecture/GLOSSARY.md`.
 
-## Trạng thái hiện tại (24/12/2026)
+## Trạng thái hiện tại (25/12/2026)
 - Lát 0: code xong, nằm ở các PR #13–#18 vào `dev` (chưa merge). Còn hoãn: US-0.10 AC2 (điểm eval), REFACTOR_PLAN GĐ3 và phần còn lại của GĐ4.
 - Lát 1: code xong trên nhánh tích hợp `slice-1/integration` (chứa lát 0), chưa merge vào `dev`. AC đạt/chưa đạt và số đo: `docs/operations/launches/slice-1.md`.
+- Lát 2: code xong trên `slice-2/integration` (chứa lát 0 và 1), chưa merge vào `dev`. AC, số đo, việc còn lại: `docs/operations/launches/slice-2.md`. LLM chỉ dùng OpenAI `gpt-6-luna` qua gateway.
+- Đã gỡ `services/recsys`, `streamlit_app`, `stream_producer`, `stream_consumer`, Qdrant.
 - Chỉ chạy local, chưa có EC2. Model cũ (dữ liệu Tiki) không còn; test dùng artifact giả của `tools/scripts/make_fake_artifacts.py`.
 
 ## Đọc gì trước khi làm
@@ -49,6 +51,8 @@ Tìm cụm `kiểm khi làm` và `chưa research` trong `docs/design/` — đó 
 ```bash
 make up PROFILES="commerce frontend"     # compose theo profile (compose-and-gateway)
 make test PKG=agent-api                # test một member uv (all = tất cả); mỗi member một môi trường
+make eval-gate ENV_FILE=data/dev/local.env   # cổng trợ lý lớp 1; stack riêng: make eval-build, eval-up LLM=bad, xong thì eval-down
+make e2e-agent ENV_FILE=data/dev/local.env   # E2E trợ lý với model giả
 uv run python scripts/check_docs.py --require-slices 0,1,2,3,4,5
 cd frontend && pnpm dev
 ```

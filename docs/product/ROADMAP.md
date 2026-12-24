@@ -20,7 +20,7 @@ Catalog (tập con tới 20.000 sản phẩm Amazon Reviews 2023, nội dung ti�
 **Xong khi:** mua được một đơn từ tìm kiếm tới xác nhận; A/B ranker chạy có kiểm SRM.
 
 ## Lát cắt 2 — Agent mua sắm v2
-**PRD:** [slice-2](prd/slice-2.md)
+**PRD:** [slice-2](prd/slice-2.md) · **Kết quả:** [slice-2](../operations/launches/slice-2.md)
 Tool = API nghiệp vụ, token ủy quyền, 4 chế độ, mandate, thẻ duyệt; eval pass^k; stream protocol mới.
 **Service:** agent (buyer), notification (đơn hàng, đề xuất chờ duyệt). **Design doc:** `agent-v2`, `delegation-and-mandates`, `agent-eval`, `notification`.
 **Xong khi:** agent hoàn thành tác vụ mua có duyệt; pass^k được báo cáo.

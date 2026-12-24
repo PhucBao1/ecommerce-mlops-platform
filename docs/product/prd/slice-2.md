@@ -1,6 +1,6 @@
 # PRD — Lát cắt 2: Agent mua sắm v2
 
-> Trạng thái: Draft · Ngày: 12/12/2026 · Mốc phát hành: lát 2 · PR/FAQ: [storefront](../PRFAQ_storefront.md) · ROADMAP: [lát 2](../ROADMAP.md)
+> Trạng thái: Đã làm, chờ duyệt ([kết quả](../../operations/launches/slice-2.md)) · Ngày: 12/12/2026 · Mốc phát hành: lát 2 · PR/FAQ: [storefront](../PRFAQ_storefront.md) · ROADMAP: [lát 2](../ROADMAP.md)
 
 ## Mục tiêu và metric thành công
 - Agent hoàn thành tác vụ mua có kiểm soát; mọi hành động ghi đều do user đồng ý (duyệt hoặc mandate).

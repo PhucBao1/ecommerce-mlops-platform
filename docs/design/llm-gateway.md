@@ -1,6 +1,6 @@
 # Design doc: llm-gateway
 
-Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 0 · Service: llm-gateway (LiteLLM Proxy)
+Trạng thái: Implemented trên máy dev (vLLM, Anthropic chưa gọi thật) · Ngày: 12/12/2026 · Lát cắt: 0 · Service: llm-gateway (LiteLLM Proxy)
 Liên quan: [PRD lát 0](../product/prd/slice-0.md), [ADR-0007](../architecture/adr/0007-llm-gateway-litellm.md), [COST.md](../operations/COST.md), [EVAL_PLAN](../quality/EVAL_PLAN.md), [THREAT_MODEL_agent](../security/THREAT_MODEL_agent.md) (A7, A8)
 
 ## 1. Bối cảnh và phạm vi
