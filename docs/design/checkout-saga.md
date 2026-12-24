@@ -1,6 +1,6 @@
 # Design doc: checkout-saga
 
-Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 1 · Service: cart-order
+Trạng thái: Implemented (lát 1; mục 4.5 ở lát 2) · Ngày: 12/12/2026 · Lát cắt: 1 · Service: cart-order
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [ADR-0009](../architecture/adr/0009-checkout-saga-orchestration-outbox.md), [payment-sim](payment-sim.md), [events-and-outbox](events-and-outbox.md), [identity-and-auth](identity-and-auth.md), [THREAT_MODEL_checkout](../security/THREAT_MODEL_checkout.md), [TEST_STRATEGY mục 2](../quality/TEST_STRATEGY.md)
 
 ## 1. Bối cảnh và phạm vi
@@ -16,7 +16,7 @@ Luồng: giỏ → checkout một trang (địa chỉ, phương thức thanh to�
 ## 4. Kỹ thuật (lớp 2)
 
 ### 4.1 Dữ liệu (`order_db`)
-`carts(id, user_id, status, version)`, `cart_items(cart_id, variant_id, quantity)`, `stock(variant_id, on_hand, reserved, version)`, `reservations(id, order_id, variant_id, quantity, expires_at, status)`, `orders(id, user_id, status, total_cents, items_snapshot jsonb, payment_id, actor jsonb, delegation_id, created_at, version)`, `order_status_history`, `idempotency_keys(key, user_id, request_hash, response, created_at)`, `outbox`, `processed_events`.
+`carts(id, user_id | anonymous_id)`, `cart_items(cart_id, variant_id, quantity 1–10)`, `stock(variant_id, on_hand, reserved, version)` có CHECK `0 ≤ reserved ≤ on_hand`, `reservations(order_id, variant_id, quantity, status HELD|COMMITTED|RELEASED)`, `orders(id, user_id, checkout_key, status, total_cents, items_snapshot, shipping, payment_method, payment_id, payment_url, refund_status, cancel_reason, actor, expires_at, version)`, `order_status_history`, `idempotency_keys(scope, key, request_hash, status_code, response)`, `outbox`, `processed_events`. Hạn giữ hàng nằm ở `orders.expires_at`, không lặp lại ở từng dòng giữ.
 
 ### 4.2 Máy trạng thái đơn
 ```mermaid
@@ -33,24 +33,26 @@ stateDiagram-v2
 **Thêm trạng thái `AWAITING_PAYMENT`** so với GLOSSARY (thanh toán có bước chuyển hướng như cổng thật, xem payment-sim) → cập nhật GLOSSARY.
 
 ### 4.3 Các bước saga (cart-order điều phối)
-| Bước | Transaction cục bộ | Nếu lỗi → bù |
+| Bước | Việc | Nếu lỗi → bù |
 |---|---|---|
-| 1 | Tính lại giá từ catalog (`GET /v1/variants/{id}/price`), tạo đơn `PENDING` + `items_snapshot` | — |
-| 2 | Giữ hàng: `UPDATE stock SET reserved = reserved + q WHERE on_hand - reserved >= q` cho từng dòng, cùng transaction; tạo `reservations` hết hạn 15 phút | Thiếu bất kỳ dòng nào → rollback cả transaction, đơn `REJECTED`, event `order.order.rejected.v1` |
-| 3 | Gọi payment-sim `POST /v1/payments` (Idempotency-Key = `order_id`) → nhận `redirect_url`; đơn `AWAITING_PAYMENT` | Lỗi gọi → retry; quá hạn → nhả hàng, `CANCELLED` |
-| 4 | Nhận `payment.payment.succeeded.v1` → trừ `on_hand`, reservation `COMMITTED`, đơn `CONFIRMED` | — |
+| 1 | Đọc giỏ, lấy giá hiện tại (`GET /v1/variants?ids=`). Tổng khác `expected_total_cents` → 409 `PRICE_CHANGED`, chưa tạo gì | — |
+| 2 | **Một transaction:** chiếm `Idempotency-Key`, tạo đơn `PENDING` + `items_snapshot`, giữ hàng từng dòng theo thứ tự `variant_id` bằng `UPDATE stock SET reserved = reserved + q WHERE on_hand - reserved >= q`, xóa hàng khỏi giỏ | Thiếu bất kỳ dòng nào → rollback về savepoint, đơn `REJECTED`, lưu phản hồi 409 `OUT_OF_STOCK`, giỏ giữ nguyên |
+| 3 | Gọi payment-sim `POST /v1/payments` ngoài transaction (khóa suy ra từ `order_id`) → đơn `AWAITING_PAYMENT` | Lỗi gọi → 503, hàng vẫn giữ; gửi lại cùng khóa thì làm tiếp; không gửi lại thì job hết hạn nhả hàng |
+| 4 | Nhận `payment.payment.succeeded.v1`, khớp số tiền → trừ `on_hand`, reservation `COMMITTED`, đơn `CONFIRMED` | Đơn đã `CANCELLED` → `refund_status=PENDING`, job hoàn tiền; không hồi sinh đơn |
 | 4' | Nhận `payment.payment.failed.v1` hoặc job hết hạn → nhả reservation, đơn `CANCELLED` | — |
 Mỗi bước ghi event vào outbox trong cùng transaction (`order.*`, `inventory.stock.*`).
 
 ### 4.4 API
 | Endpoint | Ghi chú |
 |---|---|
-| `GET /v1/carts/me`, `POST /v1/carts/me/items`, `PATCH/DELETE /v1/carts/me/items/{variant_id}` | Giỏ hiển thị giá hiện tại từ catalog |
-| `POST /v1/checkout` | **Bắt buộc `Idempotency-Key`**; body: `address_id` hoặc địa chỉ, `payment_method{simulated|cod}`; trả `order_id`, `status`, `payment_redirect_url` |
+| `GET /v1/carts/me`, `POST /v1/carts/me/items`, `PATCH/DELETE /v1/carts/me/items/{variant_id}` | Giỏ hiển thị giá hiện tại từ catalog. Khách chưa đăng nhập: BFF gọi bằng service account `svc-storefront` + header `X-Anonymous-Id` |
+| `POST /v1/carts/me:merge`, `POST /v1/carts/me:restore` | Gộp giỏ khách khi đăng nhập (US-1.6); đưa hàng của đơn hủy về giỏ cho "Thanh toán lại" (US-1.10) |
+| `GET /v1/stock?variant_ids=` | Công khai; số còn lại chặn trên ở 10 để không lộ tồn kho |
+| `POST /v1/checkout` | **Bắt buộc `Idempotency-Key`**; body: `address`, `payment_method{simulated|cod}`, `expected_total_cents`; trả `order_id`, `status`, `payment_redirect_url` |
 | `GET /v1/orders`, `GET /v1/orders/{id}` | Chỉ đơn của mình (C6) |
 | `POST /v1/orders/{id}:cancel` | Idempotency-Key; trước `SHIPPED` |
-| Nội bộ: `POST /v1/orders/{id}:ship`, `:deliver` | Service account (giả lập vận chuyển) |
-| Nội bộ: `GET /v1/internal/orders/{id}/items?user_id=` | Service account `svc-review`: kiểm đơn thuộc user, đã `DELIVERED`, có sản phẩm (dùng cho review "đã mua") |
+| Nội bộ: `POST /v1/orders/{id}:ship`, `:deliver` | Vai trò ops/admin; ngoài ra job giả lập vận chuyển theo `AUTO_SHIP_SECONDS`, `AUTO_DELIVER_SECONDS` |
+| Nội bộ (làm cùng review): `GET /v1/internal/orders/{id}/items?user_id=` | Service account `svc-review`: kiểm đơn thuộc user, đã `DELIVERED`, có sản phẩm (dùng cho review "đã mua") |
 
 COD: bỏ bước 3, đơn `CONFIRMED` ngay sau giữ hàng, thanh toán ghi nhận khi `DELIVERED`.
 
@@ -59,7 +61,8 @@ COD: bỏ bước 3, đơn `CONFIRMED` ngay sau giữ hàng, thanh toán ghi nh�
 - Chế độ 4: `POST /v1/checkout` kèm `mandate_id` (mandate mở) → gọi identity `POST /v1/mandates/{id}:authorize` với giỏ hiện tại, nhận mandate đóng, lưu vào `orders.mandate_id`, rồi `delegations/{id}:consume`. Chế độ 3: user tự checkout, cart-order kiểm giỏ khớp `cart_hash` của mandate đóng đã duyệt. Chi tiết: [delegation-and-mandates](delegation-and-mandates.md).
 
 ### 4.6 Job nền
-- Hết hạn reservation (mỗi phút): đơn `AWAITING_PAYMENT` quá 15 phút → hỏi payment-sim trạng thái cuối (tránh hủy đơn đã trả tiền nhưng event đến trễ) → `CANCELLED` nếu chưa trả.
+- Hết hạn reservation (mỗi phút): đơn `PENDING` hoặc `AWAITING_PAYMENT` quá 15 phút → `by-order/{id}:cancel` ở payment-sim, trả về trạng thái cuối (tránh hủy đơn đã trả tiền nhưng event đến trễ) → `CONFIRMED` nếu đã trả, `CANCELLED` nếu chưa. payment-sim không trả lời thì chưa hủy.
+- Hoàn tiền đơn đã hủy và ghi nhận tiền COD (15 giây): thử lại tới khi xong.
 - Đối soát hằng ngày: đơn `CONFIRMED` phải có payment thành công và ngược lại; lệch → cảnh báo.
 
 ## 5. ML/AI (lớp 3)
@@ -79,6 +82,7 @@ Xử lý C1, C3, C4, C6, C7, C8, C10 của THREAT_MODEL_checkout (giá tính ở
 
 ## 9. Câu hỏi mở
 - Guest checkout (Baymard khuyên nên có) — quyết định ở [storefront-ui](storefront-ui.md) mục 9.
+- Giới hạn 3 đơn chưa trả tiền mỗi người (C7) là số chọn tay, chưa có dữ liệu để chỉnh.
 
 ## 10. Nguồn
 [microservices.io — Saga](https://microservices.io/patterns/data/saga.html) 📗 · [Stripe — Idempotent requests](https://docs.stripe.com/api/idempotent_requests) 📗 · Thiết kế giữ hàng và trạng thái là đề xuất của tôi.

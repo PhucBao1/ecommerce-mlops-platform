@@ -51,7 +51,7 @@
 | `catalog.product.upserted.v1` | catalog | search (index), recsys, agent RAG | 1 |
 | `search.query.served.v1` | search | Iceberg (đánh giá search, interleaving) | 1 |
 | `order.order.placed.v1` / `.confirmed.v1` / `.cancelled.v1` / `.rejected.v1` | cart-order | notification, Iceberg, fraud | 1 |
-| `order.order.shipped.v1` / `.delivered.v1` | cart-order | notification, review (mở quyền đánh giá) | 2 |
+| `order.order.shipped.v1` / `.delivered.v1` | cart-order | notification, review (mở quyền đánh giá) | 1 |
 | `inventory.stock.reserved.v1` / `.released.v1` / `.committed.v1` | cart-order | Iceberg, forecast, search (`in_stock`), recsys (lọc hết hàng) | 1 |
 | `payment.payment.succeeded.v1` / `.failed.v1` | payment-sim | cart-order (saga), Iceberg | 1 |
 | `review.review.submitted.v1` | review | fraud (lát 4), catalog (điểm sao); nlp (sentiment) **tới hết lát 3** | 1 |

@@ -1,0 +1,155 @@
+"""`POST /v1/checkout` — bước 1–3 của saga (design doc 4.3).
+
+1. Đọc giỏ, lấy giá hiện tại từ catalog.
+2. Một transaction: chiếm Idempotency-Key + tạo đơn + giữ hàng + trừ giỏ + event.
+3. Gọi payment-sim (ngoài transaction), rồi chuyển đơn sang `AWAITING_PAYMENT`.
+
+Process chết sau bước 2: client gửi lại cùng khóa thì làm tiếp từ bước 3; không gửi lại thì job hết
+hạn nhả hàng.
+"""
+
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from ecom_common.auth import Principal, require_user_actor
+from ecom_common.idempotency import claim_key, find_key, idempotency_key, save_response
+from ecom_common.problems import ProblemError
+from ecom_events.envelope import Actor
+from fastapi import APIRouter, Depends
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from cart_order import stock
+from cart_order.carts import Owner, get_or_create, quantities
+from cart_order.clients import Catalog, Payments, PaymentUnavailable, get_catalog, get_payments
+from cart_order.db import db
+from cart_order.models import OPEN, CartItem, Order
+from cart_order.orders import confirm, lock_order, record, transition
+from cart_order.schemas import CheckoutRequest, CheckoutResult
+from cart_order.settings import get_settings
+
+router = APIRouter(prefix="/v1/checkout", tags=["checkout"])
+
+
+def _snapshot(wanted: dict[str, int], infos: dict[str, dict]) -> list[dict]:
+    return [{"variant_id": v, "product_id": infos[v]["product_id"], "title": infos[v]["title"],
+             "thumbnail_url": infos[v]["thumbnail_url"], "seller_id": infos[v]["seller_id"],
+             "category_id": infos[v]["category_id"], "unit_price_cents": infos[v]["price_cents"], "quantity": q}
+            for v, q in wanted.items()]
+
+
+def _priced_cart(session: Session, user_id: str, body: CheckoutRequest, catalog: Catalog) -> tuple[dict[str, int], list[dict], int]:
+    wanted = quantities(session, Owner(user_id=user_id))
+    open_orders = session.scalar(select(func.count()).select_from(Order).where(
+        Order.user_id == user_id, Order.status.in_(OPEN)))
+    session.commit()  # trả kết nối DB trước khi gọi HTTP
+    if not wanted:
+        raise ProblemError(422, "CART_EMPTY", "Giỏ hàng trống")
+    if open_orders >= get_settings().max_open_orders:
+        raise ProblemError(429, "TOO_MANY_OPEN_ORDERS", "Bạn có nhiều đơn chưa thanh toán. Thanh toán hoặc hủy bớt rồi đặt tiếp.",
+                           headers={"Retry-After": "60"})
+    infos = catalog.variants(list(wanted))
+    gone = [v for v in wanted if v not in infos]
+    if gone:
+        raise ProblemError(409, "ITEM_UNAVAILABLE", "Có sản phẩm không còn bán",
+                           errors=[{"field": v, "code": "UNAVAILABLE"} for v in gone])
+    items = _snapshot(wanted, infos)
+    total = sum(i["unit_price_cents"] * i["quantity"] for i in items)
+    if total != body.expected_total_cents:
+        # US-1.7 AC3: khách phải thấy giá mới trước khi đặt
+        raise ProblemError(409, "PRICE_CHANGED", "Giá vừa thay đổi, vui lòng xem lại tổng tiền",
+                           errors=[{"field": "total_cents", "code": "PRICE_CHANGED", "value": total}])
+    return wanted, items, total
+
+
+def _result(order: Order) -> CheckoutResult:
+    return CheckoutResult(order_id=order.id, status=order.status, total_cents=order.total_cents,
+                          payment_redirect_url=order.payment_url)
+
+
+def _place(session: Session, body: CheckoutRequest, key: str, principal: Principal, catalog: Catalog, request: dict) -> None:
+    """Bước 1–2. Ném lỗi hết hàng sau khi đã lưu đơn `REJECTED`."""
+    user_id = principal.user_id
+    scope = f"checkout:{user_id}"
+    try:
+        wanted, items, total = _priced_cart(session, user_id, body, catalog)
+    except ProblemError:
+        # Request trùng khóa vừa xong và đã lấy hàng khỏi giỏ: trả kết quả của nó, không báo giỏ trống
+        if find_key(session, key, scope=scope, request=request):
+            return
+        raise
+    # Request trùng khóa chạy song song chờ ở đây tới khi request đầu commit
+    claim = claim_key(session, key, scope=scope, request=request)
+    if not claim.is_new:
+        session.commit()
+        return
+    owner = Owner(user_id=user_id)
+    cart = get_or_create(session, owner, lock=True)
+    if quantities(session, owner) != wanted:
+        raise ProblemError(409, "CART_CHANGED", "Giỏ hàng vừa thay đổi, vui lòng xem lại")
+    actor = Actor(type="user", id=user_id)
+    order = Order(id=f"ord_{uuid.uuid4().hex}", user_id=user_id, checkout_key=key, status="PENDING", total_cents=total,
+                  currency="USD", items_snapshot=items, shipping=body.address.model_dump(), version=1, refund_status="NONE",
+                  payment_method=body.payment_method, actor=actor.model_dump(),
+                  expires_at=datetime.now(timezone.utc) + timedelta(minutes=get_settings().reservation_minutes))
+    session.add(order)
+    session.flush()
+    record(session, order, actor)
+    savepoint = session.begin_nested()
+    short = stock.reserve(session, order)
+    if short:
+        savepoint.rollback()  # nhả mọi dòng đã giữ của đơn này
+        transition(session, order, "REJECTED", actor, "OUT_OF_STOCK")
+        error = ProblemError(409, "OUT_OF_STOCK", "Một số sản phẩm không đủ hàng", errors=[
+            {"field": v, "code": "OUT_OF_STOCK", "available": left} for v, left in short.items()])
+        save_response(session, claim, 409, error.body())
+        session.commit()
+        raise error
+    savepoint.commit()
+    session.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
+    if order.payment_method == "cod":
+        confirm(session, order, actor)
+    session.commit()
+
+
+def _start_payment(session: Session, order_id: str, payments: Payments) -> Order:
+    """Bước 3. Gọi lại an toàn: khóa của payment-sim suy ra từ mã đơn."""
+    order = session.get(Order, order_id, populate_existing=True)
+    amount, user_id = order.total_cents, order.user_id
+    session.commit()
+    try:
+        payment = payments.create(order_id=order_id, user_id=user_id, provider="simulated", amount_cents=amount)
+    except PaymentUnavailable as exc:
+        # Hàng vẫn được giữ; gửi lại cùng Idempotency-Key là làm tiếp
+        raise ProblemError(503, "PAYMENT_UNAVAILABLE", "Cổng thanh toán đang bận, thử lại sau ít giây",
+                           headers={"Retry-After": "5"}) from exc
+    order = lock_order(session, order_id)
+    order.payment_id = order.payment_id or payment["id"]
+    if order.status == "PENDING":
+        order.payment_url = payment["redirect_url"]
+        transition(session, order, "AWAITING_PAYMENT", Actor(**order.actor))
+    elif order.status == "CANCELLED" and payment["status"] == "CREATED":
+        session.commit()
+        payments.cancel(order_id)  # job hết hạn đã hủy đơn trong lúc ta gọi thanh toán
+        order = lock_order(session, order_id)
+    return order
+
+
+@router.post("", response_model=CheckoutResult, status_code=201)
+def checkout(body: CheckoutRequest, key: str = Depends(idempotency_key),
+             principal: Principal = Depends(require_user_actor), session: Session = Depends(db.session),
+             catalog: Catalog = Depends(get_catalog), payments: Payments = Depends(get_payments)):
+    request, scope = body.model_dump(), f"checkout:{principal.user_id}"
+    claim = find_key(session, key, scope=scope, request=request)
+    if claim is None:
+        _place(session, body, key, principal, catalog, request)
+        claim = find_key(session, key, scope=scope, request=request)
+    if claim.done:
+        return claim.replay()
+    order = session.scalar(select(Order).where(Order.user_id == principal.user_id, Order.checkout_key == key))
+    if order.status == "PENDING":
+        order = _start_payment(session, order.id, payments)
+    out = _result(order)
+    save_response(session, claim, 201, out.model_dump())
+    session.commit()
+    return out

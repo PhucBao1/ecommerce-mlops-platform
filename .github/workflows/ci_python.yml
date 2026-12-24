@@ -61,6 +61,9 @@ jobs:
             payment-sim:
               - services/payment_sim/**
               - packages/ecom_events/**
+            cart-order:
+              - services/cart_order/**
+              - packages/ecom_events/**
             identity:
               - services/identity/**
             tracking-ingest:
@@ -89,7 +92,7 @@ jobs:
         env:
           CHANGES: ${{ steps.filter.outputs.changes }}
         run: |
-          all='["ecom-common","ecom-events","agent-api","nlp-api","catalog","search","payment-sim","identity","tracking-ingest","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
+          all='["ecom-common","ecom-events","agent-api","nlp-api","catalog","search","payment-sim","cart-order","identity","tracking-ingest","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
           if echo "$CHANGES" | jq -e 'index("shared")' > /dev/null; then
             packages="$all"
           else
