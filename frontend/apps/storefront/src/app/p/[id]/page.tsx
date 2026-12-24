@@ -7,8 +7,10 @@ import { viewSource } from "@ecom/tracking";
 import { TrackOnMount } from "@ecom/tracking/react";
 import { formatCents, Rating } from "@ecom/ui";
 
+import { AddToCart } from "@/components/add-to-cart";
 import { Gallery } from "@/components/gallery";
 import { categoryName, getProduct } from "@/lib/catalog";
+import { getStock } from "@/lib/shop";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ source?: string }> };
 
@@ -23,6 +25,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const [{ id }, { source }] = await Promise.all([params, searchParams]);
   const product = await loadProduct(id);
   if (!product) notFound();
+  const stock = await getStock(product.default_variant_id);
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <TrackOnMount event="track.product.viewed.v1" properties={{ product_id: id, source: viewSource(source) }} />
@@ -40,6 +43,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <div className="mt-2"><Rating value={product.rating_avg} total={product.rating_count} /></div>
           <p className="mt-4 text-3xl font-semibold">{formatCents(product.price_cents)}</p>
           {product.seller ? <p className="mt-2 text-sm text-muted">Bán bởi {product.seller.name}</p> : null}
+          <AddToCart variantId={product.default_variant_id} stock={stock} source={viewSource(source)} />
           <h2 className="mt-6 text-sm font-semibold">Điểm nổi bật</h2>
           <ul lang="en" className="mt-2 list-disc space-y-1.5 pl-5 text-sm">
             {product.features.map((f, i) => <li key={i}>{f}</li>)}

@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "SearchResultClickedPayload",
+  "namespace": "ecom.events.track",
+  "doc": "track.search_result.clicked.v1 — bấm vào một kết quả tìm kiếm (TRACKING_PLAN)",
+  "fields": [
+    {"name": "search_request_id", "type": "string"},
+    {"name": "product_id", "type": "string"},
+    {"name": "position", "type": "int", "doc": "Bắt đầu từ 1, tính qua các trang"}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "type": "record",
+  "name": "CheckoutStartedPayload",
+  "namespace": "ecom.events.track",
+  "doc": "track.checkout.started.v1 — vào trang checkout (TRACKING_PLAN)",
+  "fields": [
+    {"name": "cart_value_cents", "type": "long"},
+    {"name": "item_count", "type": "int"}
+  ]
+}

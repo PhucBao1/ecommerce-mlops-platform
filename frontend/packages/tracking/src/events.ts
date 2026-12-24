@@ -14,6 +14,11 @@ export function viewSource(raw: unknown): ViewSource {
 export interface TrackEvents {
   "track.page.viewed.v1": { page: string; referrer: string | null };
   "track.product.viewed.v1": { product_id: string; source: ViewSource };
+  "track.search.submitted.v1": { search_request_id: string; ranker_version: string; result_count: number; filters: string[] };
+  "track.search_result.clicked.v1": { search_request_id: string; product_id: string; position: number };
+  "track.cart_item.added.v1": { variant_id: string; quantity: number; source: ViewSource };
+  "track.cart_item.removed.v1": { variant_id: string; quantity: number };
+  "track.checkout.started.v1": { cart_value_cents: number; item_count: number };
 }
 
 export type TrackEventName = keyof TrackEvents;
@@ -21,4 +26,9 @@ export type TrackEventName = keyof TrackEvents;
 export const TRACK_EVENT_FIELDS: { [K in TrackEventName]: readonly (keyof TrackEvents[K])[] } = {
   "track.page.viewed.v1": ["page", "referrer"],
   "track.product.viewed.v1": ["product_id", "source"],
+  "track.search.submitted.v1": ["search_request_id", "ranker_version", "result_count", "filters"],
+  "track.search_result.clicked.v1": ["search_request_id", "product_id", "position"],
+  "track.cart_item.added.v1": ["variant_id", "quantity", "source"],
+  "track.cart_item.removed.v1": ["variant_id", "quantity"],
+  "track.checkout.started.v1": ["cart_value_cents", "item_count"],
 };

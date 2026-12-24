@@ -1,0 +1,10 @@
+{
+  "type": "record",
+  "name": "CartItemRemovedPayload",
+  "namespace": "ecom.events.track",
+  "doc": "track.cart_item.removed.v1 — bớt khỏi giỏ (TRACKING_PLAN)",
+  "fields": [
+    {"name": "variant_id", "type": "string"},
+    {"name": "quantity", "type": "int"}
+  ]
+}

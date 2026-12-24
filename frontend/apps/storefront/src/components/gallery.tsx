@@ -8,9 +8,9 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
   const current = images[index];
   return (
     <div>
-      <div className="aspect-square rounded-ui border border-border bg-white p-6">
+      <div className="relative aspect-square rounded-ui border border-border bg-white">
         {current ? (
-          <Image src={current} alt={title} width={600} height={600} priority className="size-full object-contain" />
+          <Image src={current} alt={title} width={600} height={600} priority className="absolute inset-0 size-full object-contain p-6" />
         ) : (
           <p className="flex size-full items-center justify-center text-sm text-muted">Không có ảnh</p>
         )}

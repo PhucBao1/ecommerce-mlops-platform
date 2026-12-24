@@ -9,6 +9,8 @@ x-frontend-env: &frontend-env
   IDENTITY_URL: http://identity:8000
   AGENT_URL: http://agent-api:8003
   CATALOG_URL: http://catalog:8000
+  SEARCH_URL: http://search:8000
+  CART_ORDER_URL: http://cart-order:8000
   TRACKING_URL: http://tracking-ingest:8000
   # US-0.8: @vercel/otel export OTLP http/protobuf; không bật profile obs thì chỉ log lỗi export
   OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
@@ -31,6 +33,9 @@ services:
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET_STOREFRONT:?NEXTAUTH_SECRET_STOREFRONT chưa được set trong .env}
       OIDC_CLIENT_ID: storefront
       OIDC_CLIENT_SECRET: ${KC_CLIENT_SECRET_STOREFRONT:?KC_CLIENT_SECRET_STOREFRONT chưa được set trong .env}
+      # Service account để giữ giỏ của khách chưa đăng nhập (US-1.6)
+      SVC_CLIENT_ID: svc-storefront
+      SVC_CLIENT_SECRET: ${KC_CLIENT_SECRET_SVC_STOREFRONT:?KC_CLIENT_SECRET_SVC_STOREFRONT chưa được set trong .env}
     labels:
       - traefik.enable=true
       - traefik.http.routers.storefront.rule=Host(`shop.${DOMAIN:-localhost}`)

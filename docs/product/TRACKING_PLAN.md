@@ -13,7 +13,7 @@
 | Event | Khi nào | Thuộc tính chính | Dùng cho |
 |---|---|---|---|
 | `track.page.viewed.v1` | Mở trang | `page`, `referrer` | Phễu, phiên |
-| `track.search.submitted.v1` | Gửi tìm kiếm | `query`, `filters`, `result_count`, `search_request_id`, `ranker_version` | Chất lượng search |
+| `track.search.submitted.v1` | Gửi tìm kiếm | `filters` (tên bộ lọc đang bật), `result_count`, `search_request_id`, `ranker_version`; KHÔNG gửi câu truy vấn, nối với `search.query.served.v1` (đã che PII) qua `search_request_id` | Chất lượng search |
 | `track.search_result.clicked.v1` | Click kết quả | `search_request_id`, `product_id`, `position` | CTR, đánh giá ranker, interleaving |
 | `track.recommendation.impressed.v1` | Khối gợi ý hiện trong khung nhìn | `slot`, `recommendation_id`, `product_ids`, `model_version` | CTR gợi ý |
 | `track.recommendation.clicked.v1` | Click gợi ý | `recommendation_id`, `product_id`, `position` | |

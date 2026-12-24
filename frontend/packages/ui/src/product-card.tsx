@@ -27,9 +27,9 @@ export function ProductCard({ href, title, brand, thumbnailUrl, priceCents, rati
       href={href}
       className="group flex h-full flex-col overflow-hidden rounded-ui border border-border bg-bg transition-shadow hover:shadow-md"
     >
-      <span className="relative block aspect-square bg-white p-3">
+      <span className="relative block aspect-square bg-white">
         {thumbnailUrl ? (
-          <img src={thumbnailUrl} alt="" loading="lazy" className="size-full object-contain transition-transform group-hover:scale-[1.03]" />
+          <img src={thumbnailUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-contain p-3 transition-transform group-hover:scale-[1.03]" />
         ) : (
           <span className="flex size-full items-center justify-center text-xs text-muted">Không có ảnh</span>
         )}

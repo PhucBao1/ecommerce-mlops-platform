@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "CartItemAddedPayload",
+  "namespace": "ecom.events.track",
+  "doc": "track.cart_item.added.v1 — thêm vào giỏ (TRACKING_PLAN)",
+  "fields": [
+    {"name": "variant_id", "type": "string"},
+    {"name": "quantity", "type": "int"},
+    {"name": "source", "type": "string", "doc": "search | reco | browse | agent | direct"}
+  ]
+}
