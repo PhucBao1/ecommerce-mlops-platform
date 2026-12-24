@@ -57,6 +57,16 @@ class FakePayments:
         return {o: self.by_order[o] for o in order_ids if o in self.by_order}
 
 
+class FakeDelegations:
+    """Chế độ khách đang cho agent, như identity trả lời."""
+
+    def __init__(self):
+        self.current = 1
+
+    def mode(self, user_id, agent, *, fresh=False):
+        return self.current
+
+
 @pytest.fixture(autouse=True)
 def _env(monkeypatch):
     from cart_order.settings import get_settings
@@ -95,10 +105,16 @@ def payments():
 
 
 @pytest.fixture
-def client(database, idp, catalog, payments, monkeypatch):
+def delegations():
+    return FakeDelegations()
+
+
+@pytest.fixture
+def client(database, idp, catalog, payments, delegations, monkeypatch):
     from cart_order import clients, saga
     from cart_order.main import app
     from cart_order.models import Stock
+    from ecom_common.delegation import get_delegations
     from fastapi.testclient import TestClient
 
     truncate_all(database.engine)
@@ -107,6 +123,7 @@ def client(database, idp, catalog, payments, monkeypatch):
     idp.override(app, "cart-order")
     app.dependency_overrides[clients.get_catalog] = lambda: catalog
     app.dependency_overrides[clients.get_payments] = lambda: payments
+    app.dependency_overrides[get_delegations] = lambda: delegations
     monkeypatch.setattr(saga, "get_payments", lambda: payments)
     return TestClient(app)
 
@@ -124,6 +141,10 @@ class Shop:
 
     def auth(self, user="u1", **kw):
         return self.idp.headers(user, "cart-order", **kw)
+
+    def agent(self, *scopes, user="u1"):
+        """Token agent sau khi đổi qua Keycloak: `sub` vẫn là khách, chỉ có scope đã xin."""
+        return self.auth(user, azp="agent-buyer", scope=" ".join(scopes))
 
     def add(self, variant="var_a", quantity=1, user="u1", headers=None):
         return self.client.post("/v1/carts/me/items", headers=headers or self.auth(user),

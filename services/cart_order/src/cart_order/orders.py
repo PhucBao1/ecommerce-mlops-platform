@@ -3,6 +3,7 @@
 import logging
 from datetime import datetime, timezone
 
+from ecom_common.auth import Principal
 from ecom_events.envelope import SIMULATED_PREFIX, Actor, build_envelope
 from ecom_events.outbox import add_event
 from prometheus_client import Counter
@@ -22,6 +23,10 @@ TRANSITIONS = {
 }
 EVENTS = {"PENDING": "placed", "CONFIRMED": "confirmed", "CANCELLED": "cancelled", "REJECTED": "rejected",
           "SHIPPED": "shipped", "DELIVERED": "delivered"}
+
+
+def actor_of(principal: Principal) -> Actor:
+    return Actor(**principal.actor.model_dump())
 
 
 def lock_order(session: Session, order_id: str) -> Order | None:

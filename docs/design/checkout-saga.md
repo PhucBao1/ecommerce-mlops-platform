@@ -56,9 +56,19 @@ Mỗi bước ghi event vào outbox trong cùng transaction (`order.*`, `invento
 
 COD: bỏ bước 3, đơn `CONFIRMED` ngay sau giữ hàng, thanh toán ghi nhận khi `DELIVERED`.
 
-### 4.5 Agent (chuẩn bị cho lát 2)
+### 4.5 Agent (lát 2)
 - `actor` lấy từ token (`azp`); `actor.type=agent` thì kiểm ủy quyền qua identity (identity-and-auth 4.3).
-- Chế độ 4: `POST /v1/checkout` kèm `mandate_id` (mandate mở) → gọi identity `POST /v1/mandates/{id}:authorize` với giỏ hiện tại, nhận mandate đóng, lưu vào `orders.mandate_id`, rồi `delegations/{id}:consume`. Chế độ 3: user tự checkout, cart-order kiểm giỏ khớp `cart_hash` của mandate đóng đã duyệt. Chi tiết: [delegation-and-mandates](delegation-and-mandates.md).
+- **Đã mở cho token agent:**
+
+| Việc | Scope | Chế độ tối thiểu |
+|---|---|---|
+| Đọc giỏ | `cart:read` | 1 |
+| Đọc đơn (không trả địa chỉ, link thanh toán) | `order:read` | 1 |
+| Thêm, đổi số lượng, bỏ món | `cart:write` | 2 |
+| Hủy đơn | `order:cancel` | 2 |
+
+- Vẫn chỉ nhận token của khách: `me:merge`, `me:restore`, và `POST /v1/checkout` tới khi có mandate-checkout.
+- Chế độ 4: `POST /v1/checkout` kèm `mandate_id` (mandate mở) → gọi identity `POST /v1/mandates/{id}:authorize` với giỏ hiện tại, nhận mandate đóng, lưu vào `orders.mandate_id`; đơn không thành thì gọi `:release`. Chế độ 3: user tự checkout, cart-order kiểm giỏ khớp `cart_hash` của mandate đóng đã duyệt. Chi tiết: [delegation-and-mandates](delegation-and-mandates.md).
 
 ### 4.6 Job nền
 - Hết hạn reservation (mỗi phút): đơn `PENDING` hoặc `AWAITING_PAYMENT` quá 15 phút → `by-order/{id}:cancel` ở payment-sim, trả về trạng thái cuối (tránh hủy đơn đã trả tiền nhưng event đến trễ) → `CONFIRMED` nếu đã trả, `CANCELLED` nếu chưa. payment-sim không trả lời thì chưa hủy.

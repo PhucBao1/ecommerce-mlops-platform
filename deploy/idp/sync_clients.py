@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Đưa client trong realm-ecom.json vào Keycloak đang chạy (`make idp-sync`).
+"""Đưa client và scope trong realm-ecom.json vào Keycloak đang chạy (`make idp-sync`).
 
 `--import-realm` bỏ qua realm đã có, nên thêm client/audience vào file không tự áp dụng. Script gọi
-partialImport của Admin API, ghi đè client cùng tên; user, vai trò và phần còn lại của realm giữ nguyên.
+Admin API: tạo scope còn thiếu, rồi partialImport ghi đè client cùng tên; user, vai trò và phần còn lại của realm giữ nguyên.
 Chạy lại được. Đọc secret từ file env; không in giá trị.
 """
 
@@ -25,7 +25,8 @@ def read_env(path: Path) -> dict[str, str]:
 def call(url: str, data: bytes | None, headers: dict[str, str]) -> dict | list:
     request = urllib.request.Request(url, data=data, headers=headers, method="GET" if data is None else "POST")
     with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
+        body = response.read()  # tạo scope trả 201 không có nội dung
+    return json.loads(body) if body else {}
 
 
 def main() -> None:
@@ -41,14 +42,20 @@ def main() -> None:
             raise SystemExit(f"Thiếu {match[1]} trong {args.env_file}")
         return json.dumps(env[match[1]])[1:-1]
 
-    clients = json.loads(re.sub(r"\$\{(KC_[A-Z_]+)\}", fill,
-                                json.dumps(json.loads(REALM_FILE.read_text(encoding="utf-8"))["clients"])))
+    realm = json.loads(REALM_FILE.read_text(encoding="utf-8"))
+    clients = json.loads(re.sub(r"\$\{(KC_[A-Z_]+)\}", fill, json.dumps(realm["clients"])))
     token = call(f"{base}/realms/master/protocol/openid-connect/token", urllib.parse.urlencode({
         "grant_type": "password", "client_id": "admin-cli",
         "username": env.get("KEYCLOAK_ADMIN_USER") or "admin", "password": env["KEYCLOAK_ADMIN_PASSWORD"],
     }).encode(), {"Content-Type": "application/x-www-form-urlencoded"})["access_token"]
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
     admin = f"{base}/admin/realms/ecom"
+    # partialImport không nhận clientScopes; client trỏ tới scope chưa có thì bị bỏ qua lặng lẽ
+    existing = {s["name"] for s in call(f"{admin}/client-scopes", None, headers)}
+    missing = [s for s in realm["clientScopes"] if s["name"] not in existing]
+    for scope in missing:
+        call(f"{admin}/client-scopes", json.dumps(scope).encode(), headers)
+    print({"scopes_added": [s["name"] for s in missing]})
     result = call(f"{admin}/partialImport",
                   json.dumps({"ifResourceExists": "OVERWRITE", "clients": clients}).encode(), headers)
     # partialImport không tạo user service account, client_credentials sẽ nhận 401;

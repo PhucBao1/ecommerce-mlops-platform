@@ -1151,7 +1151,15 @@
             "title": "Created At"
           },
           "shipping": {
-            "$ref": "#/components/schemas/Address"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Address"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null khi người gọi là agent"
           },
           "payment_method": {
             "type": "string",
