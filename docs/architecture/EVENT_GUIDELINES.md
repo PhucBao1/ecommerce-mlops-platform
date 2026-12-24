@@ -52,7 +52,7 @@
 | `identity.user.deleted.v1` | identity | mọi service giữ dữ liệu cá nhân (xóa/ẩn danh — DATA_PRIVACY) | 4 |
 | `catalog.product.upserted.v1` | catalog | search (index), recommendation, agent RAG | 1 |
 | `search.query.served.v1` | search | Iceberg (đánh giá search, interleaving) | 1 |
-| `order.order.placed.v1` / `.confirmed.v1` / `.cancelled.v1` / `.rejected.v1` | cart-order | notification, Iceberg, fraud, recommendation (đã mua) | 1 |
+| `order.order.placed.v1` / `.confirmed.v1` / `.cancelled.v1` / `.rejected.v1` | cart-order | notification, Iceberg, fraud, recommendation (đã mua, hàng thịnh hành) | 1 |
 | `order.order.shipped.v1` / `.delivered.v1` | cart-order | notification, review (mở quyền đánh giá) | 1 |
 | `inventory.stock.reserved.v1` / `.released.v1` / `.committed.v1` | cart-order | Iceberg, forecast, search (`in_stock`), recommendation (lọc hết hàng) | 1 |
 | `payment.payment.succeeded.v1` / `.failed.v1` | payment-sim | cart-order (saga), Iceberg | 1 |

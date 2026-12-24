@@ -10,22 +10,40 @@ from ecom_common.testing import FakeIdP, start_postgres, truncate_all
 N = 12
 
 
+def category(i: int) -> list[str]:
+    return ["Shop", "AB"[i // 6], f"Leaf {i // 3}"]
+
+
+def product(i, **changes) -> dict:
+    return {"product_id": f"prd_{i}", "variant_id": f"var_{i}", "title": f"Product {i}", "status": "ACTIVE", "version": 1,
+            "category_path": category(i) if isinstance(i, int) and i < N else category(0), "features": []} | changes
+
+
+class FakeEmbedder:
+    """Tiêu đề có chữ "B" thì thuộc nhóm sở thích thứ hai."""
+
+    calls = 0
+
+    def passages(self, texts):
+        self.calls += 1
+        return np.array([[0, 1, 0, 0] if " B " in t else [1, 0, 0, 0] for t in texts], np.float64)
+
+
 def write_model(directory: Path) -> Path:
     vectors = np.zeros((N, 4), np.float32)
     vectors[:6, 0], vectors[6:, 1] = 1, 1
     vectors[:, 2] = np.linspace(0, 0.2, N)
     vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
-    similar = np.full((N, 5), -1, np.int32)
-    similar[0] = [1, 2, 3, 4, 5]
     complement, value = np.full((N, 3), -1, np.int32), np.zeros((N, 3), np.float32)
     complement[0], value[0] = [6, 7, -1], [0.5, 0.4, 0]
     complement[1], value[1] = [7, 0, -1], [0.3, 0.2, 0]
     np.savez(directory / "model.npz", item_vectors=vectors, popularity=np.zeros(N, np.float32),
              recency=np.linspace(0.5, -0.5, 20, dtype=np.float32), w1=np.zeros((8, 4), np.float32),
              b1=np.zeros(8, np.float32), w2=np.zeros((4, 8), np.float32), b2=np.zeros(4, np.float32),
-             similar=similar, complement=complement, complement_score=value,
+             popularity_weight=np.float32(0.1), text=vectors, complement=complement, complement_score=value,
              trending=np.arange(N, dtype=np.float32), leaf=np.arange(N) // 3,
-             branch=np.arange(N) // 6)
+             branch=np.arange(N) // 6, leaf_names=np.array([" > ".join(category(i)) for i in range(0, N, 3)]),
+             branch_names=np.array(["Shop > A", "Shop > B"]))
     (directory / "items.json").write_text(json.dumps([f"prd_{i}" for i in range(N)]))
     (directory / "metadata.json").write_text(json.dumps({"model_version": "test-1"}))
     return directory
@@ -38,16 +56,27 @@ def model_dir(tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def _env(monkeypatch, model_dir):
-    from recommendation.engine import get_engine
+    from recommendation.engine import get_engine, model_items
+    from recommendation.live import get_live
     from recommendation.settings import get_settings
 
     monkeypatch.delenv("PROMETHEUS_MULTIPROC_DIR", raising=False)
     monkeypatch.setenv("MODEL_DIR", str(model_dir))
-    get_settings.cache_clear()
-    get_engine.cache_clear()
+    monkeypatch.setenv("TRENDING_PRIOR_BUYERS", "66")  # tổng `trending` của model test: món 11 được 11 người, món 0 được 0
+    monkeypatch.setattr("recommendation.engine.BORROW_FROM", 3)  # model test chỉ có 6 món mỗi nhóm
+    cached = (get_settings, get_engine, get_live, model_items)
+    for f in cached:
+        f.cache_clear()
     yield
-    get_settings.cache_clear()
-    get_engine.cache_clear()
+    for f in cached:
+        f.cache_clear()
+
+
+@pytest.fixture
+def embedder(monkeypatch):
+    fake = FakeEmbedder()
+    monkeypatch.setattr("recommendation.consumers.get_embedder", lambda: fake)
+    return fake
 
 
 @pytest.fixture(scope="session")
@@ -108,22 +137,24 @@ def emit(client, database):
     def _emit(topic, payload, *, user="u1", session="sid-12345678", **kw):
         envelope = build_envelope(topic, payload, producer="test", user_id=user, session_id=session,
                                   actor=Actor(type="user", id=user or "anonymous"), **kw)
-        [handler] = [h for h in HANDLERS if h.topic == topic]
-        return EventProcessor(handler, SimpleNamespace(decode=lambda *_: envelope), None,
-                              session_factory=database.factory, backoff=()).process(topic, None, b"")
+        results = [EventProcessor(h, SimpleNamespace(decode=lambda *_: envelope), None, session_factory=database.factory,
+                                  backoff=()).process(topic, None, b"") for h in HANDLERS if h.topic == topic]
+        assert set(results) == {"processed"}
 
     for i in range(N):
-        _emit("catalog.product.upserted.v1", {"product_id": f"prd_{i}", "variant_id": f"var_{i}", "title": f"Product {i}",
-                                              "status": "ACTIVE", "version": 1})
+        _emit("catalog.product.upserted.v1", product(i))
     return _emit
 
 
 @pytest.fixture
 def recommend(client, idp):
+    from recommendation.live import get_live
+
     def _recommend(slot="home.for_you", user=None, session=None, **body):
         headers = idp.headers(user, "recommendation") if user else {}
         if session:
             headers["X-Session-Id"] = session
+        get_live().refresh()
         r = client.post("/v1/recommendations", json={"slot": slot, **body}, headers=headers)
         assert r.status_code == 200, r.text
         return r.json()

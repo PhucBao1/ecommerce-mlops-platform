@@ -395,6 +395,8 @@ services:
     profiles: [commerce]
     command: ["python", "-m", "recommendation.worker"]
     environment: *recommendation-env
+    volumes:
+      - ../../data/models/recommendation:/app/model:ro
     depends_on:
       recommendation-migrate:
         condition: service_completed_successfully

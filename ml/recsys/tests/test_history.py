@@ -75,7 +75,8 @@ def test_lift_interval_contains_estimate():
 def test_numpy_scoring_matches_torch():
     n = 30
     text = np.random.default_rng(0).normal(size=(n, 8)).astype(np.float32)
-    model = HistoryTwoTower(Items([str(i) for i in range(n)], ["t"] * n, np.arange(n) % 4, np.arange(n) % 2, text), dim=16).eval()
+    model = HistoryTwoTower(Items([str(i) for i in range(n)], ["t"] * n, np.arange(n) % 4, np.arange(n) % 2, text,
+                                   np.array(list("abcd")), np.array(list("ab"))), dim=16).eval()
     trend = np.log1p(np.arange(n, dtype=np.float32))
     history = np.full((2, HISTORY), -1)
     history[0, :3] = [4, 9, 1]

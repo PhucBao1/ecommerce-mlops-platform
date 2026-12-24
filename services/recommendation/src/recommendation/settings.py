@@ -15,6 +15,13 @@ class RecommendationSettings(BaseSettings):
     publish_events: bool = True
     experiments_dir: str = "configs/experiments"
     activity_retention_days: int = 90
+    # Chỉ worker cần: tính vector cho hàng thêm sau lúc train
+    embedding_model_dir: str = "data/models/multilingual-e5-small"
+    embedding_threads: int = 2
+    live_refresh_seconds: float = 30
+    trending_window_days: int = 30
+    # Số người mua giả định chia theo tỉ lệ Amazon; 2.000 thì món đứng đầu được cộng khoảng 7 người
+    trending_prior_buyers: float = 2000
 
 
 @lru_cache(maxsize=1)

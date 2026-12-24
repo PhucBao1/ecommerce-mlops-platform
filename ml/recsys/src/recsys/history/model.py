@@ -50,7 +50,8 @@ class HistoryTwoTower(nn.Module):
         """Đủ để service tính điểm bằng NumPy, không cần PyTorch."""
         self.eval()
         first, _, last = self.user_mlp
-        arrays = {"item_vectors": self.item_vectors(), "popularity": self.trend_weight * torch.from_numpy(trend) / self.scale.exp(),
+        weight = self.trend_weight / self.scale.exp()
+        arrays = {"item_vectors": self.item_vectors(), "popularity": weight * torch.from_numpy(trend), "popularity_weight": weight,
                   "recency": self.recency, "w1": first.weight, "b1": first.bias, "w2": last.weight, "b2": last.bias}
         return {k: v.detach().numpy().astype(np.float32) for k, v in arrays.items()}
 

@@ -106,18 +106,13 @@ def neighbours(matrix_row_scores, allowed: np.ndarray, k: int) -> tuple[np.ndarr
     return np.where(np.isfinite(value) & (value > 0), top, -1).astype(np.int32), np.nan_to_num(value, neginf=0).astype(np.float32)
 
 
-def item_tables(items: Items, scorers: Scorers, *, min_pairs: int = 5) -> dict[str, np.ndarray]:
-    """`similar`: hàng thay thế, cùng nhánh danh mục. `complement`: hay được mua cùng, khác danh mục lá."""
-    vectors, out = scorers.arrays["item_vectors"], {"similar": [], "complement": [], "complement_score": []}
+def complements(items: Items, scorers: Scorers, *, min_pairs: int = 5) -> dict[str, np.ndarray]:
+    """Hay được mua cùng, khác danh mục lá."""
+    out = {"complement": [], "complement_score": []}
     pairs = scorers.pairs.multiply(scorers.pairs >= min_pairs).tocsr()
     strong = base.item_similarity(pairs, scorers.count, shrink=20)
     for i in range(0, items.n, 1000):
         rows = np.arange(i, min(i + 1000, items.n))
-        same_branch = items.branch[rows, None] == items.branch[None]
-        likeness = items.text[rows] @ items.text.T + 0.5 * (vectors[rows] @ vectors.T)
-        likeness[np.arange(len(rows)), rows] = -np.inf
-        likeness += 0.05 * (items.leaf[rows, None] == items.leaf[None])
-        out["similar"].append(neighbours(likeness, same_branch, NEIGHBOURS)[0])
         ids, value = neighbours(strong[rows].toarray(), items.leaf[rows, None] != items.leaf[None], NEIGHBOURS)
         out["complement"].append(ids)
         out["complement_score"].append(value)
@@ -174,7 +169,7 @@ def main() -> None:
             "two_tower": evaluate(scorers.tower, data, scorers.count)}
     report = {name: summary(r) for name, r in test.items()}
     comparisons = {f"two_tower_vs_{b}": lift(test["two_tower"]["recall"], test[b]["recall"]) for b in test if b != "two_tower"}
-    tables = item_tables(items, scorers)
+    tables = complements(items, scorers)
     coverage = float(((tables["complement"] >= 0).sum(1) >= 3).mean())
     version = datetime.now(timezone.utc).strftime("%Y%m%d%H%M")
     metadata = {
@@ -187,7 +182,8 @@ def main() -> None:
 
     args.out.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(args.out / "model.npz", **scorers.arrays, **tables, trending=scorers.trending[days],
-                        leaf=items.leaf, branch=items.branch)
+                        text=items.text, leaf=items.leaf, branch=items.branch, leaf_names=items.leaf_names,
+                        branch_names=items.branch_names)
     (args.out / "items.json").write_text(json.dumps(items.ids))
     (args.out / "metadata.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n")
 
