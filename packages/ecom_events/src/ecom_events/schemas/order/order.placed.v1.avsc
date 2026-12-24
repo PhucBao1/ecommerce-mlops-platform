@@ -1,0 +1,84 @@
+{
+  "type": "record",
+  "name": "OrderPlacedPayload",
+  "namespace": "ecom.events.order",
+  "doc": "order.order.placed.v1 — khách đã đặt, chưa giữ hàng/thanh toán xong. Không chứa địa chỉ, tên, SĐT.",
+  "fields": [
+    {
+      "name": "order_id",
+      "type": "string"
+    },
+    {
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "name": "total_cents",
+      "type": "long"
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "default": "USD"
+    },
+    {
+      "name": "payment_method",
+      "type": "string",
+      "doc": "simulated | cod"
+    },
+    {
+      "name": "reason",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "OUT_OF_STOCK | PAYMENT_FAILED | EXPIRED | USER_CANCELLED"
+    },
+    {
+      "name": "items",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "OrderItem",
+          "namespace": "ecom.events.order",
+          "fields": [
+            {
+              "name": "variant_id",
+              "type": "string"
+            },
+            {
+              "name": "product_id",
+              "type": "string"
+            },
+            {
+              "name": "category_id",
+              "type": [
+                "null",
+                "string"
+              ],
+              "default": null
+            },
+            {
+              "name": "seller_id",
+              "type": [
+                "null",
+                "string"
+              ],
+              "default": null
+            },
+            {
+              "name": "quantity",
+              "type": "int"
+            },
+            {
+              "name": "unit_price_cents",
+              "type": "long"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

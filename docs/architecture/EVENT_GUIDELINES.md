@@ -51,7 +51,7 @@
 | `catalog.product.upserted.v1` | catalog | search (index), recsys, agent RAG | 1 |
 | `search.query.served.v1` | search | Iceberg (đánh giá search, interleaving) | 1 |
 | `order.order.placed.v1` / `.confirmed.v1` / `.cancelled.v1` / `.rejected.v1` | cart-order | notification, Iceberg, fraud | 1 |
-| `order.order.shipped.v1` / `.delivered.v1` | cart-order | notification, review (mở quyền đánh giá) | 2 |
+| `order.order.shipped.v1` / `.delivered.v1` | cart-order | notification, review (mở quyền đánh giá) | 1 |
 | `inventory.stock.reserved.v1` / `.released.v1` / `.committed.v1` | cart-order | Iceberg, forecast, search (`in_stock`), recsys (lọc hết hàng) | 1 |
 | `payment.payment.succeeded.v1` / `.failed.v1` | payment-sim | cart-order (saga), Iceberg | 1 |
 | `review.review.submitted.v1` | review | fraud (lát 4), catalog (điểm sao); nlp (sentiment) **tới hết lát 3** | 1 |
@@ -62,7 +62,7 @@
 | `agent.action.proposed.v1` / `.approved.v1` / `.rejected.v1` / `.executed.v1` | agent | Iceberg, notification (`proposed` mang cờ `user_connected`) | 2 |
 | `agent.feedback.given.v1` | agent | Iceberg, recsys | 2 |
 
-| `inventory.stock.adjusted.v1` | cart-order | search (`in_stock`), forecast, Iceberg | 3 |
+| `inventory.stock.adjusted.v1` | cart-order | search (`in_stock`), forecast, Iceberg | 1 |
 | `promotion.coupon.granted.v1` / `.redeemed.v1` | cart-order | Iceberg (dữ liệu uplift), experiment | 3 |
 | `fraud.risk.flagged.v1` | fraud | review (hàng đợi kiểm duyệt), ops | 4 |
 

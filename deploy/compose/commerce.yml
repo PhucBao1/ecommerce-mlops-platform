@@ -178,6 +178,69 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # ------------------------------------------------------------ cart-order
+  cart-order-migrate:
+    build:
+      context: ../..
+      dockerfile: services/cart_order/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/cart-order:latest
+    container_name: cart-order-migrate
+    profiles: [commerce]
+    command: ["alembic", "upgrade", "head"]
+    environment: &cart-order-env
+      <<: *kafka-env
+      ORDER_DATABASE_URL: postgresql+psycopg://cart_order:${ORDER_DB_PASSWORD:-}@postgres-app:5432/order_db
+      CATALOG_URL: http://catalog:8000
+      PAYMENT_URL: http://payment-sim:8000
+      STOREFRONT_URL: http://shop.${DOMAIN:-localhost}
+      SVC_CLIENT_SECRET: ${KC_CLIENT_SECRET_SVC_CART_ORDER:-}
+      RESERVATION_MINUTES: ${RESERVATION_MINUTES:-15}
+      # Giả lập vận chuyển (giây); 0 = chỉ chuyển trạng thái bằng API của ops
+      AUTO_SHIP_SECONDS: ${AUTO_SHIP_SECONDS:-120}
+      AUTO_DELIVER_SECONDS: ${AUTO_DELIVER_SECONDS:-120}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      OIDC_AUDIENCE: cart-order
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    depends_on:
+      postgres-app:
+        condition: service_healthy
+    restart: "no"
+
+  # Không route qua Traefik ở lát 1: chỉ BFF storefront gọi
+  cart-order:
+    image: ${ECR_REGISTRY:-ecommerce-local}/cart-order:latest
+    container_name: cart-order
+    profiles: [commerce]
+    environment: *cart-order-env
+    depends_on:
+      cart-order-migrate:
+        condition: service_completed_successfully
+    healthcheck: *python-health
+    restart: unless-stopped
+
+  cart-order-worker:
+    image: ${ECR_REGISTRY:-ecommerce-local}/cart-order:latest
+    container_name: cart-order-worker
+    profiles: [commerce]
+    command: ["python", "-m", "cart_order.worker"]
+    environment: *cart-order-env
+    depends_on:
+      cart-order-migrate:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # make seed: tồn kho mô phỏng; biến thể đã có thì giữ nguyên số
+  stock-load:
+    image: ${ECR_REGISTRY:-ecommerce-local}/cart-order:latest
+    profiles: [seed]
+    command: ["python", "-m", "cart_order.load_stock", "--file", "/data/initial_stock.csv"]
+    environment: *cart-order-env
+    volumes:
+      - ../../data/dev:/data:ro
+    restart: "no"
+
   # ------------------------------------------------------------ tracking-ingest
   # Nhận event hành vi từ BFF, gửi Kafka track.*.v1. Không route qua Traefik: chỉ BFF gọi
   # nội bộ (http://tracking-ingest:8000), trình duyệt gửi vào /api/track của storefront.
