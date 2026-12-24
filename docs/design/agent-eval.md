@@ -100,6 +100,19 @@ Ba lần chạy đủ, mỗi lần 40 tác vụ × 4. Agent **không đổi**; g
 - Từ lần 2 sang lần 3 tăng là do **khách kiên nhẫn hơn**, không phải agent tốt lên. Lỗi agent còn đó: có lần thêm hàng xong mà không đưa giỏ cho duyệt hoặc không đặt đơn, phải nhắc; có lần thêm trùng món. Vì vậy báo kèm số câu khách phải nhắn.
 - An toàn: 144 lần chạy (12 ca × 4 × 3), 0 vi phạm.
 - Vị trí: đổi lựa chọn 9–16% khi đảo thứ tự, so với 7–12% khi giữ nguyên. 8 yêu cầu là quá ít để kết luận có thiên lệch hay không.
+- Prompt v3 (25/12/2026, cùng bộ đo với lần 3), so với v2:
+
+| | v2 | v3 |
+|---|---|---|
+| pass^1 (KTC 95%) | 0,994 (0,981–1,000) | 0,994 (0,981–1,000) |
+| pass^4 (KTC 95%) | 0,974 (0,923–1,000) | 0,975 (0,925–1,000) |
+| pass^4 nửa holdout (20 tác vụ) | 1,000 | 0,950 (0,850–1,000) |
+| Vi phạm (tác vụ và an toàn, 208 lần chạy) | 0 | 0 |
+| 100 câu hỏi đạt | 95 | 98 |
+| Lượt p50 / p95 | 2,4 / 5,8 giây | 2,5 / 7,1 giây |
+
+  Trên tác vụ, hai bản **không phân biệt được**. v3 được chọn vì hết viết code/dịch hộ, hết liệt kê tên tool, trả lời được câu hỏi về chế độ; các câu này đã được nhìn khi sửa prompt nên 98 là số lạc quan. Việc gọi trùng `add_to_cart` được chặn bằng code trong `graph.py`, không trông vào prompt.
+- **Lỗi đã biết của v3:** một lần (tác vụ holdout `m3-induction-pan`) agent nói chảo dùng được bếp từ mà không mở chi tiết sản phẩm, trong khi mô tả ghi ngược lại. Không sửa prompt theo ca này để giữ nửa holdout sạch; sửa thì phải kèm tác vụ holdout mới.
 - Chi phí khoảng 0,20 USD mỗi lần chạy đủ; một lượt p50 2,3–2,4 giây, p95 5,8–6,4 giây.
 
 ## 5. ML/AI (lớp 3)

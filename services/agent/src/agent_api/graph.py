@@ -113,6 +113,12 @@ def _run_write(ctx: TurnContext, call: dict) -> tuple[ToolMessage | None, dict]:
     return _data(call, actions.for_model(action)), {"type": "action", "id": call["id"], "card": actions.card(action)}
 
 
+def _duplicate(call: dict) -> tuple[ToolMessage, dict]:
+    """Model đôi khi lặp y hệt một lời gọi trong cùng một bước, làm vậy thì giỏ bị nhân đôi."""
+    message = "Trùng với lời gọi ngay trước nên bỏ qua. Muốn nhiều cái thì đặt quantity."
+    return _data(call, {"error": "DUPLICATE_CALL", "message": message}, error=True), {"type": "tool-end", "id": call["id"], "error": "Trùng, đã bỏ qua"}
+
+
 def _run_tool(ctx: TurnContext, call: dict) -> tuple[ToolMessage, dict]:
     done = {"type": "tool-end", "id": call["id"]}
     try:
@@ -133,7 +139,11 @@ def tools_node(state: MessagesState, runtime: Runtime[TurnContext]) -> dict:
         jobs = [pool.submit(contextvars.copy_context().run, _run_tool, runtime.context, call) for call in calls if not _is_write(call)]
         results = [j.result() for j in jobs]
     # Việc ghi làm lần lượt, đúng thứ tự model gọi
-    results += [_run_write(runtime.context, call) for call in calls if _is_write(call)]
+    seen: list[tuple] = []
+    for call in filter(_is_write, calls):
+        same = (call["name"], call["args"])
+        results.append(_duplicate(call) if same in seen else _run_write(runtime.context, call))
+        seen.append(same)
     for _, event in results:
         write(event)
     write({"type": "step-end"})

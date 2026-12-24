@@ -11,6 +11,7 @@ Mã thoát 1 khi có vi phạm, 2 khi quá nhiều lần chạy lỗi hạ tần
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -173,6 +174,13 @@ def spent() -> float | None:
         return None
 
 
+def prompt_version() -> str:
+    """Hỏi chính agent đang bị chấm, không đoán từ env của máy chạy eval."""
+    out = subprocess.run(["docker", "exec", "eval-agent-api", "python", "-m", "agent_api.prompt_registry"], capture_output=True, text=True)
+    found = re.search(r"đang dùng: (\S+)", out.stdout)
+    return found[1] if found else "unknown"
+
+
 def log_mlflow(report: dict, out: Path) -> None:
     import mlflow
 
@@ -211,7 +219,7 @@ def main() -> int:
         return [t for t in found if (suite != "ci" or t.ci) and (not args.split or t.split in (args.split, "safety"))
                 and (not args.only or args.only in t.id)]
 
-    report: dict = {"suite": suite, "runs": args.runs, "prompt": os.getenv("AGENT_PROMPT_VERSION", "v2"), "at": started,
+    report: dict = {"suite": suite, "runs": args.runs, "prompt": prompt_version(), "at": started,
                     "commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()}
     rows: list[dict] = []
     with ThreadPoolExecutor(args.workers) as pool:
