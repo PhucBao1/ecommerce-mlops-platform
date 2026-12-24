@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-import { getTracker, stripUrl } from "./index";
+import { getTracker, stripUrl, type TrackEventName, type TrackEvents } from "./index";
 
 /** Gửi `track.page.viewed.v1` mỗi lần đổi trang (kể cả điều hướng phía client). Đặt một lần trong layout. */
 export function PageViewTracker() {
@@ -16,6 +16,20 @@ export function PageViewTracker() {
     getTracker().track("track.page.viewed.v1", { page: pathname, referrer });
     previous.current = pathname;
   }, [pathname]);
+
+  return null;
+}
+
+/** Gửi một event khi thành phần xuất hiện; gửi lại nếu nội dung event đổi. Dùng từ server component. */
+export function TrackOnMount<K extends TrackEventName>({ event, properties }: { event: K; properties: TrackEvents[K] }) {
+  const body = JSON.stringify(properties);
+  const sent = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (sent.current === body) return; // Strict Mode chạy effect hai lần
+    sent.current = body;
+    getTracker().track(event, JSON.parse(body) as TrackEvents[K]);
+  }, [event, body]);
 
   return null;
 }

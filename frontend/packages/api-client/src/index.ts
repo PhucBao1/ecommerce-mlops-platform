@@ -4,6 +4,7 @@
  */
 import createClient from "openapi-fetch";
 
+import type { components as CatalogComponents, paths as CatalogPaths } from "./generated/catalog";
 import type { components, paths as IdentityPaths } from "./generated/identity";
 import type { components as TrackingComponents, paths as TrackingPaths } from "./generated/tracking-ingest";
 
@@ -27,5 +28,17 @@ export function trackingClient(baseUrl: string, accessToken: string | null) {
     baseUrl,
     headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
     cache: "no-store",
+  });
+}
+
+export type ProductSummary = CatalogComponents["schemas"]["ProductSummary"];
+export type ProductDetail = CatalogComponents["schemas"]["ProductDetail"];
+export type CategoryNode = CatalogComponents["schemas"]["CategoryNode"];
+
+/** Catalog là dữ liệu công khai: không cần token, cache phía server `revalidate` giây. */
+export function catalogClient(baseUrl: string, revalidate = 60) {
+  return createClient<CatalogPaths>({
+    baseUrl,
+    fetch: (request: Request) => fetch(request, { next: { revalidate } } as RequestInit),
   });
 }

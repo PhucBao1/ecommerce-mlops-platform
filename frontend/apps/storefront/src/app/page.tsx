@@ -1,33 +1,48 @@
-import { getSession } from "@ecom/auth";
-import { SignUpButton } from "@ecom/auth/client";
-import { buttonClass } from "@ecom/ui";
+import Link from "next/link";
+
 import { AgentPanel } from "@ecom/ui/agent-panel";
 
-import { APP } from "@/auth";
+import { ProductList } from "@/components/product-list";
+import { categoryName, getCategories, getCategoryProducts } from "@/lib/catalog";
 
 export default async function HomePage() {
-  const session = await getSession(APP);
-  const signedIn = !!session && !session.error;
+  const categories = await getCategories(1);
+  const roots = categories.filter((c) => c.level === 0);
+  const shelves = await Promise.all(
+    roots.map(async (root) => ({ root, products: await getCategoryProducts(root.id, { pageSize: 10 }) })),
+  );
   return (
-    <main className="mx-auto grid max-w-6xl gap-8 px-4 py-10 lg:grid-cols-[1fr_380px]">
-      <section>
-        <h1 className="text-3xl font-semibold">
-          {signedIn ? `Chào ${session.user?.name ?? "bạn"}` : "Chào mừng tới Ecom Shop"}
-        </h1>
-        <p className="mt-3 max-w-prose text-muted">
-          Danh mục sản phẩm, giỏ hàng và thanh toán sẽ có ở lát 1. Bây giờ bạn có thể đăng nhập, xem hồ sơ và
-          thử trợ lý mua sắm.
-        </p>
-        <div className="mt-6 flex gap-3">
-          {signedIn ? (
-            <a href="/account" className={buttonClass.primary}>
-              Hồ sơ của tôi
-            </a>
-          ) : (
-            <SignUpButton callbackUrl="/account" className={buttonClass.primary} />
-          )}
-        </div>
+    <main className="mx-auto max-w-6xl space-y-10 px-4 py-6">
+      <section aria-label="Danh mục" className="rounded-ui bg-surface p-5">
+        <h1 className="text-2xl font-semibold">Bạn đang tìm gì hôm nay?</h1>
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {categories
+            .filter((c) => c.level === 1)
+            .sort((a, b) => b.product_count - a.product_count)
+            .slice(0, 14)
+            .map((c) => (
+              <li key={c.id}>
+                <Link href={`/c/${c.id}`} className="inline-block rounded-full border border-border bg-bg px-3 py-1 text-sm hover:border-accent hover:text-accent">
+                  {categoryName(c)}
+                </Link>
+              </li>
+            ))}
+        </ul>
       </section>
+      {shelves.length === 0 ? <p className="text-muted">Chưa có sản phẩm nào. Nạp dữ liệu bằng `make seed`.</p> : null}
+      {shelves.map(({ root, products }) => (
+        <section key={root.id} aria-labelledby={`shelf-${root.id}`}>
+          <div className="mb-3 flex items-baseline justify-between gap-4">
+            <h2 id={`shelf-${root.id}`} className="text-lg font-semibold">
+              {categoryName(root)}
+            </h2>
+            <Link href={`/c/${root.id}`} className="shrink-0 text-sm text-accent hover:underline">
+              Xem tất cả {root.product_count.toLocaleString("vi-VN")}
+            </Link>
+          </div>
+          <ProductList items={products?.items ?? []} source="browse" />
+        </section>
+      ))}
       <AgentPanel />
     </main>
   );

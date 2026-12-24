@@ -1,0 +1,10 @@
+{
+  "type": "record",
+  "name": "ProductViewedPayload",
+  "namespace": "ecom.events.track",
+  "doc": "track.product.viewed.v1 — xem trang sản phẩm (TRACKING_PLAN)",
+  "fields": [
+    {"name": "product_id", "type": "string"},
+    {"name": "source", "type": "string", "doc": "search | reco | browse | agent | direct"}
+  ]
+}
