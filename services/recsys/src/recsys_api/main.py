@@ -1,5 +1,4 @@
 import asyncio
-import hashlib
 import logging
 import os
 import time
@@ -16,6 +15,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 from pydantic import BaseModel, Field
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from ecom_common.experiments import choose, load_experiments
 from ecom_common.logging import setup_json_logging
 from ecom_common.redis_client import get_async_redis
 from ecom_common.tracing import setup_tracing, shutdown_tracing
@@ -216,10 +216,14 @@ async def auth_and_rate_limit(request: Request, call_next):
 # =========================================================
 
 
-def _get_experiment_group(customer_id: str) -> str:
-    """Deterministic hash-based A/B split: ~10% experiment, ~90% control."""
-    hash_val = int(hashlib.md5(customer_id.encode()).hexdigest(), 16)
-    return "experiment" if (hash_val % 100) < 10 else "control"
+EXPERIMENT_ID = "recsys-diversity-v1"
+EXPERIMENTS = load_experiments(os.getenv("EXPERIMENTS_DIR", "configs/experiments"))
+
+
+def _get_experiment(customer_id: str) -> tuple[str, int]:
+    """(biến thể, diversity_limit) theo configs/experiments; thí nghiệm dừng thì dùng mặc định."""
+    choice = choose(EXPERIMENTS, EXPERIMENT_ID, {"user_id": customer_id})
+    return (choice.variant, choice.params["diversity_limit"]) if choice else ("control", 5)
 
 
 # =========================================================
@@ -279,8 +283,7 @@ async def get_recommendations(
         }
 
     # ─── A/B group ───────────────────────────────────────
-    experiment_group = _get_experiment_group(customer_id)
-    diversity_limit = 4 if experiment_group == "experiment" else 5
+    experiment_group, diversity_limit = _get_experiment(customer_id)
 
     # ─── Feast online features (retry + fallback to defaults) ───
     # run_in_executor: fs.get_online_features() là call SYNC của Feast SDK

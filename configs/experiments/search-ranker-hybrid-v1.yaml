@@ -1,0 +1,18 @@
+id: search-ranker-hybrid-v1
+hypothesis: Hybrid RRF tăng tỉ lệ tìm kiếm thành công so với chỉ từ khóa
+status: running
+unit: anonymous_id
+salt: "cad02a1b3ffd7f7a"
+allocation: {control: 50, treatment: 50}
+traffic_pct: 100
+surfaces: [storefront.search]
+params:
+  control: {ranker: keyword-v1}
+  treatment: {ranker: hybrid-v1}
+metrics:
+  primary: search_success_rate
+  secondary: [zero_result_rate, search_ctr_at_10]
+  guardrails: {order_conversion: -1%, search_latency_ms: +20%}
+decision_rule: ship nếu primary tăng có ý nghĩa và không guardrail nào xấu đi quá ngưỡng
+start: 2026-12-24
+min_duration_days: 14

@@ -102,3 +102,36 @@ def test_repo_experiment_configs_are_valid():
     load_experiments(directory)
     # File mẫu cũng phải đúng khung để chép ra dùng được
     Experiment.model_validate(yaml.safe_load((directory / "_example.yaml").read_text()))
+
+
+def test_anonymous_unit_params_and_stop(tmp_path):
+    from ecom_common.experiments import choose
+
+    text = """
+id: e1
+salt: "0123456789abcdef"
+unit: anonymous_id
+allocation: {control: 50, treatment: 50}
+params: {control: {k: 1}, treatment: {k: 2}}
+"""
+    (tmp_path / "e1.yaml").write_text(text)
+    exps = load_experiments(tmp_path)
+    choice = choose(exps, "e1", {"anonymous_id": "v1", "user_id": "u1"})
+    assert choice.unit_id == "v1" and choice.params == {"k": 1 if choice.variant == "control" else 2}
+    assert choose(exps, "e1", {"anonymous_id": None, "user_id": "u1"}) is None  # không có cookie: ngoài thí nghiệm
+    (tmp_path / "e1.yaml").write_text(text + "status: stopped\n")
+    assert load_experiments(tmp_path) == [] and len(load_experiments(tmp_path, include_stopped=True)) == 1
+
+
+def test_running_experiment_cannot_change():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    from tools.check_experiments import violations
+
+    old = {"a.yaml": {"id": "a", "salt": "s", "allocation": {"c": 50, "t": 50}}}
+    assert violations(old, {"a.yaml": {**old["a.yaml"], "status": "stopped"}}) == []
+    assert violations(old, {"a.yaml": {**old["a.yaml"], "allocation": {"c": 90, "t": 10}}}) == ["a.yaml: đổi `allocation`"]
+    assert len(violations(old, {})) == 1
+    assert len(violations({"a.yaml": {"id": "a", "status": "stopped"}}, {"a.yaml": {"id": "a"}})) == 1

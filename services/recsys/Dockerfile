@@ -36,6 +36,7 @@ COPY artifacts/recsys_models /app/artifacts/recsys_models
 COPY services/recsys/src /app/src
 COPY ml/recsys/src /app/src
 COPY ml/feature_store/feature_repo /app/ml/feature_store/feature_repo
+COPY configs/experiments /app/configs/experiments
 ENV PYTHONPATH=/app/src
 
 

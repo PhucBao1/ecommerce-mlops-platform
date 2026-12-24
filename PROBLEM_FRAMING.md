@@ -65,7 +65,7 @@ BT1 → `services/recsys_api` + `ml/recsys` · BT2 → `services/stream_*` + `ml
 ### What — Định nghĩa thành công
 | Loại | Metric | Ghi chú |
 |---|---|---|
-| Business (online, mô phỏng) | CTR, add-to-cart rate, doanh thu/phiên | Repo có `gold_ab_test_results` + `ab_significance.py` → điền số từ đây |
+| Business (online, mô phỏng) | CTR, add-to-cart rate, doanh thu/phiên | Job `experiment_results.py` ghi `gold.experiment_results` → điền số từ đây |
 | Offline | Recall@K, NDCG@K, HitRate@K, coverage, diversity | **Phải so với baseline** (mục dưới) |
 | Hệ thống | p95 latency `/recommend`, throughput | Có sẵn báo cáo loadtest |
 

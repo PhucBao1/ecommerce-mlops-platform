@@ -20,6 +20,7 @@ COPY services/search/alembic.ini /app/alembic.ini
 COPY services/search/migrations /app/migrations
 
 COPY configs/search /app/configs/search
+COPY configs/experiments /app/configs/experiments
 
 # Model embedding (MIT), ghim theo commit và sha256; không phụ thuộc mạng lúc chạy.
 # mkdir trước: ADD --chmod=644 tự tạo thư mục thì thư mục cũng 644, user app không vào được

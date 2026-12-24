@@ -165,15 +165,3 @@ models:
       - name: rfm_total
         tests:
           - not_null
-
-  - name: gold_ab_test_results
-    description: "A/B experiment CTR and purchase rate aggregated by group and date."
-    columns:
-      - name: experiment_group
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['experiment', 'control']
-      - name: date
-        tests:
-          - not_null

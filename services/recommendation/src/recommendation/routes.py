@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from recommendation import events
 from recommendation.db import db
 from recommendation.engine import Engine, get_engine
+from recommendation.experiment import home_variant
 from recommendation.models import Activity, Item, Stock
 from recommendation.schemas import RecommendationRequest, Recommendations, RecommendedProduct
 
@@ -21,7 +22,6 @@ SERVED = Counter("recommendations_served_total", "Lượt trả gợi ý", ["slo
 EMPTY = Counter("recommendations_empty_total", "Lượt không có gì để gợi ý", ["slot"])
 
 MAX_HISTORY = 20
-MAX_PER_CATEGORY = 4       # trang chủ: không để một danh mục chiếm hết
 CANDIDATES = 300
 TITLE_LENGTH = 45
 
@@ -54,7 +54,7 @@ def _titles(session: Session, engine: Engine, items: Iterable[int]) -> dict[int,
 Pick = tuple[int, float, str]
 
 
-def _home(session: Session, engine: Engine, subjects: list[str], k: int) -> tuple[str, list[Pick]]:
+def _home(session: Session, engine: Engine, subjects: list[str], k: int, max_per_category: int) -> tuple[str, list[Pick]]:
     rows = session.scalars(select(Activity).where(Activity.subject.in_(subjects))
                            .order_by(Activity.last_at.desc()).limit(200)).all() if subjects else []
     disliked = {a.product_id for a in rows if a.disliked}
@@ -69,7 +69,7 @@ def _home(session: Session, engine: Engine, subjects: list[str], k: int) -> tupl
     titles = _titles(session, engine, history)
     leaf, used, picks = engine.arrays["leaf"], {}, []
     for i, score in zip(ranked.tolist(), scores.tolist()):
-        if engine.ids[i] in skip or engine.ids[i] not in sellable or used.get(leaf[i], 0) >= MAX_PER_CATEGORY:
+        if engine.ids[i] in skip or engine.ids[i] not in sellable or used.get(leaf[i], 0) >= max_per_category:
             continue
         used[leaf[i]] = used.get(leaf[i], 0) + 1
         source = engine.related(i, history)
@@ -104,14 +104,18 @@ def _complements(session: Session, engine: Engine, cart: list[str], k: int) -> l
 @router.post("/recommendations", response_model=Recommendations)
 def recommend(body: RecommendationRequest, background: BackgroundTasks,
               x_session_id: Annotated[str | None, Header(max_length=64)] = None,
+              x_visitor_id: Annotated[str | None, Header(max_length=64)] = None,
               principal: Principal | None = Depends(optional_principal), session: Session = Depends(db.session),
               engine: Engine = Depends(get_engine)):
     """Danh tính lấy từ token; khách thì theo `X-Session-Id` (cookie phiên, BFF chuyển vào)."""
     user_id = principal.user_id if principal and principal.actor.type != "service" else None
+    variant = None
     if body.slot == "home.for_you":
+        max_per_category, variant = home_variant(x_visitor_id)
         # Cả hai: những gì xem trước khi đăng nhập trong cùng phiên vẫn được tính
         subjects = [s for s in (user_id and f"u:{user_id}", x_session_id and f"s:{x_session_id}") if s]
-        strategy, picks = _home(session, engine, subjects if body.personalize else [], body.top_k)
+        strategy, picks = _home(session, engine, subjects if body.personalize else [], body.top_k,
+                                max_per_category)
     elif body.slot == "pdp.similar":
         strategy, picks = "similar", _similar(session, engine, body.product_id, body.top_k)
     else:
@@ -122,5 +126,6 @@ def recommend(body: RecommendationRequest, background: BackgroundTasks,
     response = Recommendations(
         recommendation_id=f"rec_{uuid.uuid4().hex}", slot=body.slot, strategy=strategy, model_version=engine.version,
         items=[RecommendedProduct(product_id=engine.ids[i], score=round(s, 6), reason=r) for i, s, r in picks])
-    background.add_task(events.served, response=response.model_dump(), user_id=user_id, session_id=x_session_id)
+    background.add_task(events.served, response=response.model_dump(), user_id=user_id, session_id=x_session_id,
+                        anonymous_id=x_visitor_id, choice=variant if picks else None)
     return response

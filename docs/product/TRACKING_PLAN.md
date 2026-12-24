@@ -6,7 +6,7 @@
 ## Quy tắc
 - Tên: `track.<object>.<action>.v1`, động từ quá khứ. Mọi event mang envelope đầy đủ, `session_id` bắt buộc.
 - Không gửi dữ liệu cá nhân trực tiếp (email, SĐT, địa chỉ) trong event tracking.
-- Event có `surface` (`storefront|seller|ops`), `page`, `anonymous_id` (cookie dài hạn) và `simulated` (true khi do simulator REES46 sinh).
+- Envelope mang `anonymous_id` (cookie dài hạn) và `simulated` (true khi do simulator REES46 sinh). Thêm `surface` (`storefront|seller|ops`) khi seller và ops bắt đầu gửi event.
 - Thêm/đổi event: sửa file này trước, rồi schema, rồi code.
 
 ## Danh mục event

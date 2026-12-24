@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "ExposureLoggedPayload",
+  "namespace": "ecom.events.experiment",
+  "doc": "experiment.exposure.logged.v1 — biến thể vừa quyết định thứ một đơn vị nhìn thấy (tracking-and-experiment 4.3)",
+  "fields": [
+    {"name": "experiment_id", "type": "string"},
+    {"name": "variant", "type": "string"},
+    {"name": "unit", "type": "string", "doc": "user_id | session_id | anonymous_id"},
+    {"name": "unit_id", "type": "string"},
+    {"name": "surface", "type": "string", "doc": "ví dụ storefront.search"}
+  ]
+}

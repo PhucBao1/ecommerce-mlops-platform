@@ -1,0 +1,15 @@
+# Thí nghiệm của service recsys cũ (thay cách chia md5); hết khi gỡ recsys ở cuối lát 2.
+# recsys chưa phát event theo envelope nên không có exposure, không nằm trong báo cáo.
+id: recsys-diversity-v1
+hypothesis: Tối đa 4 sản phẩm mỗi danh mục (thay vì 5) làm gợi ý được bấm nhiều hơn
+status: running
+unit: user_id
+salt: "35321f0b3ab39f32"
+allocation: {control: 90, treatment: 10}
+traffic_pct: 100
+surfaces: [recsys.recommend]
+params:
+  control: {diversity_limit: 5}
+  treatment: {diversity_limit: 4}
+start: 2026-12-24
+min_duration_days: 14

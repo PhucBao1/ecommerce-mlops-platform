@@ -139,7 +139,7 @@ with DAG(
         dbt_run_mart_staging = DockerOperator(
             task_id="dbt_run_mart_staging",
             image=DBT_IMAGE,
-            command="dbt run --select tag:mart_stg --exclude gold_ab_test_results --target prod_airflow",
+            command="dbt run --select tag:mart_stg --target prod_airflow",
             working_dir=dbt_project_dir,
             **docker_common_args,
         )
@@ -155,7 +155,7 @@ with DAG(
         dbt_test = DockerOperator(
             task_id="dbt_test",
             image=DBT_IMAGE,
-            command="dbt test --exclude gold_ab_test_results source:lakehouse_silver.prediction_events --target prod_airflow",
+            command="dbt test --exclude source:lakehouse_silver.prediction_events --target prod_airflow",
             working_dir=dbt_project_dir,
             **docker_common_args,
         )

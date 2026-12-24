@@ -6,6 +6,10 @@ requires-python = "==3.10.*"
 # Pin chuyển nguyên từ requirements.txt cũ (REFACTOR_PLAN GĐ4); uv.lock khóa phần còn lại.
 dependencies = [
     "great_expectations==1.16.1",
+    # land_events: giải mã Avro theo schema trong repo
+    "ecom-events",
+    "pyyaml>=6.0",
+    "scipy>=1.11",
     "pandas>=2.0.3",
     "pyarrow>=12.0.0",
     "s3fs>=2023.11.0",
@@ -21,8 +25,6 @@ dependencies = [
 dev = [
     "pytest==8.3.4",
     "pyspark==3.4.4",
-    "mlflow>=2.12",
-    "scipy>=1.11",
 ]
 
 [tool.uv]

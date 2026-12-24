@@ -116,7 +116,7 @@ Iceberg (ACID, time travel, schema evolution).
 
 **3. Silver → Gold (dbt).** Star schema with `dim_product`, `dim_customer`,
 `dim_brand`, `dim_seller`, `dim_date` around `fact_review` and
-`fact_product_snapshot_daily`, plus `gold_ab_test_results`, `gold_brand_health_daily`,
+`fact_product_snapshot_daily`, plus `gold.experiment_results`, `gold_brand_health_daily`,
 `gold_rfm_segments`, and SCD Type 2 snapshots.
 
 ![Gold layer data model](docs/image/Data_modeling.jpg)

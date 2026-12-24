@@ -27,10 +27,13 @@ export type TrackBatch = TrackingComponents["schemas"]["TrackBatch"];
 export type TrackResult = TrackingComponents["schemas"]["TrackResult"];
 
 /** tracking-ingest nhận cả khách chưa đăng nhập: không có token thì không gửi Authorization. */
-export function trackingClient(baseUrl: string, accessToken: string | null) {
+export function trackingClient(baseUrl: string, accessToken: string | null, visitorId?: string) {
   return createClient<TrackingPaths>({
     baseUrl,
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    headers: {
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(visitorId ? { "X-Visitor-Id": visitorId } : {}),
+    },
     cache: "no-store",
   });
 }
@@ -50,11 +53,14 @@ export function catalogClient(baseUrl: string, revalidate = 60) {
 export type SearchResponse = SearchComponents["schemas"]["SearchResponse"];
 export type SearchItem = SearchComponents["schemas"]["SearchItem"];
 
-/** Tìm kiếm công khai. `sessionId` để nối event kết quả với hành vi trong phiên. */
-export function searchClient(baseUrl: string, sessionId?: string) {
+/** Tìm kiếm công khai. `sessionId` để nối event với hành vi trong phiên, `visitorId` để chia nhóm thí nghiệm. */
+export function searchClient(baseUrl: string, sessionId?: string, visitorId?: string) {
   return createClient<SearchPaths>({
     baseUrl,
-    headers: sessionId ? { "X-Session-Id": sessionId } : {},
+    headers: {
+      ...(sessionId ? { "X-Session-Id": sessionId } : {}),
+      ...(visitorId ? { "X-Visitor-Id": visitorId } : {}),
+    },
     cache: "no-store",
   });
 }
@@ -109,12 +115,13 @@ export type RecommendationRequest = RecoComponents["schemas"]["RecommendationReq
 export type Recommendations = RecoComponents["schemas"]["Recommendations"];
 
 /** Khách chưa đăng nhập: gợi ý theo hành vi của `sessionId`. */
-export function recommendationClient(baseUrl: string, accessToken: string | null, sessionId?: string) {
+export function recommendationClient(baseUrl: string, accessToken: string | null, sessionId?: string, visitorId?: string) {
   return createClient<RecoPaths>({
     baseUrl,
     headers: {
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...(sessionId ? { "X-Session-Id": sessionId } : {}),
+      ...(visitorId ? { "X-Visitor-Id": visitorId } : {}),
     },
     cache: "no-store",
   });

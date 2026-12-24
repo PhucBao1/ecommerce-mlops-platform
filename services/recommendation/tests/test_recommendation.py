@@ -97,6 +97,19 @@ def test_served_event_has_no_guessing(emit, recommend, sent):
     assert event.payload["product_ids"] == ids(r)
 
 
+def test_home_diversity_experiment(emit, client, sent):
+    """US-1.13: giới hạn mỗi danh mục theo biến thể; model test có 3 sản phẩm mỗi danh mục."""
+    widest = {}
+    for i in range(12):
+        sent.clear()
+        r = client.post("/v1/recommendations", json={"slot": "home.for_you", "top_k": 12}, headers={"X-Visitor-Id": f"v-{i}"})
+        served, exposure = sent
+        leaves = [int(p.removeprefix("prd_")) // 3 for p in ids(r.json())]
+        widest[exposure.payload["variant"]] = max(leaves.count(x) for x in leaves)
+        assert served.anonymous_id == f"v-{i}" and served.experiment_assignments == exposure.experiment_assignments
+    assert widest == {"control": 3, "treatment": 2}
+
+
 @pytest.mark.parametrize("body", [
     {"slot": "home.for_you", "user_id": "u2"}, {"slot": "home.for_you", "customer_id": "u2"},
     {"slot": "pdp.similar"}, {"slot": "cart.complements"}, {"slot": "x"}, {"slot": "home.for_you", "top_k": 31}])

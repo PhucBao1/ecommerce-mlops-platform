@@ -111,4 +111,18 @@ def create_spark_session():
     return spark
 
 
-# .config("spark.sql.catalog.lakehouse.catalog-impl", "org.apache.iceberg.jdbc.JdbcCatalog") \
+
+def create_local_session(app: str, warehouse: str) -> SparkSession:
+    """Catalog `lakehouse` trên thư mục local, cùng tên bảng với bản S3/JDBC (ADR-0016).
+
+    Bộ nhớ và jar (iceberg-spark-runtime) truyền qua spark-submit.
+    """
+    return (
+        SparkSession.builder.appName(app)
+        .config("spark.sql.extensions", "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions")
+        .config("spark.sql.catalog.lakehouse", "org.apache.iceberg.spark.SparkCatalog")
+        .config("spark.sql.catalog.lakehouse.type", "hadoop")
+        .config("spark.sql.catalog.lakehouse.warehouse", os.path.abspath(warehouse))
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
