@@ -18,7 +18,7 @@ TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
 CHECK_PROFILES := "" "ai" "data local-db" "obs" "commerce" "frontend" "commerce frontend obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster commerce frontend"
 
-.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample seed e2e compose-check traefik-users
+.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation seed e2e compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -62,6 +62,19 @@ idp-sync:  ## đưa client trong realm-ecom.json vào Keycloak đang chạy
 sample:  ## lọc mẫu Amazon vào data/dev (đọc ~84 GB qua mạng, chạy lại được)
 	UV_PROJECT_ENVIRONMENT=.venvs/spark-jobs uv sync --frozen --package spark-jobs --quiet
 	PYTHONPATH=pipelines/spark_jobs/src .venvs/spark-jobs/bin/python -m spark_jobs.jobs.make_dev_sample --out data/dev
+
+# Spark 3.4 cần Java 17 (Java 21 lỗi lúc khởi động)
+interactions: export JAVA_HOME ?= /usr/lib/jvm/java-17-openjdk-amd64
+interactions:  ## Spark: tương tác Amazon → data/dev/gold (cần make sample)
+	UV_PROJECT_ENVIRONMENT=.venvs/spark-jobs uv sync --frozen --package spark-jobs --quiet
+	PYSPARK_PYTHON=.venvs/spark-jobs/bin/python .venvs/spark-jobs/bin/spark-submit --master 'local[6]' --driver-memory 3g \
+	  --conf spark.sql.shuffle.partitions=48 --conf spark.ui.enabled=false \
+	  pipelines/spark_jobs/src/spark_jobs/jobs/build_interactions.py --interactions data/dev/interactions \
+	  --catalog data/dev/catalog_subset.parquet --out data/dev/gold/fct_user_item_interactions
+
+train-recommendation:  ## train model gợi ý trên CPU → data/models/recommendation (cần make interactions)
+	UV_PROJECT_ENVIRONMENT=.venvs/recsys-ml uv sync --frozen --package recsys-ml --quiet
+	PYTHONPATH=ml/recsys/src .venvs/recsys-ml/bin/python -u -m recsys.history.train $(ARGS)
 
 seed:  ## nạp sản phẩm, tồn kho, review từ data/dev: make seed [CATALOG_SIZE=20000]
 	HOST_UID=$$(id -u) HOST_GID=$$(id -g) $(COMPOSE) --profile commerce --profile seed run --rm catalog-import

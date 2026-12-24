@@ -25,6 +25,9 @@ dependencies = [
     "onnxruntime==1.20.1",
     "onnx==1.17.0",
     "tqdm>=4.65.0",
+    # recsys.history: embedding nội dung sản phẩm, ma trận đồng xuất hiện
+    "tokenizers==0.21.0",
+    "scipy>=1.11",
 ]
 
 [dependency-groups]
