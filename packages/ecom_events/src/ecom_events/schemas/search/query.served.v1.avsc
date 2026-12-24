@@ -1,0 +1,16 @@
+{
+  "type": "record",
+  "name": "QueryServedPayload",
+  "namespace": "ecom.events.search",
+  "doc": "search.query.served.v1 — một trang kết quả đã trả",
+  "fields": [
+    {"name": "search_request_id", "type": "string"},
+    {"name": "query", "type": "string", "doc": "Truy vấn đã che email/số điện thoại"},
+    {"name": "query_english", "type": "string", "doc": "Sau khi dịch bằng từ điển"},
+    {"name": "ranker_version", "type": "string"},
+    {"name": "product_ids", "type": {"type": "array", "items": "string"}, "doc": "Tối đa 20 ID đầu của trang, theo thứ tự hiện"},
+    {"name": "total", "type": "int"},
+    {"name": "offset", "type": "int", "default": 0},
+    {"name": "latency_ms", "type": "int"}
+  ]
+}

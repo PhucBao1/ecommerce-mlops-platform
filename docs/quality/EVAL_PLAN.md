@@ -11,7 +11,7 @@
 ## 2. Bảng eval
 | Thành phần | Offline | Ngưỡng ra A/B (đề xuất) | Online |
 |---|---|---|---|
-| Search | NDCG@10, Recall@50 trên 200 truy vấn Việt/Anh có nhãn + truy vấn từ click mô phỏng; báo riêng từng nhóm ngôn ngữ (ADR-0015) | Không giảm NDCG@10 | Interleaving rồi A/B: tỉ lệ tìm kiếm thành công |
+| Search | NDCG@10 trên 261 truy vấn Việt/Anh có nhãn (`python -m search.evaluate`) + truy vấn từ click mô phỏng; báo riêng từng nhóm ngôn ngữ (ADR-0015) | Không giảm NDCG@10 | Interleaving rồi A/B: tỉ lệ tìm kiếm thành công |
 | Recsys | Recall@20, NDCG@20, coverage, độ mới | +2% Recall@20 | A/B: CTR gợi ý, GMV/user |
 | Sentiment (PhoBERT, review tiếng Việt) | F1 macro trên tập kiểm thử tiếng Việt thật | ≥ phiên bản hiện tại | — |
 | Phân loại spam tiếng Việt | Macro-F1 nhị phân/đa lớp trên test ViSpamReviews | So với baseline bài báo (86,89% / 72,17%) | Góp vào mô hình fraud |

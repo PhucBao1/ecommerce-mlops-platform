@@ -5,7 +5,7 @@
   "type": "module",
   "exports": { ".": "./src/index.ts" },
   "scripts": {
-    "gen": "for s in catalog identity tracking-ingest; do openapi-typescript ../../../docs/reference/openapi/$s.json -o src/generated/$s.ts || exit 1; done",
+    "gen": "for s in catalog identity search tracking-ingest; do openapi-typescript ../../../docs/reference/openapi/$s.json -o src/generated/$s.ts || exit 1; done",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

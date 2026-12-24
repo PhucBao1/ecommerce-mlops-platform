@@ -1,0 +1,434 @@
+# Từ điển Việt → Anh cho tìm kiếm (design doc search 4.2). Khóa viết CÓ DẤU, chữ thường;
+# service tự sinh dạng không dấu. Hai khóa trùng dạng không dấu: khóa khai TRƯỚC thắng khi
+# người dùng gõ không dấu. Giá trị: từ tiếng Anh, hoặc {en, also} với `also` là từ đồng nghĩa
+# chỉ dùng để khớp một phần. Rỗng = từ đệm, bỏ khỏi truy vấn.
+
+# --- Âm thanh ---
+tai nghe: {en: headphones, also: earbuds earphones headset}
+tai nghe nhét tai: {en: earbuds, also: earphones in-ear}
+tai nghe chụp tai: {en: over ear headphones, also: headset}
+tai nghe chơi game: {en: gaming headset, also: headphones}
+tai nghe thể thao: {en: sport earbuds, also: headphones running}
+tai nghe trẻ em: {en: kids headphones}
+tai nghe có dây: {en: wired headphones, also: earphones}
+chống ồn: {en: noise cancelling, also: isolating}
+loa: {en: speaker, also: speakers}
+loa kéo: {en: portable speaker}
+loa thanh: {en: soundbar, also: sound bar}
+loa siêu trầm: {en: subwoofer}
+loa vi tính: {en: computer speakers}
+loa máy tính: {en: computer speakers}
+âm ly: {en: amplifier}
+đầu đĩa than: {en: turntable, also: record player}
+máy nghe nhạc: {en: mp3 player, also: music player}
+micro: {en: microphone, also: mic}
+mic thu âm: {en: recording microphone}
+đài radio: {en: radio}
+máy ghi âm: {en: voice recorder}
+
+# --- Máy tính, mạng ---
+máy tính xách tay: {en: laptop, also: notebook}
+máy tính bảng: {en: tablet, also: ipad}
+máy tính để bàn: {en: desktop computer}
+máy tính: {en: computer, also: laptop pc}
+túi đựng laptop: {en: laptop bag, also: sleeve case}
+túi chống sốc: {en: laptop sleeve, also: case}
+balo laptop: {en: laptop backpack}
+giá đỡ laptop: {en: laptop stand, also: riser}
+giá đỡ màn hình: {en: monitor stand, also: mount arm}
+đế tản nhiệt: {en: cooling pad}
+quạt tản nhiệt: {en: cooling fan}
+bàn phím cơ: {en: mechanical keyboard}
+bàn phím: {en: keyboard}
+chuột không dây: {en: wireless mouse}
+chuột chơi game: {en: gaming mouse}
+lót chuột: {en: mouse pad}
+miếng lót chuột: {en: mouse pad}
+chuột máy tính: {en: computer mouse}
+chuột: {en: mouse}
+màn hình máy tính: {en: monitor, also: display screen}
+màn hình: {en: monitor, also: screen display}
+ổ cứng di động: {en: portable external hard drive, also: hdd ssd}
+ổ cứng ngoài: {en: external hard drive, also: hdd ssd}
+ổ cứng: {en: hard drive, also: ssd hdd}
+ổ cắm điện: {en: power strip, also: outlet}
+ổ cắm: {en: power strip, also: outlet}
+thẻ nhớ: {en: memory card, also: micro sd}
+đầu đọc thẻ: {en: card reader}
+bộ chia cổng usb: {en: usb hub}
+bộ phát wifi: {en: wifi router, also: wireless}
+kích sóng wifi: {en: wifi extender, also: range booster}
+cục phát wifi: {en: wifi router}
+cáp mạng: {en: ethernet cable, also: network cat6}
+dây mạng: {en: ethernet cable, also: network cat6}
+card đồ họa: {en: graphics card, also: gpu}
+máy in: {en: printer}
+mực in: {en: ink cartridge, also: toner}
+webcam: webcam
+bút cảm ứng: {en: stylus pen}
+
+# --- Điện thoại ---
+điện thoại: {en: phone, also: smartphone cell}
+điện thoại thông minh: {en: smartphone, also: phone}
+ốp lưng: {en: case, also: cover}
+ốp điện thoại: {en: phone case, also: cover}
+ốp: {en: case, also: cover}
+bao da: {en: leather case, also: wallet flip}
+kính cường lực: {en: tempered glass screen protector}
+dán màn hình: {en: screen protector}
+miếng dán màn hình: {en: screen protector}
+giá đỡ điện thoại: {en: phone holder, also: stand mount}
+giá đỡ: {en: stand, also: holder mount}
+kẹp điện thoại: {en: phone holder, also: mount}
+kẹp điện thoại ô tô: {en: car phone mount, also: holder}
+gậy chụp ảnh: {en: selfie stick}
+gậy tự sướng: {en: selfie stick}
+dây đeo điện thoại: {en: phone lanyard, also: strap}
+
+# --- Nguồn, cáp ---
+sạc dự phòng: {en: power bank, also: portable charger}
+pin dự phòng: {en: power bank, also: portable charger}
+sạc không dây: {en: wireless charger, also: charging pad}
+sạc nhanh: {en: fast charger, also: quick charge}
+sạc ô tô: {en: car charger}
+sạc xe hơi: {en: car charger}
+củ sạc: {en: wall charger, also: adapter block}
+cốc sạc: {en: wall charger, also: adapter block}
+cáp sạc: {en: charging cable, also: cord}
+dây sạc: {en: charging cable, also: cord}
+sạc: {en: charger, also: charging}
+dây cáp: {en: cable, also: cord}
+cáp: {en: cable, also: cord}
+pin sạc: {en: rechargeable battery, also: batteries}
+pin tiểu: {en: aa batteries, also: battery}
+pin: {en: battery, also: batteries}
+bộ chuyển đổi: {en: adapter, also: converter}
+đầu chuyển: {en: adapter, also: converter}
+
+# --- Ảnh, video, đeo tay ---
+máy ảnh: {en: camera}
+máy quay: {en: camcorder, also: video camera}
+ống kính: {en: lens}
+chân máy ảnh: {en: camera tripod}
+chân máy: {en: tripod}
+túi máy ảnh: {en: camera bag, also: case}
+đèn flash: {en: camera flash}
+camera an ninh: {en: security camera, also: surveillance}
+camera giám sát: {en: security camera, also: surveillance}
+camera hành trình: {en: dash cam, also: camera car}
+chuông cửa: {en: doorbell}
+máy chiếu: {en: projector}
+màn chiếu: {en: projector screen}
+ống nhòm: {en: binoculars}
+kính thiên văn: {en: telescope}
+tivi: {en: tv, also: television}
+ti vi: {en: tv, also: television}
+giá treo tivi: {en: tv wall mount, also: bracket}
+giá treo ti vi: {en: tv wall mount, also: bracket}
+khung treo tivi: {en: tv wall mount, also: bracket}
+điều khiển từ xa: {en: remote control}
+điều khiển tivi: {en: tv remote control}
+điều khiển: {en: remote control, also: controller}
+ăng ten: {en: antenna}
+anten: {en: antenna}
+đồng hồ thông minh: {en: smartwatch, also: smart watch}
+dây đồng hồ: {en: watch band, also: strap}
+dây đeo đồng hồ: {en: watch band, also: strap}
+vòng đeo tay thông minh: {en: fitness tracker, also: smart band}
+đồng hồ treo tường: {en: wall clock}
+đồng hồ báo thức: {en: alarm clock}
+đồng hồ: {en: watch, also: clock}
+máy đọc sách: {en: ebook reader, also: kindle}
+
+# --- Bếp ---
+chảo chống dính: {en: nonstick frying pan, also: skillet}
+chảo gang: {en: cast iron skillet, also: pan}
+chảo: {en: frying pan, also: skillet}
+bộ nồi: {en: cookware set, also: pots pans}
+nồi chiên không dầu: {en: air fryer}
+nồi cơm điện: {en: rice cooker}
+nồi áp suất: {en: pressure cooker, also: instant pot}
+nồi nấu chậm: {en: slow cooker, also: crock pot}
+nồi: {en: pot, also: saucepan cookware}
+dao nhà bếp: {en: kitchen knife, also: chef}
+bộ dao: {en: knife set}
+dao: {en: knife, also: knives}
+mài dao: {en: knife sharpener}
+đồ mài dao: {en: knife sharpener}
+thớt: {en: cutting board}
+kéo nhà bếp: {en: kitchen scissors, also: shears}
+muỗng nĩa: {en: flatware set, also: silverware spoon fork}
+thìa: {en: spoon}
+muỗng: {en: spoon}
+đũa: {en: chopsticks}
+chén bát: {en: dinnerware set, also: bowls}
+bát: {en: bowl, also: bowls}
+đĩa: {en: plate, also: plates}
+ly thủy tinh: {en: drinking glasses, also: glass cups}
+ly rượu vang: {en: wine glasses}
+ly: {en: cup, also: glass mug}
+cốc: {en: mug, also: cup}
+cốc giữ nhiệt: {en: insulated tumbler, also: travel mug}
+ly giữ nhiệt: {en: insulated tumbler, also: travel mug}
+bình giữ nhiệt: {en: thermos, also: vacuum insulated bottle}
+bình nước: {en: water bottle}
+bình đun siêu tốc: {en: electric kettle}
+ấm đun nước: {en: kettle}
+ấm siêu tốc: {en: electric kettle}
+ấm trà: {en: teapot}
+máy pha cà phê: {en: coffee maker, also: espresso machine}
+máy xay cà phê: {en: coffee grinder}
+phin cà phê: {en: coffee filter, also: dripper}
+cà phê: {en: coffee}
+máy xay sinh tố: {en: blender}
+máy ép trái cây: {en: juicer}
+máy ép chậm: {en: slow juicer, also: masticating}
+máy đánh trứng: {en: hand mixer}
+máy trộn bột: {en: stand mixer}
+máy nướng bánh mì: {en: toaster}
+máy xay thịt: {en: meat grinder}
+lò vi sóng: {en: microwave oven}
+lò nướng: {en: toaster oven, also: oven}
+bếp từ: {en: induction cooktop}
+khay nướng bánh: {en: baking pan, also: sheet}
+khuôn làm bánh: {en: cake pan, also: baking mold}
+khuôn đá: {en: ice cube tray}
+máy làm đá: {en: ice maker}
+cân nhà bếp: {en: kitchen scale, also: food}
+nhiệt kế thực phẩm: {en: meat thermometer, also: food}
+hộp đựng thực phẩm: {en: food storage containers}
+hộp cơm: {en: lunch box, also: bento}
+hộp đựng cơm: {en: lunch box, also: bento}
+túi đựng cơm: {en: lunch bag, also: insulated}
+lọ gia vị: {en: spice jars, also: rack}
+kệ gia vị: {en: spice rack}
+kệ chén bát: {en: dish rack, also: drying}
+máy lọc nước: {en: water filter, also: purifier}
+lọc nước: {en: water filter}
+khui rượu: {en: wine opener, also: corkscrew}
+máy hút chân không: {en: vacuum sealer}
+tạp dề: {en: apron}
+
+# --- Phòng ngủ, phòng tắm ---
+ga trải giường: {en: bed sheets, also: sheet set fitted}
+ga giường: {en: bed sheets, also: sheet set fitted}
+drap giường: {en: bed sheets, also: sheet set}
+chăn ga: {en: bedding set, also: comforter sheets}
+chăn điện: {en: electric blanket, also: heated}
+chăn: {en: blanket, also: throw comforter}
+mền: {en: blanket, also: throw}
+vỏ chăn: {en: duvet cover}
+gối ngủ: {en: bed pillow, also: pillows sleeping}
+gối cổ: {en: neck pillow, also: travel}
+vỏ gối: {en: pillowcase, also: pillow cover}
+áo gối: {en: pillowcase, also: pillow cover}
+gối ôm: {en: body pillow}
+gối: {en: pillow, also: pillows}
+nệm: {en: mattress, also: topper}
+đệm: {en: mattress, also: topper pad cushion}
+tấm bảo vệ nệm: {en: mattress protector, also: pad}
+khăn tắm: {en: bath towels, also: towel}
+khăn mặt: {en: washcloths, also: face towel}
+khăn: {en: towel, also: towels}
+rèm phòng tắm: {en: shower curtain}
+rèm tắm: {en: shower curtain}
+rèm cửa: {en: window curtains, also: drapes blackout}
+rèm: {en: curtain, also: curtains drapes}
+màn cửa: {en: window curtains, also: drapes}
+thảm phòng tắm: {en: bath mat, also: rug}
+thảm nhà tắm: {en: bath mat, also: rug}
+thảm trải sàn: {en: area rug, also: carpet}
+thảm chùi chân: {en: door mat}
+thảm: {en: rug, also: mat carpet}
+cân sức khỏe: {en: bathroom scale, also: body weight}
+cân điện tử: {en: digital scale}
+hộp đựng xà phòng: {en: soap dish, also: dispenser}
+
+# --- Nhà cửa ---
+đèn bàn: {en: desk lamp, also: table lamp}
+đèn ngủ: {en: night light, also: bedside lamp}
+đèn dây: {en: string lights}
+đèn dây trang trí: {en: string lights, also: decorative}
+đèn đứng: {en: floor lamp}
+đèn pin: {en: flashlight}
+đèn led: {en: led light, also: lights strip}
+đèn led dây: {en: led strip lights}
+đèn: {en: lamp, also: light}
+bóng đèn: {en: light bulb, also: bulbs}
+quạt để bàn: {en: desk fan, also: table}
+quạt trần: {en: ceiling fan}
+quạt điện: {en: electric fan}
+quạt: {en: fan}
+máy lạnh: {en: air conditioner}
+điều hòa: {en: air conditioner}
+máy sưởi: {en: space heater}
+máy lọc không khí: {en: air purifier, also: hepa}
+máy tạo ẩm: {en: humidifier}
+máy hút ẩm: {en: dehumidifier}
+máy khuếch tán tinh dầu: {en: essential oil diffuser}
+tinh dầu: {en: essential oil}
+nến thơm: {en: scented candle, also: candles}
+nến: {en: candle, also: candles}
+robot hút bụi: {en: robot vacuum cleaner}
+máy hút bụi cầm tay: {en: handheld vacuum cleaner, also: cordless}
+máy hút bụi: {en: vacuum cleaner}
+túi hút bụi: {en: vacuum bags}
+cây lau nhà: {en: mop}
+chổi: {en: broom}
+bàn ủi hơi nước: {en: garment steamer, also: steam iron}
+bàn ủi: {en: iron, also: steam}
+bàn là: {en: iron, also: steam}
+máy may: {en: sewing machine}
+bàn gấp: {en: folding table}
+bàn làm việc: {en: desk, also: computer writing}
+bàn trà: {en: coffee table}
+bàn cà phê: {en: coffee table}
+bàn: {en: table, also: desk}
+ghế văn phòng: {en: office chair}
+ghế chơi game: {en: gaming chair}
+ghế gấp: {en: folding chair}
+ghế: {en: chair, also: stool}
+nệm ghế: {en: chair cushion, also: seat}
+sofa: {en: sofa, also: couch}
+bọc ghế sofa: {en: sofa slipcover, also: couch cover}
+tủ quần áo: {en: wardrobe closet, also: organizer}
+tủ giày: {en: shoe cabinet, also: rack}
+kệ giày: {en: shoe rack, also: organizer}
+kệ sách: {en: bookshelf, also: bookcase}
+kệ treo tường: {en: wall shelf, also: floating shelves}
+kệ: {en: shelf, also: rack}
+giường: {en: bed frame, also: bed}
+hộp đựng đồ: {en: storage box, also: bins}
+hộp đựng: {en: storage box, also: case container}
+giỏ đựng đồ: {en: storage basket}
+giỏ giặt: {en: laundry basket, also: hamper}
+móc treo quần áo: {en: clothes hangers}
+móc áo: {en: clothes hangers}
+giá phơi: {en: drying rack}
+thùng rác: {en: trash can, also: garbage}
+gương trang điểm: {en: makeup mirror, also: vanity}
+gương: {en: mirror}
+tranh treo tường: {en: wall art, also: canvas print}
+tranh canvas: {en: canvas wall art}
+giấy dán tường: {en: wallpaper, also: wall sticker decal}
+khung ảnh: {en: picture frame, also: photo}
+khung hình: {en: picture frame, also: photo}
+bình hoa: {en: vase}
+lọ hoa: {en: vase}
+hoa giả: {en: artificial flowers}
+cây giả: {en: artificial plant}
+cây thông noel: {en: christmas tree}
+trang trí giáng sinh: {en: christmas decorations, also: ornaments}
+trang trí noel: {en: christmas decorations, also: ornaments}
+khăn trải bàn: {en: tablecloth}
+nhiệt kế: {en: thermometer}
+
+# --- Thuộc tính ---
+không dây: {en: wireless, also: bluetooth cordless}
+có dây: {en: wired, also: corded}
+chống nước: {en: waterproof, also: water resistant}
+chống sốc: {en: shockproof, also: protective}
+chống trộm: {en: anti theft}
+chống dính: {en: nonstick, also: non-stick}
+chống trượt: {en: non slip, also: anti slip}
+cách nhiệt: {en: insulated, also: thermal}
+giữ nhiệt: {en: insulated, also: thermal}
+chống nắng: {en: blackout, also: sun shade}
+cản sáng: {en: blackout}
+thông minh: {en: smart}
+di động: {en: portable}
+cầm tay: {en: handheld, also: portable}
+mini: mini
+nhỏ gọn: {en: compact, also: small mini}
+nhỏ: {en: small, also: mini}
+lớn: {en: large, also: big}
+gấp gọn: {en: foldable, also: folding collapsible}
+gấp: {en: folding, also: foldable}
+điện tử: {en: digital, also: electronic}
+bằng gỗ: {en: wood, also: wooden}
+gỗ: {en: wood, also: wooden}
+tre: {en: bamboo}
+thép không gỉ: {en: stainless steel}
+inox: {en: stainless steel}
+thủy tinh: {en: glass}
+gốm sứ: {en: ceramic, also: porcelain}
+gốm: {en: ceramic}
+nhựa: {en: plastic}
+silicon: {en: silicone}
+da thật: {en: genuine leather}
+da: {en: leather}
+cotton: cotton
+trong suốt: {en: clear, also: transparent}
+màu đen: {en: black}
+đen: {en: black}
+màu trắng: {en: white}
+trắng: {en: white}
+màu đỏ: {en: red}
+đỏ: {en: red}
+màu xanh dương: {en: blue}
+màu xanh lá: {en: green}
+màu xanh: {en: blue, also: green}
+xanh: {en: blue, also: green}
+màu hồng: {en: pink}
+hồng: {en: pink}
+màu vàng: {en: yellow, also: gold}
+màu xám: {en: gray, also: grey}
+xám: {en: gray, also: grey}
+trẻ em: {en: kids, also: children}
+em bé: {en: baby}
+chó mèo: {en: pet, also: dog cat}
+chó: {en: dog, also: pet}
+mèo: {en: cat, also: pet}
+
+# --- Nơi dùng ---
+nhà bếp: {en: kitchen}
+phòng ngủ: {en: bedroom}
+phòng khách: {en: living room}
+phòng tắm: {en: bathroom}
+nhà tắm: {en: bathroom, also: shower}
+văn phòng: {en: office}
+ngoài trời: {en: outdoor}
+ô tô: {en: car, also: vehicle}
+xe hơi: {en: car, also: vehicle}
+xe máy: {en: motorcycle}
+xe đạp: {en: bike, also: bicycle}
+du lịch: {en: travel}
+chơi game: {en: gaming}
+chạy bộ: {en: running}
+thể thao: {en: sport, also: sports}
+tập gym: {en: workout, also: gym}
+treo tường: {en: wall mount, also: wall mounted hanging}
+để bàn: {en: desktop, also: desk table}
+phụ kiện: {en: accessories}
+
+# --- Từ đệm ---
+cho: ""
+của: ""
+và: ""
+có: ""
+với: ""
+loại: ""
+cái: ""
+chiếc: ""
+bộ: {en: set}
+mua: ""
+tìm: ""
+giá rẻ: ""
+giá: ""
+rẻ: ""
+tốt nhất: ""
+tốt: ""
+chính hãng: ""
+đẹp: ""
+xịn: ""
+cao cấp: {en: premium}
+nào: ""
+để: ""
+dùng: ""
+máy: {en: machine}
+túi: {en: bag}
+hộp: {en: box, also: case}
+dây: {en: cable, also: cord strap}
+thẻ: {en: card}
+màn: {en: screen, also: curtain}
+bút: {en: pen}

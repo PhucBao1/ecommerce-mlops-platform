@@ -39,7 +39,7 @@ Không có tính năng trực tiếp. Hệ quả người dùng thấy: catalog 
 
 **Văn bản:** giữ nguyên tiếng Anh ([ADR-0015](../architecture/adr/0015-english-product-content.md)); chỉ bỏ thẻ HTML và khoảng trắng thừa. Nhãn tiếng Việt cho danh mục cấp cao viết tay trong `configs/data/category_labels_vi.yaml`.
 
-**Tạo mẫu trên máy local** ([ADR-0016](../architecture/adr/0016-dev-sample-built-locally.md)): `make_dev_sample` đọc luồng từ Hugging Face (metadata 21,06 GB, review 63,37 GB), lọc từng dòng, chỉ ghi phần giữ lại; mỗi file nguồn là một phân vùng để chạy lại được.
+**Tạo mẫu trên máy local** ([ADR-0016](../architecture/adr/0016-dev-sample-built-locally.md)): `make_dev_sample` đọc luồng từ Hugging Face (metadata 21,06 GB, review 63,37 GB), lọc từng dòng, chỉ ghi phần giữ lại; mỗi file nguồn là một phân vùng để chạy lại được. Lần chạy 24/12/2026: ~22 phút, đọc 6.634.086 metadata và 132.109.833 review; giữ 20.000 sản phẩm (744 nhánh danh mục), 25.507.627 tương tác, 930.849 review hiển thị; `data/dev` 1,9 GB.
 
 ### 4.3 Hành vi theo phiên (REES46 → tập con)
 Giữ phương pháp của bản cũ, đổi đích:

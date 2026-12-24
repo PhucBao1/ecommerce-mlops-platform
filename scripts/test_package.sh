@@ -14,6 +14,7 @@ declare -A TESTS=(
   [agent-api]="services/agent/tests"
   [nlp-api]="services/nlp/tests"
   [catalog]="services/catalog/tests"
+  [search]="services/search/tests"
   [identity]="services/identity/tests"
   [tracking-ingest]="services/tracking_ingest/tests"
   [recsys-api]="services/recsys/tests"

@@ -1,6 +1,6 @@
 # Design doc: search
 
-Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 1 · Service: search
+Trạng thái: Implemented (lát 1; chọn ranker qua experiment service làm cùng `experiments`) · Ngày: 12/12/2026 · Lát cắt: 1 · Service: search
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [catalog](catalog.md), [ADR-0015](../architecture/adr/0015-english-product-content.md), [tracking-and-experiment](tracking-and-experiment.md), [EVAL_PLAN](../quality/EVAL_PLAN.md), [PRODUCT_RESEARCH mục A](../../PRODUCT_RESEARCH.md), [SLO](../operations/slo/SLO.md)
 
 ## 1. Bối cảnh và phạm vi
@@ -18,28 +18,28 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [catalog](catalog.md), [ADR
 ## 4. Kỹ thuật (lớp 2)
 
 ### 4.1 Chỉ mục (`search_db`, Postgres + pgvector + pg_trgm)
-`search_documents(product_id, title, brand, category_id, category_path, attrs_text, price_cents, in_stock, popularity, tsv tsvector, embedding vector(384), version)`.
-- Nội dung tiếng Anh (ADR-0015): `tsv` dùng cấu hình `english`, trọng số A = tiêu đề, B = brand + danh mục, C = tính năng/thuộc tính.
+`search_documents(product_id, title, brand, category_id, category_path, attrs_text, price_cents, in_stock, rating_count, tsv, head_tsv, embedding vector(384), version)`, `variant_stock(variant_id, available, version)`.
+- Nội dung tiếng Anh (ADR-0015): `tsv` dùng cấu hình `english`, trọng số A = tiêu đề, B = brand + danh mục, C = tính năng/thuộc tính. `head_tsv` chỉ gồm A và B, cho bước khớp một phần.
 - Cập nhật bằng consumer `catalog.product.upserted.v1` (bỏ event có `version` cũ hơn) và event tồn kho (`in_stock`).
-- `embedding`: model câu **đa ngôn ngữ** để truy vấn tiếng Việt và sản phẩm tiếng Anh nằm chung không gian: `intfloat/multilingual-e5-small` (384 chiều), tiền tố `query: ` / `passage: `. Model tiếng Việt agent đang dùng không hợp với văn bản tiếng Anh; agent chuyển sang API search ở lát 2.
+- `embedding`: model câu **đa ngôn ngữ** để truy vấn tiếng Việt và sản phẩm tiếng Anh nằm chung không gian: `intfloat/multilingual-e5-small` (384 chiều), tiền tố `query: ` / `passage: `, giấy phép MIT. Chạy bản ONNX int8 trên CPU (118 MB, cosine với bản fp32 ≥ 0,994, ~5 ms mỗi truy vấn); file model ghim theo commit và nằm sẵn trong image ở `/app/model`. Model tiếng Việt agent đang dùng không hợp với văn bản tiếng Anh; agent chuyển sang API search ở lát 2.
 
 ### 4.2 Truy vấn tiếng Việt trên nội dung tiếng Anh
 - **Từ điển Việt → Anh** `configs/search/vi_en_terms.yaml` (danh mục, loại sản phẩm, thuộc tính hay gặp): khóa lưu dạng **đã bỏ dấu**, khớp cụm dài nhất trước. "tai nghe chống ồn" và "tai nghe chong on" vì vậy ra cùng từ khóa tiếng Anh.
 - Bỏ dấu có thể gộp hai từ khác nghĩa ("bàn" / "bán"): khi truy vấn có dấu thì đối chiếu dạng có dấu trước, truy vấn không dấu lấy nghĩa mua sắm.
 - Phần không có trong từ điển giữ nguyên (tên model, brand, tiếng Anh) và dựa thêm vào nhánh vector.
-- Nhánh vector nhận truy vấn gốc nối với phần đã dịch, để truy vấn không dấu không bị yếu.
+- Nhánh vector nhận phần đã dịch (từ không có trong từ điển giữ nguyên), nên có dấu và không dấu ra gần như cùng một câu.
 
 ### 4.3 Luồng truy vấn
 1. **Chuẩn hóa:** Unicode NFC, chữ thường, gộp khoảng trắng.
 2. **Hiểu truy vấn (luật):** tách ràng buộc giá bằng USD ("dưới $50", "dưới 50 đô", "50 usd", "50$", "under 50", "từ 20 đến 40 đô") → cent; số đứng một mình không có đơn vị tiền thì **không** coi là giá ("sạc 65W", "iPhone 15"), brand (từ điển brand trong catalog), từ khóa Việt → Anh (4.2). Phần còn lại là truy vấn chữ.
 3. **Truy xuất hai nhánh** (cùng bộ lọc `in_stock`, giá, danh mục):
-   - Từ khóa: top 100 theo `ts_rank_cd` trên `tsv`, truy vấn là phần đã dịch sang tiếng Anh.
-   - Vector: top 100 theo khoảng cách cosine (chỉ mục HNSW).
-4. **Gộp bằng Reciprocal Rank Fusion:** điểm = Σ 1/(k + hạng), k = 60. Hybrid search trong Postgres gồm tsvector + pgvector gộp bằng RRF là mẫu chuẩn được nhiều nhà cung cấp mô tả ([Supabase](https://supabase.com/docs/guides/ai/hybrid-search) 📘, [DigitalOcean](https://docs.digitalocean.com/products/vector-databases/postgresql/how-to/use-hybrid-search/) 📘); DigitalOcean khuyên giữ hằng số 60 trừ khi đã đo được giá trị tốt hơn trên dữ liệu của mình.
+   - Từ khóa, top 100: sản phẩm khớp **đủ** mọi từ trên `tsv` đứng trước, còn chỗ thì thêm sản phẩm khớp một phần trên `head_tsv`; trong mỗi nhóm xếp theo `ts_rank`. Chấm khớp một phần trên toàn văn mất ~70 ms, trên `head_tsv` ~5 ms.
+   - Vector: top 100 theo khoảng cách cosine (chỉ mục HNSW), bỏ sản phẩm có độ giống < 0,83. Truy vấn vô nghĩa cao nhất 0,82, truy vấn thật thấp nhất 0,834 (đo trên 20.000 sản phẩm).
+4. **Gộp bằng Reciprocal Rank Fusion:** điểm = Σ w/(k + hạng), **k = 20, vector có trọng số 2** (chọn bằng đo, mục 5). Truy vấn có mã model ("wh-1000xm4") thì vector chỉ có trọng số 0,3 để khớp chữ quyết định. Hybrid search trong Postgres gồm tsvector + pgvector gộp bằng RRF là mẫu chuẩn được nhiều nhà cung cấp mô tả ([Supabase](https://supabase.com/docs/guides/ai/hybrid-search) 📘, [DigitalOcean](https://docs.digitalocean.com/products/vector-databases/postgresql/how-to/use-hybrid-search/) 📘); DigitalOcean khuyên giữ hằng số 60 trừ khi đã đo được giá trị tốt hơn trên dữ liệu của mình.
 5. **Xếp hạng lại (lát 1 đơn giản):** cộng nhẹ theo `popularity` và còn hàng; LTR (XGBoost đã có trong recsys) là ranker v2 thử qua A/B.
 6. Trả `search_request_id`, `ranker_version`; phát `search.query.served.v1` (truy vấn, top 20 ID, ranker, thời gian).
 
-**Lọc + HNSW:** lọc chặt (ví dụ một brand hiếm) có thể làm nhánh vector trả ít hơn 100 kết quả. Lát 1 chấp nhận (nhánh từ khóa bù); nếu đo thấy thiếu thì tăng `ef_search` hoặc lọc sau với k lớn hơn. *Kiểm bằng truy vấn kiểm thử.*
+**Lọc + HNSW:** lọc chặt (ví dụ một brand hiếm) có thể làm nhánh vector trả ít hơn 100 kết quả. Dùng `hnsw.iterative_scan = relaxed_order` của pgvector 0.8 để quét tiếp tới khi đủ.
 
 ### 4.4 API
 | Endpoint | Mô tả |
@@ -52,10 +52,26 @@ Biến thể ranker lấy từ experiment service theo `user_id`/`session_id`.
 - Bộ đánh giá: 200 truy vấn (tiếng Việt có dấu, không dấu, tiếng Anh) gán nhãn độ liên quan 0–3 + truy vấn suy ra từ click mô phỏng; chỉ số NDCG@10, Recall@50, tỉ lệ không có kết quả (EVAL_PLAN). Báo riêng từng nhóm ngôn ngữ. Nhãn nháp do Claude chấm, ghi `labeler: machine`; chỉ kết luận AC sau khi chủ dự án duyệt.
 - So sánh offline: chỉ-từ-khóa vs chỉ-vector vs hybrid. Ranker mới lên online qua **interleaving** trước, rồi A/B (tracking-and-experiment).
 
+
+**Kết quả đo 24/12/2026** (20.000 sản phẩm, 87 ý định × 3 cách gõ = 261 truy vấn, `configs/eval/search_queries.yaml`, **nhãn máy, chưa được duyệt**). Trọng số chọn trên nửa số ý định, cột cuối là nửa còn lại:
+
+| Ranker | Có dấu | Không dấu | Tiếng Anh | Tất cả | Nửa giữ lại |
+|---|---|---|---|---|---|
+| Từ khóa | 0,806 | 0,797 | 0,815 | 0,806 | 0,846 |
+| Vector | 0,859 | 0,855 | 0,856 | 0,857 | 0,886 |
+| Hybrid | 0,867 | 0,860 | 0,864 | 0,864 | 0,886 |
+
+- US-1.1 AC1: hybrid hơn từ khóa 0,039 trên nửa giữ lại (KTC 95% 0,003–0,077, lấy mẫu lại theo ý định). Hybrid **không** hơn vector trên nửa giữ lại; lý do giữ nhánh từ khóa là mã model.
+- US-1.1 AC2: top 10 trùng trung bình 96%; 83/87 ý định đạt ≥ 80%.
+- US-1.1 AC3: 288/300 truy vấn "brand + mã model" lấy từ tiêu đề có sản phẩm mang mã đó trong top 3 (96%).
+- US-1.1 AC4: 1.000 truy vấn khác nhau, 8 luồng, máy dev: p50 151 ms, p95 222 ms, p99 260 ms (`tools/loadtest/search.py`).
+- Với 2.000 sản phẩm hybrid không hơn từ khóa (0,775 so với 0,776): catalog nhỏ thì bộ truy vấn này không phân biệt được ranker.
+- Yếu nhất: "miếng lót chuột", "máy lọc không khí", "máy pha cà phê", "insulated tumbler". Cần người xem lại nhãn trước khi chỉnh tiếp.
+
 ## 6. Vận hành (lớp 4)
 - SLO: < 300 ms ở 99% request. Đo riêng độ trễ hai nhánh; runbook RB-05.
 - Cache kết quả theo (truy vấn chuẩn hóa, bộ lọc, ranker) 60 s.
-- Reindex toàn bộ: job đọc catalog theo lô, ghi bảng mới rồi đổi tên (không gián đoạn).
+- Reindex toàn bộ: dừng `search-worker`, đặt offset của group `search-index` về `earliest`, xóa `processed_events` của group rồi chạy lại. ~35 sản phẩm/giây trên máy dev (20.000 sản phẩm khoảng 10 phút). Đổi model embedding cần bảng mới rồi đổi tên; chưa làm.
 
 ## 7. Bảo mật và quyền riêng tư
 - Truy vấn có thể chứa thông tin cá nhân (người dùng gõ SĐT…): log truy vấn qua bộ lọc che; `search.query.served.v1` lưu truy vấn đã che.

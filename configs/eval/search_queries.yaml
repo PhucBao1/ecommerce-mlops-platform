@@ -1,0 +1,102 @@
+# Bộ truy vấn đánh giá tìm kiếm (US-1.1 AC1, design doc search mục 5).
+# labeler: machine — nhãn sinh bằng luật dưới đây do Claude viết, CHƯA được người duyệt. AC chỉ
+# tính đạt chính thức sau khi chủ dự án duyệt.
+#
+# Mỗi ý định sinh 3 truy vấn: `vi` (có dấu), `vi` bỏ dấu, `en`. Mức liên quan của một sản phẩm:
+#   3 = tiêu đề khớp `type` và mọi `attrs` khớp (tiêu đề hoặc tính năng)
+#   2 = khớp `type`, thiếu ít nhất một `attrs`
+#   1 = không khớp `type` nhưng danh mục khớp `related`
+#   0 = còn lại, hoặc tiêu đề khớp `not` (phụ kiện của món đồ, không phải món đồ)
+# Biểu thức chính quy không phân biệt hoa thường. Hạn chế: luật dựa trên chữ trong tiêu đề nên hơi
+# thiên vị nhánh từ khóa.
+labeler: machine
+defaults:
+  not: ""
+intents:
+  - {vi: tai nghe chống ồn, en: noise cancelling headphones, type: 'headphone|earbud|earphone|headset', attrs: ['nois\w+[- ]?(cancel|isolat|reduc)'], related: 'headphone', not: 'splitter|hanger|adapter|receiver|ear ?pads|case for|cable'}
+  - {vi: tai nghe không dây, en: wireless headphones, type: 'headphone|earbud|earphone|headset', attrs: ['wireless|bluetooth'], related: 'headphone', not: 'splitter|hanger|adapter|receiver|ear ?pads|case for|cable'}
+  - {vi: tai nghe nhét tai có dây, en: wired earbuds, type: 'earbud|earphone|in-ear', attrs: ['wired|3\.5 ?mm|jack'], related: 'headphone', not: 'splitter|case for|adapter'}
+  - {vi: tai nghe trẻ em, en: kids headphones, type: 'headphone|earbud|headset', attrs: ['kid|child|toddler'], related: 'headphone', not: 'splitter|hanger|adapter'}
+  - {vi: loa bluetooth chống nước, en: waterproof bluetooth speaker, type: 'speaker', attrs: ['waterproof|water[- ]resist|ipx', 'bluetooth|wireless'], related: 'speaker', not: 'stand|mount|wire\b|cable|case for'}
+  - {vi: loa thanh tivi, en: tv soundbar, type: 'sound ?bar', attrs: [], related: 'speaker|home audio', not: 'mount|bracket'}
+  - {vi: loa máy tính, en: computer speakers, type: 'speaker', attrs: ['computer|pc|desktop|laptop'], related: 'speaker', not: 'stand|mount|wire\b|cable'}
+  - {vi: micro thu âm, en: recording microphone, type: 'microphone|\bmic\b', attrs: ['record|podcast|studio|stream'], related: 'microphone', not: 'headphone|headset|earbud|phone case'}
+  - {vi: máy ghi âm, en: voice recorder, type: 'voice recorder|audio recorder', attrs: [], related: 'recorder'}
+  - {vi: ổ cứng di động, en: portable external hard drive, type: 'hard drive|\bssd\b|\bhdd\b', attrs: ['portable|external'], related: 'data storage|drives', not: 'case|enclosure|adapter|cable|dock'}
+  - {vi: thẻ nhớ, en: memory card, type: 'micro ?sd|memory card|sd card|sdxc|sdhc', attrs: [], related: 'memory card|data storage', not: 'reader|case|holder|adapter'}
+  - {vi: usb lưu trữ, en: usb flash drive, type: 'flash drive|thumb drive', attrs: [], related: 'data storage', not: 'case'}
+  - {vi: đầu đọc thẻ, en: card reader, type: 'card reader', attrs: [], related: 'card reader|hub'}
+  - {vi: chuột không dây, en: wireless mouse, type: '\bmouse\b', attrs: ['wireless|bluetooth|2\.4'], related: '\bmice\b|mouse', not: 'pad|mat|jiggler'}
+  - {vi: miếng lót chuột, en: mouse pad, type: 'mouse ?(pad|mat)|desk (pad|mat)', attrs: [], related: 'mouse pad'}
+  - {vi: bàn phím không dây, en: wireless keyboard, type: 'keyboard', attrs: ['wireless|bluetooth'], related: 'keyboard', not: 'cover|skin|tray|case for|macbook'}
+  - {vi: máy tính bảng, en: tablet, type: '\btablet\b|\bipad\b|fire hd|galaxy tab', attrs: [], related: '\btablets?\b', not: 'case|cover|stand|holder|mount|protector|charger|stylus|pen|keyboard|sleeve'}
+  - {vi: ốp ipad, en: ipad case, type: 'ipad.*(case|cover)|(case|cover).*ipad', attrs: [], related: 'tablet accessories'}
+  - {vi: túi đựng laptop, en: laptop bag, type: 'laptop.*(bag|sleeve|case|backpack|briefcase)|(bag|sleeve|backpack).*laptop', attrs: [], related: 'bags, cases|laptop accessories', not: 'hard shell'}
+  - {vi: giá đỡ laptop, en: laptop stand, type: 'laptop.*(stand|riser|holder|desk|tray)|(stand|riser).*laptop', attrs: [], related: 'laptop accessories|stands'}
+  - {vi: giá đỡ màn hình, en: monitor stand, type: 'monitor.*(stand|riser|arm|mount)', attrs: [], related: 'monitor'}
+  - {vi: bộ phát wifi, en: wifi router, type: 'router|mesh wi-?fi', attrs: [], related: 'network', not: 'mount|cable'}
+  - {vi: cáp mạng, en: ethernet cable, type: '(ethernet|cat ?[5678]\w*|network|lan).*(cable|cord)', attrs: [], related: 'ethernet|network'}
+  - {vi: cáp hdmi, en: hdmi cable, type: 'hdmi.*(cable|cord)', attrs: [], related: 'hdmi|video cable', not: 'switch|splitter'}
+  - {vi: dây sạc type c, en: usb c charging cable, type: '(usb[- ]?c|type[- ]?c).*(cable|cord)', attrs: [], related: 'cable', not: 'adapter|hub'}
+  - {vi: sạc dự phòng, en: power bank, type: 'power bank|portable charger|battery pack', attrs: [], related: 'portable power|power bank', not: 'case for'}
+  - {vi: sạc không dây, en: wireless charger, type: 'wireless charg', attrs: [], related: 'wireless charger|charger', not: 'case|wallet|headphone|earbud|speaker|mouse'}
+  - {vi: sạc ô tô, en: car charger, type: 'car charger|car.*charg\w+|cigarette lighter', attrs: [], related: 'car charger|car accessories', not: 'jump starter'}
+  - {vi: pin sạc, en: rechargeable batteries, type: 'rechargeable.*batter|batter.*rechargeable', attrs: [], related: 'batter', not: 'speaker|headphone|fan|light'}
+  - {vi: ổ cắm điện, en: power strip, type: 'power strip|surge protector|outlet extender|extension cord', attrs: [], related: 'surge|power strip'}
+  - {vi: ốp lưng iphone, en: iphone case, type: '(iphone.*(case|cover))|(case.*iphone)', attrs: [], related: 'cases, holsters', not: 'screen protector (for|compatible)'}
+  - {vi: ốp lưng samsung galaxy, en: samsung galaxy case, type: '(galaxy.*(case|cover))|(case.*galaxy)', attrs: [], related: 'cases, holsters'}
+  - {vi: bao da iphone, en: iphone leather wallet case, type: '(iphone.*(case|cover))|(case.*iphone)', attrs: ['leather', 'wallet|card'], related: 'cases, holsters'}
+  - {vi: ốp chống sốc trong suốt, en: clear shockproof phone case, type: '\bcase\b', attrs: ['clear|transparent|crystal', 'shock|drop|protect'], related: 'cases, holsters', not: 'macbook|laptop|airpod'}
+  - {vi: kính cường lực, en: tempered glass screen protector, type: 'screen protector|tempered glass', attrs: ['tempered|glass'], related: 'screen protector', not: '\bcase (for|compatible)|cutting board'}
+  - {vi: giá đỡ điện thoại ô tô, en: car phone mount, type: '(phone|car).*(mount|holder|cradle)', attrs: ['car|vehicle|dash|vent|windshield'], related: 'mounts|cradles|stands', not: 'tv'}
+  - {vi: đồng hồ thông minh, en: smartwatch, type: 'smart ?watch|apple watch|fitness (tracker|watch)|fitbit', attrs: [], related: 'smartwatch|wearable', not: 'band|strap|protector|charger|case'}
+  - {vi: dây đồng hồ apple watch, en: apple watch band, type: '(watch.*(band|strap))|(band.*watch)', attrs: ['apple|iwatch'], related: 'smartwatch|wearable'}
+  - {vi: máy ảnh, en: camera, type: 'camera|\bdslr\b', attrs: [], related: '\bcamera', not: 'bag|case|strap|tripod|mount|battery|charger|cable|security|dash|lens|filter|cover|iphone|galaxy|reader|webcam|fake|backdrop|card'}
+  - {vi: chân máy ảnh, en: camera tripod, type: 'tripod|monopod', attrs: [], related: 'tripod|camera & photo'}
+  - {vi: camera an ninh, en: security camera, type: '(security|surveillance|indoor|outdoor|baby).*camera|camera.*(security|surveillance)', attrs: [], related: 'surveillance|security', not: 'mount|cable|sign'}
+  - {vi: camera hành trình, en: dash cam, type: 'dash ?cam', attrs: [], related: 'vehicle electronics|car electronics'}
+  - {vi: máy chiếu, en: projector, type: 'projector', attrs: [], related: 'projector', not: 'screen|mount|lamp|bulb|star|night light'}
+  - {vi: giá treo tivi, en: tv wall mount, type: '(tv|television).*(mount|bracket)', attrs: [], related: 'mounts|television'}
+  - {vi: điều khiển tivi, en: tv remote control, type: 'remote', attrs: ['tv|roku|fire|lg|samsung|vizio|sony'], related: 'remote', not: 'cover|holder'}
+  - {vi: ăng ten, en: tv antenna, type: 'antenna', attrs: [], related: 'antenna'}
+  - {vi: ống nhòm, en: binoculars, type: 'binocular', attrs: [], related: 'binocular|telescope'}
+  - {vi: chảo chống dính, en: nonstick frying pan, type: '(fry\w*|saut\w+|skillet|omelet).*(pan|skillet)|\bskillet|fry\w* pan', attrs: ['non-?stick|ceramic|teflon'], related: 'cookware|skillet', not: 'lid|rack|cleaner'}
+  - {vi: chảo gang, en: cast iron skillet, type: 'skillet|\bpan\b', attrs: ['cast[- ]iron'], related: 'cookware|skillet', not: 'cleaner|scrubber|seasoning|rack'}
+  - {vi: nồi chiên không dầu, en: air fryer, type: 'air ?fryer', attrs: [], related: 'fryer', not: 'liner|accessor|paper|cookbook|rack|cheat'}
+  - {vi: nồi cơm điện, en: rice cooker, type: 'rice cooker', attrs: [], related: 'rice cooker|steamer'}
+  - {vi: nồi áp suất, en: pressure cooker, type: 'pressure cooker|instant pot', attrs: [], related: 'pressure cooker', not: 'lid|ring|accessor|gasket|cover'}
+  - {vi: bộ dao nhà bếp, en: kitchen knife set, type: 'knife|knives', attrs: ['set|block|piece|pcs'], related: 'cutlery|knife', not: 'sharpener|flatware|silverware'}
+  - {vi: thớt, en: cutting board, type: 'cutting board|chopping board', attrs: [], related: 'cutting board'}
+  - {vi: máy pha cà phê, en: coffee maker, type: 'coffee ?maker|espresso|french press|coffee machine|percolator|pour over|moka', attrs: [], related: 'coffee', not: 'filter|cleaner|grinder|descal|mug|cup'}
+  - {vi: máy xay cà phê, en: coffee grinder, type: 'coffee.*grinder|burr grinder', attrs: [], related: 'coffee'}
+  - {vi: bình giữ nhiệt, en: insulated tumbler, type: 'tumbler|thermos|insulated.*(bottle|mug|cup)|vacuum flask', attrs: [], related: 'thermos|tumbler|drinkware|travel mug', not: 'lid|straw'}
+  - {vi: ly thủy tinh, en: drinking glasses, type: '\bglass(es)?\b|tumblers', attrs: ['glass'], related: 'glassware|drinkware', not: 'baking|bowl|storage|jar|teapot|screen|container|vase|dispenser|clean|decanter'}
+  - {vi: hộp đựng thực phẩm, en: food storage containers, type: '(food|storage|meal).*container|container.*food', attrs: [], related: 'food storage|containers'}
+  - {vi: khay nướng bánh, en: baking pan, type: '(bak\w+|cookie|sheet|cake|muffin|loaf).*(pan|sheet|tray)|bakeware', attrs: [], related: 'bakeware'}
+  - {vi: cân nhà bếp, en: kitchen scale, type: '(food|kitchen).*scale', attrs: [], related: 'scale'}
+  - {vi: ga trải giường, en: bed sheets, type: 'sheet', attrs: ['bed|queen|king|twin|full|mattress'], related: 'sheets|bedding', not: 'bak|cookie|music|sheet pan'}
+  - {vi: gối ngủ, en: bed pillow, type: 'pillow', attrs: ['bed|sleep|queen|king|neck'], related: 'pillow|bedding', not: 'case|cover|insert|sham|throw'}
+  - {vi: chăn lông, en: fleece blanket, type: 'blanket|throw', attrs: ['fleece|flannel|plush|sherpa|fuzzy|fur'], related: 'blanket|bedding', not: 'pillow'}
+  - {vi: tấm bảo vệ nệm, en: mattress protector, type: 'mattress.*(protector|cover|pad|encasement|topper)', attrs: [], related: 'mattress'}
+  - {vi: rèm cửa cản sáng, en: blackout curtains, type: 'curtain|drape', attrs: ['blackout|darkening|light block'], related: 'curtain|window treat', not: 'shower|\brods?\b$|lights'}
+  - {vi: rèm phòng tắm, en: shower curtain, type: 'shower curtain', attrs: [], related: 'bathroom|shower', not: 'hook|rod'}
+  - {vi: thảm phòng tắm, en: bath mat, type: '(bath\w*|shower|tub).*(mat|rug)', attrs: [], related: 'bath'}
+  - {vi: khăn tắm, en: bath towels, type: 'towel', attrs: ['bath|beach|cotton'], related: 'towel|bath', not: 'rack|holder|hook|paper|bar\b|kitchen'}
+  - {vi: thảm trải sàn, en: area rug, type: '\brug\b|carpet', attrs: ['area|living|bedroom|runner|x ?\d'], related: '\brugs?\b', not: 'bath|cleaner|gripper|pad\b|shampoo'}
+  - {vi: đèn bàn, en: desk lamp, type: '(desk|table|bedside|reading).*(lamp|light)', attrs: [], related: '\blamps?\b|lighting', not: 'bulb'}
+  - {vi: đèn ngủ, en: night light, type: 'night ?light', attrs: [], related: 'night light|lighting', not: 'clock|camera'}
+  - {vi: đồng hồ báo thức, en: alarm clock, type: 'alarm clock', attrs: [], related: 'clock'}
+  - {vi: đồng hồ treo tường, en: wall clock, type: 'wall clock|clock.*wall', attrs: [], related: 'clock'}
+  - {vi: robot hút bụi, en: robot vacuum cleaner, type: 'robot\w*.*vacuum|roomba|robovac', attrs: [], related: 'vacuum', not: 'replacement|accessor|part|filter|bag|brush|battery|solution'}
+  - {vi: máy hút bụi cầm tay, en: handheld vacuum cleaner, type: 'vacuum', attrs: ['hand ?held|hand vac|cordless|stick'], related: 'vacuum', not: 'bag|filter|hose|sealer|replacement|belt|storage|part|attachment|insulated|bottle|tumbler'}
+  - {vi: máy lọc không khí, en: air purifier, type: 'air (purifier|cleaner)', attrs: [], related: 'air purifier|air quality', not: 'filter|replacement'}
+  - {vi: máy tạo ẩm, en: humidifier, type: '\bhumidifier', attrs: [], related: 'humidifier|air quality', not: 'filter|treatment|dehumidifier'}
+  - {vi: quạt để bàn, en: desk fan, type: '\bfan\b', attrs: ['desk|table|personal|small|mini|portable'], related: '\bfans?\b', not: 'cooling fan for|ceiling|case fan|pc |blade'}
+  - {vi: bàn ủi hơi nước, en: garment steamer, type: 'steamer|\biron\b', attrs: ['cloth|garment|fabric|steam'], related: 'iron|steamer', not: 'cast|vegetable|food|curling|board|rice|skillet'}
+  - {vi: hộp đựng đồ, en: storage box, type: '(storage|organi[sz]\w+).*(box|bin|basket|cube|container|drawer|bag)', attrs: [], related: 'storage|organi', not: 'food'}
+  - {vi: kệ giày, en: shoe rack, type: 'shoe.*(rack|organizer|shelf|cabinet|storage)', attrs: [], related: 'shoe'}
+  - {vi: tranh treo tường, en: wall art, type: 'wall (art|decor)|canvas|poster|print', attrs: [], related: 'wall art|posters', not: 'printer|bag'}
+  - {vi: khung ảnh, en: picture frame, type: '(picture|photo|poster|digital).*frame', attrs: [], related: 'frame'}
+  - {vi: nến thơm, en: scented candle, type: 'candle', attrs: ['scent|soy|aroma|fragran'], related: 'candle', not: 'holder|flameless|warmer|led'}
+  - {vi: ghế văn phòng, en: office chair, type: '(office|desk|task|gaming|computer|ergonomic).*chair', attrs: [], related: 'chair|furniture', not: 'mat|cushion|caster|wheel|cover'}
+  - {vi: bàn làm việc, en: computer desk, type: '\bdesk\b', attrs: ['computer|office|writ|study'], related: 'desk|furniture', not: 'lamp|pad|organizer|fan|chair|mat|mount|stand for|light'}

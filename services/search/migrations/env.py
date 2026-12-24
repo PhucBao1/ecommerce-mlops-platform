@@ -1,0 +1,7 @@
+from alembic import context
+from search.models import Base
+from search.settings import get_settings
+from ecom_common.db import run_migrations
+
+run_migrations(context, context.config.get_main_option("sqlalchemy.url") or get_settings().search_database_url,
+               Base.metadata)
