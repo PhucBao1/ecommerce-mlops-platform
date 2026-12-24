@@ -195,6 +195,8 @@ services:
       CATALOG_URL: http://catalog:8000
       PAYMENT_URL: http://payment-sim:8000
       STOREFRONT_URL: http://shop.${DOMAIN:-localhost}
+      IDENTITY_URL: http://identity:8000
+      SVC_CLIENT_ID: svc-cart-order
       SVC_CLIENT_SECRET: ${KC_CLIENT_SECRET_SVC_CART_ORDER:-}
       RESERVATION_MINUTES: ${RESERVATION_MINUTES:-15}
       # Giả lập vận chuyển (giây); 0 = chỉ chuyển trạng thái bằng API của ops

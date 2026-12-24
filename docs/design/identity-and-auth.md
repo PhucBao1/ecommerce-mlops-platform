@@ -43,7 +43,9 @@ Client scope cho agent (optional, phải xin qua `scope`). Mỗi scope có mappe
 
 | Scope | Audience | Client agent được xin |
 |---|---|---|
-| `cart:write`, `checkout:request`, `order:read` | `cart-order` | `agent-buyer` (`order:read` cả `agent-seller`) |
+| `cart:read`, `cart:write`, `checkout:request`, `order:read`, `order:cancel` | `cart-order` | `agent-buyer` (`order:read` cả `agent-seller`) |
+| `delegation:read`, `mandate:propose` | `identity` | `agent-buyer` |
+| `recommendation:read` | `recommendation` | `agent-buyer` |
 | `catalog:read` | `catalog` | `agent-buyer`, `agent-seller` |
 | `seller:catalog:write`, `seller:price:write` | `catalog` | `agent-seller` |
 | `seller:inventory:write`, `seller:promotion:write` | `cart-order` | `agent-seller` (bảng endpoint ở [seller-center](seller-center.md) 4.1) |
@@ -92,7 +94,7 @@ sequenceDiagram
 - FastAPI + SQLAlchemy 2 (psycopg 3), DB `identity_db` trên `postgres-app` (ADR-0008); migration Alembic chạy bằng job `identity-migrate` (compose `service_completed_successfully`) trước service.
 - Bảng `users`: `user_id` (= `sub`), `display_name`, `phone`, `locale` (`vi`/`en`), `personalization` (mặc định bật), `created_at`, `updated_at`. Tên/email/username **không lưu** — lấy từ token mỗi lần (Keycloak là nguồn). Dòng tạo lúc gọi lần đầu (`INSERT … ON CONFLICT DO NOTHING`, an toàn khi gọi song song).
 - `/me` chỉ nhận token của chính user (`require_user_actor` → 403 `USER_TOKEN_REQUIRED` với token agent/service). `PATCH` dùng `extra="forbid"`: gửi `user_id` → 400. `null` xóa `display_name`/`phone`.
-- Keycloak: resource client `identity`, mapper `aud identity` trên `storefront`, `seller`, `ops`, `dev-cli`; resource client `tracking-ingest` + mapper `aud tracking-ingest` trên `storefront`, `seller`, `ops` (US-0.9). DB Keycloak có sẵn từ trước thì realm không import lại — xóa volume `keycloak_db` (hoặc thêm mapper trong UI) để token có `aud identity`.
+- Keycloak: resource client `identity`, mapper `aud identity` trên `storefront`, `seller`, `ops`, `dev-cli`; resource client `tracking-ingest` + mapper `aud tracking-ingest` trên `storefront`, `seller`, `ops` (US-0.9). DB Keycloak có sẵn từ trước thì realm không import lại — chạy `make idp-sync` để thêm scope và client còn thiếu, không mất user.
 - Route `api.localhost/identity/...` (Traefik cắt prefix); `/metrics` chặn ở Traefik, Prometheus scrape nội bộ `identity:8000`.
 - Đã làm ở lát 2: consents, sổ địa chỉ, delegations, mandates, `require_delegation`. Còn lại: xóa tài khoản (lát 4).
 

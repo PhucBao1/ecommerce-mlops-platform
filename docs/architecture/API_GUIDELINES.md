@@ -58,7 +58,7 @@
 
 ## 6. Bảo mật
 - `Authorization: Bearer <JWT>` do IdP cấp (ADR-0005). Service xác minh chữ ký qua JWKS, kiểm `aud`, `exp`, vai trò và **scope**.
-- Token của agent do Keycloak cấp qua token exchange chuẩn: `sub` = user, `azp` = client của agent (`agent-buyer`…), scope hẹp (`cart:write`, `checkout:request`, `order:read`…), audience một service. Chế độ ủy quyền **không** nằm trong token: endpoint ghi kiểm scope trong token **và** tra chế độ/hạn mức ở `identity` (`ecom_common.auth.require_delegation`). Chi tiết: `docs/design/identity-and-auth.md`.
+- Token của agent do Keycloak cấp qua token exchange chuẩn: `sub` = user, `azp` = client của agent (`agent-buyer`…), scope hẹp (`cart:write`, `checkout:request`, `order:read`…), audience một service. Chế độ ủy quyền **không** nằm trong token: endpoint ghi kiểm scope trong token **và** tra chế độ/hạn mức ở `identity` (`ecom_common.delegation.require_delegation`). Chi tiết: `docs/design/identity-and-auth.md`.
 - **Ngoại lệ duy nhất không dùng JWT:** callback từ cổng thanh toán (`POST /v1/providers/{name}/ipn`) — bắt buộc kiểm chữ ký HMAC và số tiền thay cho JWT (design doc `payment-sim`).
 - Rate limit ở gateway (ADR-0006) và theo user ở service khi cần.
 

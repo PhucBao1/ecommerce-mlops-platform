@@ -100,7 +100,7 @@ class StatusChange(BaseModel):
 
 
 class OrderDetail(OrderSummary):
-    shipping: Address
+    shipping: Address | None = Field(description="null khi người gọi là agent")
     payment_method: PaymentMethod
     payment_redirect_url: str | None
     refund_status: Literal["NONE", "PENDING", "DONE"]

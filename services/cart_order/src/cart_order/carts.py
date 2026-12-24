@@ -4,7 +4,8 @@ import uuid
 from dataclasses import dataclass
 from typing import Annotated
 
-from ecom_common.auth import AuthError, Principal, current_principal, require_user_actor
+from ecom_common.auth import AuthError, Principal, current_principal, require_scope, require_user_actor
+from ecom_common.delegation import require_delegation
 from ecom_common.problems import ProblemError, not_found
 from fastapi import APIRouter, Depends, Header
 from sqlalchemy import delete, func, select
@@ -28,6 +29,9 @@ from cart_order.schemas import (
 
 router = APIRouter(prefix="/v1/carts", tags=["carts"])
 STOREFRONT_BFF = "svc-storefront"
+# Chỉ ràng buộc token agent; khách và cửa hàng đi qua bình thường
+AGENT_READ = [Depends(require_scope("cart:read"))]
+AGENT_WRITE = [Depends(require_scope("cart:write")), Depends(require_delegation(2))]
 # Chuỗi ngẫu nhiên BFF giữ trong cookie httpOnly; biết nó là sở hữu giỏ, nên phải đủ dài
 AnonymousId = Annotated[str | None, Header(alias="X-Anonymous-Id", pattern=r"^[0-9a-f]{32,64}$")]
 
@@ -43,7 +47,7 @@ class Owner:
 
 
 def cart_owner(principal: Principal = Depends(current_principal), anonymous_id: AnonymousId = None) -> Owner:
-    if principal.actor.type == "user":
+    if principal.actor.type in ("user", "agent"):  # agent: `sub` vẫn là khách
         return Owner(user_id=principal.user_id)
     if principal.actor.type == "service" and principal.actor.id == STOREFRONT_BFF:
         if not anonymous_id:
@@ -99,13 +103,13 @@ def put_items(session: Session, cart: Cart, items: dict[str, int], *, add: bool)
     _touch(cart)
 
 
-@router.get("/me", response_model=CartOut)
+@router.get("/me", response_model=CartOut, dependencies=AGENT_READ)
 def get_cart(owner: Owner = Depends(cart_owner), session: Session = Depends(db.session),
              catalog: Catalog = Depends(get_catalog)):
     return render(session, owner, catalog)
 
 
-@router.post("/me/items", response_model=CartOut)
+@router.post("/me/items", response_model=CartOut, dependencies=AGENT_WRITE)
 def add_item(body: CartItemAdd, owner: Owner = Depends(cart_owner), session: Session = Depends(db.session),
              catalog: Catalog = Depends(get_catalog)):
     if body.variant_id not in catalog.variants([body.variant_id]):
@@ -124,7 +128,7 @@ def add_item(body: CartItemAdd, owner: Owner = Depends(cart_owner), session: Ses
     return render(session, owner, catalog)
 
 
-@router.patch("/me/items/{variant_id}", response_model=CartOut)
+@router.patch("/me/items/{variant_id}", response_model=CartOut, dependencies=AGENT_WRITE)
 def set_quantity(variant_id: VariantId, body: CartItemPatch, owner: Owner = Depends(cart_owner),
                  session: Session = Depends(db.session), catalog: Catalog = Depends(get_catalog)):
     cart = get_or_create(session, owner, lock=True)
@@ -137,7 +141,7 @@ def set_quantity(variant_id: VariantId, body: CartItemPatch, owner: Owner = Depe
     return render(session, owner, catalog)
 
 
-@router.delete("/me/items/{variant_id}", response_model=CartOut)
+@router.delete("/me/items/{variant_id}", response_model=CartOut, dependencies=AGENT_WRITE)
 def remove_item(variant_id: VariantId, owner: Owner = Depends(cart_owner), session: Session = Depends(db.session),
                 catalog: Catalog = Depends(get_catalog)):
     cart = get_or_create(session, owner, lock=True)

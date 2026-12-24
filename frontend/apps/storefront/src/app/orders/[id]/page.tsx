@@ -74,9 +74,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       <div className="mt-8 grid gap-8 text-sm sm:grid-cols-2">
         <section aria-labelledby="shipping">
           <h2 id="shipping" className="text-lg font-semibold">Giao tới</h2>
-          <address className="mt-2 not-italic leading-relaxed">
-            {order.shipping.full_name}<br />{order.shipping.phone}<br />{order.shipping.line}<br />{order.shipping.province}
-          </address>
+          {order.shipping ? (
+            <address className="mt-2 not-italic leading-relaxed">
+              {order.shipping.full_name}<br />{order.shipping.phone}<br />{order.shipping.line}<br />{order.shipping.province}
+            </address>
+          ) : null}
           <p className="mt-2 text-muted">{order.payment_method === "cod" ? "Thanh toán khi nhận hàng" : "Thanh toán online (thử nghiệm)"}</p>
         </section>
         <section aria-labelledby="history">

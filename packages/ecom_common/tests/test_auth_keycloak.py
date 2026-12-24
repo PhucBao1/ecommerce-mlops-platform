@@ -79,6 +79,18 @@ def test_us_0_5_ac1_exchange_narrow_token(user_token):
     assert p.scopes == ["cart:write"]
 
 
+@pytest.mark.parametrize("audience, scope", [
+    ("cart-order", "cart:read"), ("cart-order", "order:read"), ("cart-order", "order:cancel"),
+    ("identity", "delegation:read"), ("identity", "mandate:propose"), ("recommendation", "recommendation:read"),
+])
+def test_agent_buyer_scopes_reach_only_their_service(user_token, audience, scope):
+    """Thiếu scope thì chạy `make idp-sync`: Keycloak không import lại realm đã có."""
+    r = exchange(user_token, audience=audience, scope=scope)
+    assert r.status_code == 200, r.text
+    claims = auth.jwt.decode(r.json()["access_token"], options={"verify_signature": False})
+    assert (claims["aud"], claims["scope"]) == (audience, scope)
+
+
 def test_us_0_5_ac2_exchanged_token_rejected_by_other_service(user_token):
     token = exchange(user_token, audience="cart-order", scope="cart:write").json()["access_token"]
     with pytest.raises(auth.AuthError) as e:

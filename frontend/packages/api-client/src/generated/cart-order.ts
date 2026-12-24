@@ -385,7 +385,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            shipping: components["schemas"]["Address"];
+            /** @description null khi người gọi là agent */
+            shipping: components["schemas"]["Address"] | null;
             /**
              * Payment Method
              * @enum {string}
