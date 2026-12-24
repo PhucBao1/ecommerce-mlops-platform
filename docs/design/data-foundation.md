@@ -76,7 +76,7 @@ Tải từ GitHub của tác giả → `bronze.vispam_reviews` → Silver (che S
 1. **Backfill lịch sử** (Spark batch, `make rees46`) vào Iceberg, **không** qua Kafka: `silver.rees46_product_map`, `silver.behavior_events`, `gold.fct_sessions`, `gold.fct_funnel_daily`. Chạy lại thì chỉ thay phần `source = rees46_backfill`. Offset mọi topic Kafka trước và sau khi chạy giống nhau (US-1.14 AC3).
 2. **Simulator sống** (`tools/simulator/`): phát lại phiên REES46 đã ánh xạ bằng cách **gọi API thật** (search, xem, thêm giỏ, checkout) với tốc độ cấu hình được; event có `simulated=true`. `make simulated-users` (một lần), rồi `make simulate ARGS="--rate 5 --minutes 10"`.
    - Phiên có thêm giỏ hoặc mua dùng tài khoản `sim-0001…0100`; phiên chỉ xem là khách vãng lai. Token do client Keycloak `simulator` cấp với `sub` = tên tài khoản, nên đơn hàng cũng nhận ra được là mô phỏng.
-   - REES46 không có truy vấn tìm kiếm. Câu gõ và việc bấm kết quả là **giả định** trong `tools/simulator/src/simulator/behavior.py`: khách tìm một món cụ thể, xem từ trên xuống, dễ bấm món đúng danh mục.
+   - REES46 không có truy vấn tìm kiếm. Câu gõ và việc bấm kết quả là **giả định** trong `tools/simulator/src/simulator/behavior.py`: khách tìm một món cụ thể, xem từ trên xuống, dễ bấm món đúng danh mục, dừng ở lần bấm đầu. Đây là mô hình tầng (cascade) mà Craswell và cộng sự thấy khớp nhất ở các vị trí đầu, cộng thêm giảm chú ý theo vị trí `1/(1 + 0,35·i)`. Hệ số chọn tay, chưa khớp với dữ liệu thật, nên kết quả A/B mô phỏng không suy ra được hành vi người dùng.
    - Chờ giữa hai thao tác bị chặn ở 5 giây, nên thời lượng phiên mô phỏng không dùng để phân tích.
    - Dashboard Grafana "Sàn — phễu mua hàng" (`commerce_funnel.json`) lọc được người thật / mô phỏng.
 
@@ -117,3 +117,5 @@ Tải từ GitHub của tác giả → `bronze.vispam_reviews` → Silver (che S
 
 ## 10. Nguồn
 [Amazon Reviews 2023 — Hugging Face](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023) 📗 · [Amazon Reviews 2023 — trang dataset](https://amazon-reviews-2023.github.io/) 📗 · [asin và parent_asin](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023/discussions/2) 📘 · [ViSpamReviews (arXiv)](https://arxiv.org/abs/2207.14636) 📘 · [YDB — REES46](https://ydb-platform--ydb.viewer.diplodoc.com/en/analyst/datasets/ecommerce) 📘 · [S3 — phí truyền dữ liệu](https://docs.aws.amazon.com/AmazonS3/latest/userguide/aws-billing-reports.html) 📗.
+
+Bài gốc: [Hou và cộng sự, 2024](https://arxiv.org/abs/2403.03952) 📙 (Amazon Reviews 2023) · [Craswell và cộng sự, WSDM 2008](https://www.microsoft.com/en-us/research/?p=156688) 📙 (mô hình bấm theo vị trí).

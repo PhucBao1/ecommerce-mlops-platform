@@ -112,3 +112,7 @@ Event tracking không chứa PII (TRACKING_PLAN); `user_id` là định danh gi�
 
 ## 10. Nguồn
 [PRODUCT_RESEARCH_2](../../PRODUCT_RESEARCH_2.md) Phần I (Microsoft, Spotify, Airbnb, DoorDash — đã đọc ở đợt research) · Code: `recsys_api/main.py`, `recsys_api/README.md`, `dbt_project/models/marts/gold_ab_test_results.sql`.
+
+Bài gốc: phương pháp delta — [Deng và cộng sự, KDD 2018](https://arxiv.org/abs/1803.06336) 📘 · Fieller — [Fieller, 1954](https://www.jstor.org/stable/2984043) 📙 · SRM — [Fabijan và cộng sự, KDD 2019](https://doi.org/10.1145/3292500.3330722) 📘, ngưỡng 0,0005 theo [bài viết của Microsoft](https://www.microsoft.com/en-us/research/articles/diagnosing-sample-ratio-mismatch-in-a-b-testing/) 📗 · interleaving — [Chapelle và cộng sự, 2012](https://www.microsoft.com/en-us/research/?p=162219) 📙.
+
+Deng và cộng sự khuyên dùng khoảng delta có sửa lệch vì đơn giản, và cho rằng lợi thế của Fieller chỉ đáng kể khi mẫu nhỏ. Dự án chọn Fieller vì thí nghiệm ở đây có thể ít mẫu.

@@ -85,4 +85,6 @@ Xử lý C1, C3, C4, C6, C7, C8, C10 của THREAT_MODEL_checkout (giá tính ở
 - Giới hạn 3 đơn chưa trả tiền mỗi người (C7) là số chọn tay, chưa có dữ liệu để chỉnh.
 
 ## 10. Nguồn
-[microservices.io — Saga](https://microservices.io/patterns/data/saga.html) 📗 · [Stripe — Idempotent requests](https://docs.stripe.com/api/idempotent_requests) 📗 · Thiết kế giữ hàng và trạng thái là đề xuất của tôi.
+[microservices.io — Saga](https://microservices.io/patterns/data/saga.html) 📗 · [Stripe — Idempotent requests](https://docs.stripe.com/api/idempotent_requests) 📗 · Bài gốc: [Sagas, 1987](https://www.cs.princeton.edu/research/techreps/598) 📙.
+
+Cách làm của công ty: [Shopify — giữ hàng](https://shopify.engineering/scaling-inventory-reservations) 📗 · [Airbnb — chống trả tiền hai lần](https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb) 📗 · [Shopee — hủy đơn](https://shopee.vn/blog/cach-huy-don-tren-shopee/) 📗. So sánh từng bước và phần còn thiếu (đổi trả, trả tiền người bán, sổ cái): [PRODUCT_RESEARCH_3](../../PRODUCT_RESEARCH_3.md) mục 1–8. Thời gian giữ hàng 15 phút và tập trạng thái là lựa chọn của dự án.
