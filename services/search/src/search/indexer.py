@@ -1,21 +1,17 @@
 """Cập nhật chỉ mục từ event của catalog và cart-order (design doc search 4.1)."""
 
+from ecom_common.embedding import MODEL_ID, product_passage
 from ecom_events.consumer import handler
 from ecom_events.envelope import Envelope
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from search.embedding import MODEL_ID, get_embedder
+from search.embedding import get_embedder
 from search.models import SearchDocument, VariantStock
 
 GROUP = "search-index"
 MAX_ATTRS_CHARS = 4000
-
-
-def passage(payload: dict) -> str:
-    """Văn bản đưa vào embedding: tiêu đề và danh mục trước, vì model chỉ đọc 128 token đầu."""
-    return ". ".join([payload["title"], " ".join(payload["category_path"]), *payload["features"][:3]])
 
 
 def index_product(payload: dict, session: Session) -> None:
@@ -31,7 +27,7 @@ def index_product(payload: dict, session: Session) -> None:
         "price_cents": payload["price_cents"], "thumbnail_url": payload["thumbnail_url"],
         "rating_avg": payload["rating_avg"], "rating_count": payload["rating_count"],
         "in_stock": available is None or available > 0, "status": payload["status"],
-        "version": payload["version"], "embedding": get_embedder().passages([passage(payload)])[0],
+        "version": payload["version"], "embedding": get_embedder().passages([product_passage(payload)])[0],
         "embedding_model": MODEL_ID,
     }
     stmt = insert(SearchDocument).values(row)
