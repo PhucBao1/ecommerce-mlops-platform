@@ -69,4 +69,4 @@ Không. Fraud (lát 4) có thể dùng tỉ lệ thanh toán thất bại theo u
 - MoMo có luồng khác (QR/app) — xem lại interface khi tới lát 5.
 
 ## 10. Nguồn
-Các nguồn mục 1 (blog/gói cộng đồng, 📙). Tài liệu VNPay chính thức chưa đọc.
+Các nguồn mục 1 (blog/gói cộng đồng, 📙) · [VNPay — Thanh toán PAY](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html) 📗 (chi tiết ở [payment-sandbox](payment-sandbox.md)) · [Shopify — hệ thống thanh toán chịu lỗi](https://shopify.engineering/building-resilient-payment-systems) 📗 · [Uber — sổ cái thanh toán](https://www.uber.com/blog/ubers-payments-platform) 📗. So sánh: [PRODUCT_RESEARCH_3](../../PRODUCT_RESEARCH_3.md) mục 3.

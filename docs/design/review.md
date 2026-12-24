@@ -59,3 +59,5 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [events-and-outbox](events-
 
 ## 10. Nguồn
 [data-foundation](data-foundation.md) · Code: `streaming/producer/*`, `streaming/consumer/stream.py`, `nlp_api/review_worker.py`, `services/review`.
+
+Cách làm của công ty: [Amazon — tính điểm sao](https://www.aboutamazon.com/news/retail/amazon-customer-reviews-star-ratings) 📗 (có trọng số, không phải trung bình cộng như ở đây) · [Amazon — phát hiện đánh giá giả](https://www.aboutamazon.com/news/policy-news-views/how-ai-spots-fake-reviews-amazon) 📗 (kiểm trước khi đăng). So sánh: [PRODUCT_RESEARCH_3](../../PRODUCT_RESEARCH_3.md) mục 7.

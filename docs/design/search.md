@@ -87,3 +87,5 @@ Biến thể ranker lấy từ experiment service theo `user_id`/`session_id`.
 
 ## 10. Nguồn
 [Supabase — Hybrid search](https://supabase.com/docs/guides/ai/hybrid-search) 📘 · [DigitalOcean — Hybrid search](https://docs.digitalocean.com/products/vector-databases/postgresql/how-to/use-hybrid-search/) 📘 · Code: `agent_api/rag.py`, `agent_api/tools.py`.
+
+Bài gốc: RRF — [Cormack và cộng sự, SIGIR 2009](https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf) 📘 (`k = 60` gần tốt nhất nhưng không nhạy; trọng số theo nhánh là phần dự án thêm) · Embedding — [Multilingual E5](https://arxiv.org/abs/2402.05672) 📙. So sánh cách dùng: [PRODUCT_RESEARCH_3](../../PRODUCT_RESEARCH_3.md) mục 9.

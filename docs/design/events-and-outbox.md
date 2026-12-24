@@ -109,3 +109,5 @@ Event là nguồn cho Iceberg Bronze: job Spark streaming đọc `*.v1` → bả
 
 ## 10. Nguồn
 [microservices.io — Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html) 📗 · [microservices.io — Saga](https://microservices.io/patterns/data/saga.html) 📗 · Code: `streaming/producer/avro_producer.py`, `streaming/consumer/stream.py`, `streaming/feedback_processor.py`, `streaming/schemas/new_reviews.avsc`.
+
+Cách làm của công ty: [Zalando — transactional outbox](https://engineering.zalando.com/posts/2022/02/transactional-outbox-with-aws-lambda-and-dynamodb.html) 📗. So sánh: [PRODUCT_RESEARCH_3](../../PRODUCT_RESEARCH_3.md) mục 6.

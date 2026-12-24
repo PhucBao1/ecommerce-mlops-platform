@@ -96,3 +96,7 @@ Two-tower hơn thịnh hành 90 ngày **29%** về Recall@20, khoảng tin cậy
 
 ## 10. Nguồn
 Code: `recsys_api/main.py`, `loaders.py`, `README.md`, `inference_faiss.py`, `reranker.py`.
+
+Bài gốc: hai bước — [Covington và cộng sự, RecSys 2016](https://research.google/pubs/pub45530) 📙 · two-tower — [Yi và cộng sự, RecSys 2019](https://research.google/pubs/sampling-bias-corrected-neural-modeling-for-large-corpus-item-recommendations/) 📙 · baseline theo thời gian — [Ji và cộng sự, SIGIR 2020](https://arxiv.org/abs/2005.13829) 📘 · mua kèm — [Linden và cộng sự, 2003](https://ieeexplore.ieee.org/document/1167344) 📙.
+
+Yi và cộng sự sửa lệch do lấy mẫu âm trong batch. Ở đây train với softmax trên cả 20.000 sản phẩm nên không cần; khi catalog lớn tới mức phải lấy mẫu âm thì phải thêm. So sánh cách dùng: [PRODUCT_RESEARCH_3](../../PRODUCT_RESEARCH_3.md) mục 9.
