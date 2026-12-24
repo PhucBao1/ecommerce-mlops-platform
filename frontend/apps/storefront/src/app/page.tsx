@@ -1,7 +1,5 @@
 import Link from "next/link";
 
-import { AgentPanel } from "@ecom/ui/agent-panel";
-
 import { ProductList } from "@/components/product-list";
 import { Recommendations } from "@/components/recommendations";
 import { categoryName, getCategories, getCategoryProducts } from "@/lib/catalog";
@@ -45,7 +43,6 @@ export default async function HomePage() {
           <ProductList items={products?.items ?? []} source="browse" />
         </section>
       ))}
-      <AgentPanel />
     </main>
   );
 }

@@ -93,7 +93,8 @@ services:
     environment: &agent-env
       AGENT_DATABASE_URL: postgresql+psycopg://agent:${AGENT_DB_PASSWORD:-}@postgres-app:5432/agent_db
       # LLM qua gateway bằng alias (US-0.6). Không có khóa nhà cung cấp ở đây (A7)
-      LLM_GATEWAY_URL: http://llm-gateway:4000
+      # E2E trỏ sang fake-llm (`make e2e-agent`)
+      LLM_GATEWAY_URL: ${AGENT_LLM_GATEWAY_URL:-http://llm-gateway:4000}
       LLM_GATEWAY_KEY: ${LITELLM_KEY_AGENT_BUYER:?LITELLM_KEY_AGENT_BUYER chưa được set trong .env}
       AGENT_LLM_MODEL: ${AGENT_LLM_MODEL:-chat-default}
       # Danh tính từ JWT, rồi đổi lấy token hẹp cho từng service (identity-and-auth 4.3)
@@ -146,6 +147,15 @@ services:
       schema-registry:
         condition: service_healthy
     restart: unless-stopped
+
+  # Model giả trả lời theo kịch bản, chỉ cho E2E
+  fake-llm:
+    image: ${ECR_REGISTRY:-ecommerce-local}/agent-api:latest
+    container_name: fake-llm
+    profiles: [e2e]
+    command: ["python", "/fake/server.py"]
+    volumes:
+      - ../../tools/fake_llm:/fake:ro
 
   # QDRANT - vector DB (Switch: VECTOR_STORE_BACKEND=qdrant | faiss)
   qdrant:

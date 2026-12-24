@@ -7,23 +7,22 @@ import { useRef, useState, type FormEvent } from "react";
 import type { Cart, CheckoutRequest } from "@ecom/api-client";
 import { buttonClass, formatCents } from "@ecom/ui";
 
-import { addressErrors, normalizePhone, type AddressField, type AddressErrors } from "@/lib/address";
+import { ADDRESS_FIELDS, addressErrors, normalizePhone, type AddressField, type AddressErrors } from "@/lib/address";
 import { problemText, send } from "@/lib/post";
 
-const FIELDS: { name: AddressField; label: string; autoComplete: string; inputMode?: "tel" }[] = [
-  { name: "full_name", label: "Họ và tên", autoComplete: "name" },
-  { name: "phone", label: "Số điện thoại", autoComplete: "tel", inputMode: "tel" },
-  { name: "line", label: "Địa chỉ (số nhà, đường, phường/xã)", autoComplete: "street-address" },
-  { name: "province", label: "Tỉnh/thành phố", autoComplete: "address-level1" },
-];
+interface Props {
+  cart: Cart;
+  checkoutKey: string;
+  defaults: Record<AddressField, string>;
+  /** Giỏ do trợ lý chọn mà khách đã duyệt (chế độ 3) */
+  mandateId?: string;
+}
 
-type Defaults = Pick<CheckoutRequest["address"], "full_name" | "phone">;
-
-export function CheckoutForm({ cart, checkoutKey, defaults }: { cart: Cart; checkoutKey: string; defaults: Defaults }) {
+export function CheckoutForm({ cart, checkoutKey, defaults, mandateId }: Props) {
   const router = useRouter();
   // Giữ khóa của lần mở trang đầu tiên: trang tải lại dữ liệu (giá đổi) vẫn là cùng một lần đặt
   const [key] = useState(checkoutKey);
-  const [address, setAddress] = useState<Record<AddressField, string>>({ ...defaults, line: "", province: "" });
+  const [address, setAddress] = useState<Record<AddressField, string>>(defaults);
   const [method, setMethod] = useState<CheckoutRequest["payment_method"]>("simulated");
   const [errors, setErrors] = useState<AddressErrors>({});
   const [notice, setNotice] = useState<{ text: string; href?: string; link?: string } | null>(null);
@@ -32,7 +31,7 @@ export function CheckoutForm({ cart, checkoutKey, defaults }: { cart: Cart; chec
 
   function showErrors(found: AddressErrors) {
     setErrors(found);
-    const first = FIELDS.find((f) => found[f.name]);
+    const first = ADDRESS_FIELDS.find((f) => found[f.name]);
     if (first) form.current?.querySelector<HTMLInputElement>(`[name=${first.name}]`)?.focus();
   }
 
@@ -51,6 +50,7 @@ export function CheckoutForm({ cart, checkoutKey, defaults }: { cart: Cart; chec
         address: { ...address, phone: normalizePhone(address.phone) },
         payment_method: method,
         expected_total_cents: cart.total_cents,
+        ...(mandateId ? { mandate_id: mandateId } : {}),
       } satisfies CheckoutRequest,
       { "Idempotency-Key": key },
     );
@@ -65,7 +65,14 @@ export function CheckoutForm({ cart, checkoutKey, defaults }: { cart: Cart; chec
     }
     setBusy(false);
     const { code, errors: details = [] } = result.problem;
-    if (code === "PRICE_CHANGED") {
+    if (code === "MANDATE_CART_CHANGED" || code === "MANDATE_NOT_ACTIVE") {
+      // US-2.4 AC2: xem giỏ với giá hiện tại rồi tự quyết, coi như duyệt lại
+      setNotice({
+        text: code === "MANDATE_CART_CHANGED" ? "Giỏ hoặc giá đã khác lúc bạn duyệt." : "Lần duyệt giỏ này đã hết hạn.",
+        href: "/cart", link: "Xem lại giỏ rồi đặt",
+      });
+      router.refresh();
+    } else if (code === "PRICE_CHANGED") {
       setNotice({ text: "Giá vừa thay đổi. Bạn xem lại tổng tiền mới rồi bấm Đặt hàng." });
       router.refresh();
     } else if (["OUT_OF_STOCK", "ITEM_UNAVAILABLE", "CART_CHANGED", "CART_EMPTY"].includes(code)) {
@@ -89,7 +96,7 @@ export function CheckoutForm({ cart, checkoutKey, defaults }: { cart: Cart; chec
       <div className="space-y-8">
         <fieldset className="space-y-4">
           <legend className="text-lg font-semibold">1. Địa chỉ nhận hàng</legend>
-          {FIELDS.map((f) => {
+          {ADDRESS_FIELDS.map((f) => {
             const error = errors[f.name];
             return (
               <div key={f.name}>
