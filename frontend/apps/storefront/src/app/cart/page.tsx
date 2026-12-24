@@ -4,6 +4,7 @@ import Link from "next/link";
 import { buttonClass, formatCents } from "@ecom/ui";
 
 import { CartLines } from "@/components/cart-lines";
+import { Recommendations } from "@/components/recommendations";
 import { lineIssue } from "@/lib/orders";
 import { getCart } from "@/lib/shop";
 
@@ -35,6 +36,10 @@ export default async function CartPage() {
           <Link href="/checkout" prefetch={false} className={`mt-4 w-full ${buttonClass.primary} py-2.5`}>Thanh toán</Link>
         )}
       </aside>
+      <div className="md:col-span-2">
+        <Recommendations title="Hay được mua cùng"
+          input={{ slot: "cart.complements", cart_product_ids: [...new Set(cart.items.flatMap((i) => i.product_id ?? []))], top_k: 5 }} />
+      </div>
     </main>
   );
 }

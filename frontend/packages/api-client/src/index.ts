@@ -7,6 +7,8 @@ import createClient from "openapi-fetch";
 import type { components as OrderComponents, paths as OrderPaths } from "./generated/cart-order";
 import type { components as CatalogComponents, paths as CatalogPaths } from "./generated/catalog";
 import type { components, paths as IdentityPaths } from "./generated/identity";
+import type { components as RecoComponents, paths as RecoPaths } from "./generated/recommendation";
+import type { components as ReviewComponents, paths as ReviewPaths } from "./generated/review";
 import type { components as SearchComponents, paths as SearchPaths } from "./generated/search";
 import type { components as TrackingComponents, paths as TrackingPaths } from "./generated/tracking-ingest";
 
@@ -83,6 +85,36 @@ export function orderClient(baseUrl: string, accessToken: string | null, anonymo
     headers: {
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...(anonymousId ? { "X-Anonymous-Id": anonymousId } : {}),
+    },
+    cache: "no-store",
+  });
+}
+
+type ReviewSchemas = ReviewComponents["schemas"];
+export type Review = ReviewSchemas["ReviewOut"];
+export type MyReview = ReviewSchemas["MyReview"];
+export type ReviewSummary = ReviewSchemas["ReviewSummary"];
+export type ReviewCreate = ReviewSchemas["ReviewCreate"];
+
+/** Đọc review là công khai; viết và xem review của mình cần token của khách. */
+export function reviewClient(baseUrl: string, accessToken: string | null) {
+  return createClient<ReviewPaths>({
+    baseUrl,
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    cache: "no-store",
+  });
+}
+
+export type RecommendationRequest = RecoComponents["schemas"]["RecommendationRequest"];
+export type Recommendations = RecoComponents["schemas"]["Recommendations"];
+
+/** Khách chưa đăng nhập: gợi ý theo hành vi của `sessionId`. */
+export function recommendationClient(baseUrl: string, accessToken: string | null, sessionId?: string) {
+  return createClient<RecoPaths>({
+    baseUrl,
+    headers: {
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(sessionId ? { "X-Session-Id": sessionId } : {}),
     },
     cache: "no-store",
   });

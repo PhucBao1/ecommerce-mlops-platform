@@ -11,6 +11,8 @@ export function viewSource(raw: unknown): ViewSource {
   return VIEW_SOURCES.find((s) => s === raw) ?? "direct";
 }
 
+export type RecoSlot = "home.for_you" | "pdp.similar" | "cart.complements";
+
 export interface TrackEvents {
   "track.page.viewed.v1": { page: string; referrer: string | null };
   "track.product.viewed.v1": { product_id: string; source: ViewSource };
@@ -19,6 +21,8 @@ export interface TrackEvents {
   "track.cart_item.added.v1": { variant_id: string; quantity: number; source: ViewSource };
   "track.cart_item.removed.v1": { variant_id: string; quantity: number };
   "track.checkout.started.v1": { cart_value_cents: number; item_count: number };
+  "track.recommendation.impressed.v1": { recommendation_id: string; slot: RecoSlot; model_version: string; product_ids: string[] };
+  "track.recommendation.clicked.v1": { recommendation_id: string; product_id: string; position: number };
 }
 
 export type TrackEventName = keyof TrackEvents;
@@ -31,4 +35,6 @@ export const TRACK_EVENT_FIELDS: { [K in TrackEventName]: readonly (keyof TrackE
   "track.cart_item.added.v1": ["variant_id", "quantity", "source"],
   "track.cart_item.removed.v1": ["variant_id", "quantity"],
   "track.checkout.started.v1": ["cart_value_cents", "item_count"],
+  "track.recommendation.impressed.v1": ["recommendation_id", "slot", "model_version", "product_ids"],
+  "track.recommendation.clicked.v1": ["recommendation_id", "product_id", "position"],
 };

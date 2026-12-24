@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AgentPanel } from "@ecom/ui/agent-panel";
 
 import { ProductList } from "@/components/product-list";
+import { Recommendations } from "@/components/recommendations";
 import { categoryName, getCategories, getCategoryProducts } from "@/lib/catalog";
 
 export default async function HomePage() {
@@ -29,6 +30,7 @@ export default async function HomePage() {
             ))}
         </ul>
       </section>
+      <Recommendations title="Gợi ý cho bạn" input={{ slot: "home.for_you", top_k: 10 }} />
       {shelves.length === 0 ? <p className="text-muted">Chưa có sản phẩm nào. Nạp dữ liệu bằng `make seed`.</p> : null}
       {shelves.map(({ root, products }) => (
         <section key={root.id} aria-labelledby={`shelf-${root.id}`}>

@@ -5,7 +5,9 @@ import { notFound } from "next/navigation";
 import { buttonClass, formatCents } from "@ecom/ui";
 
 import { AutoRefresh, OrderActions } from "@/components/order-actions";
+import { ReviewForm } from "@/components/review-form";
 import { formatTime, REASON_LABEL, shortId, STATUS_LABEL, statusTone } from "@/lib/orders";
+import { getMyReviews } from "@/lib/reviews";
 import { getOrder } from "@/lib/shop";
 
 export const metadata: Metadata = { title: "Đơn hàng · Ecom Shop" };
@@ -24,6 +26,7 @@ const REFUND: Partial<Record<string, string>> = { PENDING: "Đang hoàn tiền",
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const order = await getOrder((await params).id);
   if (!order) notFound();
+  const mine = order.status === "DELIVERED" ? await getMyReviews(order.id) : null;
   const waiting = order.status === "AWAITING_PAYMENT" || order.status === "PENDING";
   const reason = order.cancel_reason ?? order.history.at(-1)?.reason;
   return (
@@ -53,9 +56,16 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <h2 id="items" className="text-lg font-semibold">Sản phẩm</h2>
         <ul className="mt-2 divide-y divide-border rounded-ui border border-border px-4 text-sm">
           {order.items.map((i) => (
-            <li key={i.variant_id} className="flex justify-between gap-4 py-3">
-              <Link href={`/p/${i.product_id}`} lang="en" className="line-clamp-2 hover:underline">{i.quantity} × {i.title}</Link>
-              <span className="shrink-0">{formatCents(i.unit_price_cents * i.quantity)}</span>
+            <li key={i.variant_id} className="py-3">
+              <div className="flex justify-between gap-4">
+                <Link href={`/p/${i.product_id}`} lang="en" className="line-clamp-2 hover:underline">{i.quantity} × {i.title}</Link>
+                <span className="shrink-0">{formatCents(i.unit_price_cents * i.quantity)}</span>
+              </div>
+              {mine?.has(i.product_id) ? (
+                <p className="mt-2 text-muted">Bạn đã đánh giá {mine.get(i.product_id)!.rating} sao</p>
+              ) : mine ? (
+                <ReviewForm orderId={order.id} productId={i.product_id} title={i.title} />
+              ) : null}
             </li>
           ))}
           <li className="flex justify-between py-3 text-base font-semibold"><span>Tổng cộng</span><span>{formatCents(order.total_cents)}</span></li>

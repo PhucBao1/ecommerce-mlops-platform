@@ -43,3 +43,12 @@ export async function getCategoryProducts(
   if (!data) throw new Error(`catalog trả ${response.status}`);
   return { items: data.items, nextPageToken: data.next_page_token ?? null };
 }
+
+/** Giữ thứ tự của `ids`; sản phẩm không còn bán thì bỏ. */
+export async function getProducts(ids: string[]): Promise<ProductSummary[]> {
+  if (ids.length === 0) return [];
+  const { data, response } = await client().GET("/v1/products", { params: { query: { ids: ids.join(",") } } });
+  if (!data) throw new Error(`catalog trả ${response.status}`);
+  const byId = new Map(data.items.map((p) => [p.id, p]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
