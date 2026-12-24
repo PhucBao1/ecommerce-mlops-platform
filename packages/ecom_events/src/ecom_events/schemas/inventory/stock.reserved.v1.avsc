@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "StockReservedPayload",
+  "namespace": "ecom.events.inventory",
+  "doc": "inventory.stock.reserved.v1 — giữ hàng cho đơn",
+  "fields": [
+    {"name": "variant_id", "type": "string"},
+    {"name": "order_id", "type": ["null", "string"], "default": null},
+    {"name": "quantity", "type": "int"},
+    {"name": "available", "type": "int", "doc": "on_hand - reserved sau thay đổi"},
+    {"name": "stock_version", "type": "long", "doc": "Tăng mỗi lần đổi của biến thể; consumer bỏ bản cũ hơn"}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "StockAdjustedPayload",
+  "namespace": "ecom.events.inventory",
+  "doc": "inventory.stock.adjusted.v1 — đổi tồn kho không do đơn hàng (nạp ban đầu, nhập hàng)",
+  "fields": [
+    {"name": "variant_id", "type": "string"},
+    {"name": "order_id", "type": ["null", "string"], "default": null},
+    {"name": "quantity", "type": "int"},
+    {"name": "available", "type": "int", "doc": "on_hand - reserved sau thay đổi"},
+    {"name": "stock_version", "type": "long", "doc": "Tăng mỗi lần đổi của biến thể; consumer bỏ bản cũ hơn"}
+  ]
+}

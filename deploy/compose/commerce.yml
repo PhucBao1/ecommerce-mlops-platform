@@ -74,6 +74,51 @@ services:
       - ../../data/dev:/data
     restart: "no"
 
+  # ------------------------------------------------------------ search
+  search-migrate:
+    build:
+      context: ../..
+      dockerfile: services/search/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/search:latest
+    container_name: search-migrate
+    profiles: [commerce]
+    command: ["alembic", "upgrade", "head"]
+    environment: &search-env
+      <<: *kafka-env
+      SEARCH_DATABASE_URL: postgresql+psycopg://search:${SEARCH_DB_PASSWORD:-}@postgres-app:5432/search_db
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    depends_on:
+      postgres-app:
+        condition: service_healthy
+    restart: "no"
+
+  search:
+    image: ${ECR_REGISTRY:-ecommerce-local}/search:latest
+    container_name: search
+    profiles: [commerce]
+    environment: *search-env
+    depends_on:
+      search-migrate:
+        condition: service_completed_successfully
+    healthcheck: *python-health
+    restart: unless-stopped
+
+  # Đồng bộ chỉ mục từ catalog.* và inventory.*
+  search-worker:
+    image: ${ECR_REGISTRY:-ecommerce-local}/search:latest
+    container_name: search-worker
+    profiles: [commerce]
+    command: ["python", "-m", "search.worker"]
+    environment: *search-env
+    depends_on:
+      search-migrate:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    restart: unless-stopped
+
   # ------------------------------------------------------------ tracking-ingest
   # Nhận event hành vi từ BFF, gửi Kafka track.*.v1. Không route qua Traefik: chỉ BFF gọi
   # nội bộ (http://tracking-ingest:8000), trình duyệt gửi vào /api/track của storefront.
