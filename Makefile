@@ -18,7 +18,7 @@ TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
 CHECK_PROFILES := "" "ai" "data local-db" "obs" "commerce" "frontend" "commerce frontend obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster commerce frontend"
 
-.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results rees46 simulated-users simulate seed e2e compose-check traefik-users
+.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results rees46 simulated-users simulate loadtest seed e2e compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -88,6 +88,9 @@ simulated-users:  ## 100 tài khoản sim-0001… trong Keycloak cho simulator
 
 simulate:  ## khách mô phỏng: make simulate ARGS="--rate 5 --minutes 10"
 	$(COMPOSE) --profile simulator run --rm simulator $(ARGS)
+
+loadtest:  ## k6 theo SLO: tìm kiếm, gợi ý, trang sản phẩm, checkout
+	$(COMPOSE) --profile simulator run --rm loadtest run $(ARGS) /slo.js
 
 land-events:  ## event từ Kafka → Iceberg local (stack chạy với HOST_PORTS=1)
 	scripts/spark_local.sh land_events.py --bootstrap localhost:9092 --registry http://localhost:8081 \

@@ -1,6 +1,6 @@
 # Design doc: storefront-ui
 
-Trạng thái: Implemented một phần (tìm → mua → đơn xong; gợi ý và viết đánh giá ở chặng sau) · Ngày: 12/12/2026 · Lát cắt: 1 · Service: storefront (Next.js)
+Trạng thái: Implemented (lát 1; đo Web Vitals chưa làm) · Ngày: 12/12/2026 · Lát cắt: 1 · Service: storefront (Next.js)
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [frontend-foundation](frontend-foundation.md), [DESIGN_SYSTEM](../ui/DESIGN_SYSTEM.md), [TRACKING_PLAN](../product/TRACKING_PLAN.md), [PRFAQ_storefront](../product/PRFAQ_storefront.md), [search](search.md), [checkout-saga](checkout-saga.md), [recsys-v2](recsys-v2.md), [review](review.md)
 
 ## 1. Bối cảnh và phạm vi

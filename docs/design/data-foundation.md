@@ -1,6 +1,6 @@
 # Design doc: data-foundation
 
-Trạng thái: Draft · Ngày: 13/12/2026 · Lát cắt: 1 · Service: pipeline dữ liệu, simulator
+Trạng thái: Implemented trên máy dev (phần AWS chờ có tài khoản) · Ngày: 13/12/2026 · Lát cắt: 1 · Service: pipeline dữ liệu, simulator
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [ADR-0012](../architecture/adr/0012-data-sources-amazon-rees46-vispam.md), [ADR-0013](../architecture/adr/0013-money-in-usd.md), [ADR-0014](../architecture/adr/0014-data-platform-on-aws.md), [ADR-0015](../architecture/adr/0015-english-product-content.md), [ADR-0016](../architecture/adr/0016-dev-sample-built-locally.md), [ARCHITECTURE_V2 mục 13](../architecture/ARCHITECTURE_V2.md), [catalog](catalog.md), [recsys-v2](recsys-v2.md), [review](review.md), [fraud-detection](fraud-detection.md), [tracking-and-experiment](tracking-and-experiment.md), [DATA_PRIVACY](../security/DATA_PRIVACY.md)
 
 > Thay cho bản cũ `data-foundation` (Tiki + REES46). Lý do đổi: ADR-0012.

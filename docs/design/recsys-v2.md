@@ -1,6 +1,6 @@
 # Design doc: recsys-v2
 
-Trạng thái: Implemented (gợi ý 3 vị trí), Draft (A/B, mô hình phiên, LTR) · Ngày: 12/12/2026, sửa 24/12/2026 · Lát cắt: 1 · Service: recommendation
+Trạng thái: Implemented (gợi ý 3 vị trí, A/B độ đa dạng), Draft (mô hình phiên, LTR) · Ngày: 12/12/2026, sửa 24/12/2026 · Lát cắt: 1 · Service: recommendation
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [data-foundation](data-foundation.md), [catalog](catalog.md), [tracking-and-experiment](tracking-and-experiment.md), [EVAL_PLAN](../quality/EVAL_PLAN.md), [identity-and-auth](identity-and-auth.md), [ADR-0017](../architecture/adr/0017-recommendation-service.md)
 
 ## 1. Bối cảnh và phạm vi

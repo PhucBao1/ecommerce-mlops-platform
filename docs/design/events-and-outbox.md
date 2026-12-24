@@ -1,6 +1,6 @@
 # Design doc: events-and-outbox
 
-Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 0 (thư viện), 1 (dùng cho checkout) · Service: `packages/ecom_events`, relay outbox, notification (lát 2)
+Trạng thái: Implemented (lát 0–1; notification ở lát 2) · Ngày: 12/12/2026 · Lát cắt: 0 (thư viện), 1 (dùng cho checkout) · Service: `packages/ecom_events`, relay outbox, notification (lát 2)
 Liên quan: [PRD lát 0](../product/prd/slice-0.md), [EVENT_GUIDELINES](../architecture/EVENT_GUIDELINES.md), [ADR-0009](../architecture/adr/0009-checkout-saga-orchestration-outbox.md), [TEST_STRATEGY](../quality/TEST_STRATEGY.md), [RUNBOOKS](../operations/RUNBOOKS.md) (RB-02, RB-03)
 
 ## 1. Bối cảnh và phạm vi

@@ -1,6 +1,6 @@
 # Design doc: search
 
-Trạng thái: Implemented (lát 1; chọn ranker qua experiment service làm cùng `experiments`) · Ngày: 12/12/2026 · Lát cắt: 1 · Service: search
+Trạng thái: Implemented (lát 1; interleaving chưa làm) · Ngày: 12/12/2026 · Lát cắt: 1 · Service: search
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [catalog](catalog.md), [ADR-0015](../architecture/adr/0015-english-product-content.md), [tracking-and-experiment](tracking-and-experiment.md), [EVAL_PLAN](../quality/EVAL_PLAN.md), [PRODUCT_RESEARCH mục A](../../PRODUCT_RESEARCH.md), [SLO](../operations/slo/SLO.md)
 
 ## 1. Bối cảnh và phạm vi
