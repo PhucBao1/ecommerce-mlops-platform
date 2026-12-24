@@ -28,7 +28,7 @@ flowchart LR
 | A10 | Data agent | SQL phá hoại / quét toàn bộ | User DB chỉ đọc trên Gold, `statement_timeout`, `LIMIT` bắt buộc |
 | A11 | Seller agent | Đổi giá hàng loạt sai | Giới hạn % thay đổi mỗi lần; duyệt bắt buộc; hoàn tác |
 | A12 | Spoofing (OWASP LLM03) | Client tự gửi phản hồi "đã duyệt" giả để vượt bước duyệt — tài liệu AI SDK cảnh báo rủi ro này | Trạng thái chờ duyệt lưu ở server (`pending_actions`), chỉ endpoint `:approve` với phiên user mới chuyển trạng thái; kiểm `args_hash` không đổi |
-| A13 | Info disclosure (OWASP LLM02/LLM08) | **Lỗi hiện có:** bộ nhớ hội thoại/sở thích khóa theo `customer_id` lấy từ body → đọc được lịch sử người khác | Khóa theo `user_id` từ token + `conversation_id` có kiểm sở hữu (agent-v2 mục 4.4) |
+| A13 | Info disclosure (OWASP LLM02/LLM08) | Đọc hội thoại của người khác (lỗi có thật ở bản trước lát 2, khóa theo `customer_id` lấy từ body) | Khóa theo `user_id` từ token + `conversation_id` có kiểm sở hữu, người khác nhận 404 (agent-v2 mục 4.4) — đã cài, có test |
 | A14 | Elevation / Spoofing | Agent **bên ngoài** (MCP, lát 5) dùng token để mua ngoài ý user hoặc tự duyệt | OAuth theo đặc tả MCP (Keycloak là authorization server, audience `mcp-gateway`), gateway đổi token trước khi gọi xuống; mua hàng chỉ qua mandate duyệt trên storefront — `docs/design/external-agent-api.md` |
 
 ## Kiểm thử

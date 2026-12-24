@@ -36,7 +36,7 @@
 - **Dữ liệu cũ của Tiki** (bỏ theo ADR-0012) có tên thật người mua → xóa khỏi lakehouse khi gỡ crawler. **Nguồn mới:** `user_id` Amazon băm lại với salt; nội dung review Amazon và ViSpamReviews có thể chứa SĐT/email/link → che trước khi hiển thị hay huấn luyện (design doc `data-foundation`, `review`).
 - Kho dữ liệu (Iceberg/dbt) và feature store chỉ chứa định danh giả; bảng ánh xạ `user_id` ↔ thông tin cá nhân chỉ nằm ở `identity_db`.
 - Log: middleware che email/SĐT (regex) trước khi ghi; trace không chứa nội dung tin nhắn agent theo mặc định.
-- Hội thoại agent: giữ 30 ngày nếu có `agent_memory`, ngược lại chỉ trong phiên.
+- Hội thoại agent: giữ 30 ngày nếu có `agent_memory`, ngược lại 24 giờ; khách xóa được bất cứ lúc nào (`DELETE /v1/conversations/{id}`).
 - Gửi dữ liệu cho LLM API bên ngoài: chỉ phần cần thiết; không gửi địa chỉ/SĐT; ghi rõ trong trang "Dữ liệu của tôi". Khi chạy LLM local thì không có rủi ro này.
 - Prompt/response lưu ở LiteLLM: tắt lưu nội dung, chỉ lưu metadata chi phí.
 - Thời hạn lưu: event tracking thô 13 tháng; log ứng dụng 14 ngày.

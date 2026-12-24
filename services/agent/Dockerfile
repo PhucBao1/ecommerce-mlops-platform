@@ -1,15 +1,6 @@
-# syntax=docker/dockerfile:1.4
-FROM python:3.10-slim AS base
+FROM python:3.10-slim
 
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential \
-        gosu \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN useradd --no-create-home --system --uid 1001 app
+WORKDIR /app
 
 # Deps từ uv.lock (REFACTOR_PLAN GĐ4). uv, pyproject gốc, lock, packages/ và pyproject của member
 # chỉ mount lúc cài → không nằm lại trong image; lớp này build lại khi chúng đổi.
@@ -24,33 +15,26 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.1,source=/uv,target=/bin/uv \
     cd /build && uv sync --frozen --package agent-api --no-dev --no-editable
 WORKDIR /app
 
-# agent_api dùng recsys_api.vector_store/reranker (import chéo, xử lý ở GĐ3)
 COPY services/agent/src /app/src
-COPY services/recsys/src /app/src
-COPY ml/recsys/src /app/src
+COPY services/agent/alembic.ini /app/alembic.ini
+COPY services/agent/migrations /app/migrations
+
+COPY kb-docs/policies /app/kb-docs/policies
+
+# Model embedding (MIT), ghim theo commit và sha256; không phụ thuộc mạng lúc chạy.
+# mkdir trước: ADD --chmod=644 tự tạo thư mục thì thư mục cũng 644, user app không vào được
+RUN mkdir -p /app/model
+ADD --checksum=sha256:dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88 --chmod=644 \
+    https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/onnx/model_qint8_avx512_vnni.onnx /app/model/
+ADD --checksum=sha256:0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39 --chmod=644 \
+    https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/onnx/tokenizer.json /app/model/
+ENV EMBEDDING_MODEL_DIR=/app/model
+
 ENV PYTHONPATH=/app/src
-
-# Rule guardrail đầu vào (policy_engine). Thiếu file thì engine không áp rule nào → phải có trong image
-COPY configs/policies /app/configs/policies
-ENV POLICY_RULES_PATH=/app/configs/policies/input_rules.yaml
-
-# item_lookup.parquet is mounted at runtime via docker-compose volume
-# (excluded from build context by .dockerignore *.parquet rule)
-
-RUN chown -R app:app /app
-
-# entrypoint.sh chạy как root TRƯỚC (bắt buộc, vì volume bind-mount từ host được
-# gắn SAU build image — Docker tự tạo thư mục host chưa tồn tại với quyền root,
-# "RUN chown" lúc build không chạm tới được) để chown đúng các path bind-mount
-# (model_cache/*) về uid app, rồi mới hạ quyền qua gosu trước khi exec uvicorn.
-# Thiếu bước này thì agent-api dừng với PermissionError trên host chưa từng có thư mục model_cache.
-COPY services/agent/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+RUN useradd --create-home --uid 10001 app
+USER app
 
 EXPOSE 8003
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"
-
-ENTRYPOINT ["/entrypoint.sh"]
+# Migration chạy riêng: `python -m agent_api.migrate` (container agent-migrate)
 CMD ["uvicorn", "agent_api.main:app", "--host", "0.0.0.0", "--port", "8003"]

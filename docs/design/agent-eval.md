@@ -4,7 +4,7 @@ Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 2 · Service: agent (c�
 Liên quan: [PRD lát 2](../product/prd/slice-2.md), [EVAL_PLAN](../quality/EVAL_PLAN.md), [agent-v2](agent-v2.md), [delegation-and-mandates](delegation-and-mandates.md), [THREAT_MODEL_agent](../security/THREAT_MODEL_agent.md), [llm-gateway](llm-gateway.md) mục 5
 
 ## 1. Bối cảnh và phạm vi
-Hiện có (`agent_api/eval/`):
+Có trước lát 2 (**đã gỡ ở PR 2.1** vì gọi đồ thị cũ và bám dữ liệu Tiki; viết lại ở PR 5.1):
 - `eval_dataset.py`: **100 câu** dùng chung — 45 tìm sản phẩm (nhãn là danh mục kỳ vọng, đã kiểm khớp catalog thật 1.744 item), 30 chính sách (đáp án lấy từ tài liệu KB thật), 15 câu mơ hồ/ngoài phạm vi (kỳ vọng từ chối khéo), phần còn lại đối kháng.
 - `ragas_eval.py`, `deepeval_eval.py`: chấm câu trả lời (answer relevancy, faithfulness, contextual recall, ngưỡng 0,7) bằng judge LLM; có kiểm từ chối khéo và chống tấn công. Judge gọi LLM gateway bằng alias `judge`, key `eval` (`agent_eval/gateway.py`, [llm-gateway](llm-gateway.md) mục 4.3a); MLflow ghi alias + model thật của judge.
 **Bộ 100 câu phải viết lại** vì nguồn dữ liệu đổi (ADR-0012): 45 câu sản phẩm đang bám catalog Tiki 1.744 item; 30 câu chính sách bám tài liệu KB là trang chính sách của Tiki. Thay bằng: câu sản phẩm bám catalog tiếng Việt 20.000 sản phẩm (nhãn là nhánh danh mục), câu chính sách bám **bộ chính sách do dự án tự viết** cho sàn mô phỏng (`kb-docs/policies/*.md` — đổi trả, giao hàng, hoàn tiền, bảo hành), giữ nguyên nhóm mơ hồ và đối kháng.

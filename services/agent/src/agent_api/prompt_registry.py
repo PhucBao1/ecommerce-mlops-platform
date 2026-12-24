@@ -1,86 +1,72 @@
-"""
-Prompt Registry — manages versioned system prompts for the shopping agent.
+"""Phiên bản system prompt: `prompts/buyer_<phiên bản>.txt`, bản đang dùng ghi ở Redis nên đổi không cần deploy.
 
-Stores active prompt version in Redis so all agent_api instances read the same
-version without restart. Supports atomic rollback.
-
-Usage:
-    registry = PromptRegistry()
-    registry.set_active("v2")        # deploy new version
-    active = registry.get_active()   # → "v2"
-    registry.rollback()              # → "v1" (previous version)
-
-Prompt files: services/agent/src/agent_api/prompts/system_{version}.txt
+    python -m agent_api.prompt_registry            # bản đang dùng và lịch sử
+    python -m agent_api.prompt_registry set v2
+    python -m agent_api.prompt_registry rollback
 """
 
 import logging
-import os
-import pathlib
-
-import redis
+import sys
+import time
+from pathlib import Path
 
 from ecom_common.redis_client import get_redis
 
+from agent_api.settings import get_settings
+
 logger = logging.getLogger(__name__)
-
-_PROMPTS_DIR = pathlib.Path(__file__).parent / "prompts"
-_ACTIVE_KEY = "agent:prompt:active"
-_HISTORY_KEY = "agent:prompt:history"
-_HISTORY_MAX = 10
-
-
-def _get_redis() -> redis.Redis:
-    return get_redis()
+PROMPTS = Path(__file__).parent / "prompts"
+ACTIVE, HISTORY = "agent:buyer:prompt:active", "agent:buyer:prompt:history"
+CACHE_SECONDS = 30
+_cache: tuple[float, str] | None = None
 
 
-class PromptRegistry:
-    def __init__(self):
-        self._r = _get_redis()
+def _file(version: str) -> Path:
+    return PROMPTS / f"buyer_{version}.txt"
 
-    def list_versions(self) -> list[str]:
-        """Return sorted list of available prompt file versions."""
-        versions = []
-        for f in sorted(_PROMPTS_DIR.glob("system_*.txt")):
-            versions.append(f.stem.replace("system_", ""))
-        return versions
 
-    def get_active(self) -> str:
-        """Return the currently active prompt version (default: v1)."""
-        return self._r.get(_ACTIVE_KEY) or os.getenv("AGENT_PROMPT_VERSION", "v1")
+def get_active() -> str:
+    """Redis hỏng thì dùng bản biết gần nhất, chưa có thì bản mặc định."""
+    global _cache
+    if _cache and time.monotonic() - _cache[0] < CACHE_SECONDS:
+        return _cache[1]
+    fallback = _cache[1] if _cache else get_settings().agent_prompt_version
+    try:
+        version = get_redis(timeout=1).get(ACTIVE) or get_settings().agent_prompt_version
+    except Exception as exc:
+        logger.warning("prompt_registry_unavailable", extra={"error": type(exc).__name__})
+        version = fallback
+    if not _file(version).is_file():
+        logger.error("prompt_version_missing", extra={"version": version})
+        version = get_settings().agent_prompt_version
+    _cache = (time.monotonic(), version)
+    return version
 
-    def set_active(self, version: str) -> None:
-        """Set a new active prompt version. Pushes previous to history stack."""
-        if not (_PROMPTS_DIR / f"system_{version}.txt").exists():
-            raise FileNotFoundError(f"Prompt file system_{version}.txt not found")
-        current = self.get_active()
-        if current:
-            self._r.lpush(_HISTORY_KEY, current)
-            self._r.ltrim(_HISTORY_KEY, 0, _HISTORY_MAX - 1)
-        self._r.set(_ACTIVE_KEY, version)
-        logger.info(
-            "prompt_registry: active version set to %s (was %s)", version, current
-        )
 
-    def rollback(self) -> str:
-        """Roll back to the previous prompt version. Returns the version rolled back to."""
-        previous = self._r.lpop(_HISTORY_KEY)
-        if not previous:
-            logger.warning("prompt_registry: no previous version to rollback to")
-            return self.get_active()
-        self._r.set(_ACTIVE_KEY, previous)
-        logger.info("prompt_registry: rolled back to %s", previous)
-        return previous
+def get_text(version: str) -> str:
+    return _file(version).read_text(encoding="utf-8").strip()
 
-    def get_prompt_text(self, version: str | None = None) -> str:
-        """Load prompt text for a version (defaults to active version)."""
-        version = version or self.get_active()
-        path = _PROMPTS_DIR / f"system_{version}.txt"
-        try:
-            return path.read_text(encoding="utf-8").strip()
-        except FileNotFoundError:
-            logger.warning("prompt_registry: file not found for version %s", version)
-            return ""
 
-    def history(self) -> list[str]:
-        """Return version history stack (most recent first)."""
-        return self._r.lrange(_HISTORY_KEY, 0, _HISTORY_MAX - 1)
+def set_active(version: str) -> None:
+    if not _file(version).is_file():
+        raise SystemExit(f"Không có {_file(version).name}")
+    r = get_redis()
+    r.lpush(HISTORY, r.get(ACTIVE) or get_settings().agent_prompt_version)
+    r.ltrim(HISTORY, 0, 9)
+    r.set(ACTIVE, version)
+
+
+def rollback() -> str:
+    r = get_redis()
+    if previous := r.lpop(HISTORY):
+        r.set(ACTIVE, previous)
+    return r.get(ACTIVE) or get_settings().agent_prompt_version
+
+
+if __name__ == "__main__":
+    match sys.argv[1:]:
+        case ["set", version]:
+            set_active(version)
+        case ["rollback"]:
+            rollback()
+    print("đang dùng:", get_active(), "· trước đó:", get_redis().lrange(HISTORY, 0, -1))

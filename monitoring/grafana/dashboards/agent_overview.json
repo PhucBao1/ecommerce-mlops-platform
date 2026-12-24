@@ -22,7 +22,7 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "LLM Request Rate (by status)",
+      "title": "Lượt trả lời (theo kết quả)",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -52,15 +52,15 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(llm_request_total[5m])) by (status)",
-          "legendFormat": "{{status}}"
+          "expr": "sum(rate(agent_turns_total[5m])) by (outcome)",
+          "legendFormat": "{{outcome}}"
         }
       ]
     },
     {
       "id": 2,
       "type": "timeseries",
-      "title": "LLM Latency Percentiles",
+      "title": "Chữ đầu tiên P50/P95/P99",
       "description": "Bucket đã sửa lại (0.5s-120s) để khớp thực tế Ollama CPU-only (~57-89s/câu đo được qua tools/loadtest/agent.py).",
       "gridPos": {
         "x": 12,
@@ -91,7 +91,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.50, sum(rate(llm_latency_seconds_bucket[5m])) by (le))",
+          "expr": "histogram_quantile(0.50, sum(rate(agent_first_text_seconds_bucket[5m])) by (le))",
           "legendFormat": "P50"
         },
         {
@@ -99,7 +99,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum(rate(llm_latency_seconds_bucket[5m])) by (le))",
+          "expr": "histogram_quantile(0.95, sum(rate(agent_first_text_seconds_bucket[5m])) by (le))",
           "legendFormat": "P95"
         },
         {
@@ -107,7 +107,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum(rate(llm_latency_seconds_bucket[5m])) by (le))",
+          "expr": "histogram_quantile(0.99, sum(rate(agent_first_text_seconds_bucket[5m])) by (le))",
           "legendFormat": "P99"
         }
       ]
@@ -115,7 +115,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "LLM Cost (Total, USD)",
+      "title": "Chi phí LLM (tổng, USD)",
       "gridPos": {
         "x": 0,
         "y": 8,
@@ -142,7 +142,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(llm_cost_usd_total)",
+          "expr": "sum(agent_llm_cost_usd_total)",
           "legendFormat": "total_cost"
         }
       ]
@@ -150,7 +150,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Search Cache Hit Rate (%)",
+      "title": "Token vào đã cache (%)",
       "gridPos": {
         "x": 6,
         "y": 8,
@@ -193,7 +193,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(search_cache_hit_total{type=\"semantic\"}[5m])) / sum(rate(search_cache_hit_total[5m])) * 100",
+          "expr": "sum(rate(agent_llm_tokens_total{kind=\"cached\"}[5m])) / sum(rate(agent_llm_tokens_total{kind=\"input\"}[5m])) * 100",
           "legendFormat": "hit_rate_pct"
         }
       ]
@@ -201,7 +201,7 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Token Usage Rate (by type)",
+      "title": "Token (theo loại)",
       "gridPos": {
         "x": 12,
         "y": 8,
@@ -231,15 +231,15 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(llm_tokens_total[5m])) by (token_type)",
-          "legendFormat": "{{token_type}}"
+          "expr": "sum(rate(agent_llm_tokens_total[5m])) by (kind)",
+          "legendFormat": "{{kind}}"
         }
       ]
     },
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Tool Call Rate (by tool)",
+      "title": "Lời gọi tool (theo tool)",
       "gridPos": {
         "x": 0,
         "y": 14,
@@ -269,15 +269,15 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(tool_call_total[5m])) by (tool_name)",
-          "legendFormat": "{{tool_name}}"
+          "expr": "sum(rate(agent_tool_calls_total[5m])) by (tool, status)",
+          "legendFormat": "{{tool}} {{status}}"
         }
       ]
     },
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Guardrail Block Rate (by reason)",
+      "title": "Bị chặn hoặc đánh dấu (theo lý do)",
       "gridPos": {
         "x": 12,
         "y": 14,
@@ -307,7 +307,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(guardrail_block_total[5m])) by (reason)",
+          "expr": "sum(rate(agent_guardrail_total[5m])) by (reason)",
           "legendFormat": "{{reason}}"
         }
       ]
@@ -315,7 +315,7 @@
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Agent Fallback Rate (by tier)",
+      "title": "Cả lượt P95",
       "description": "Theo dõi tần suất agent phải fallback (vd Ollama chết → RAG search trực tiếp, xem agent.py:344-365).",
       "gridPos": {
         "x": 0,
@@ -334,7 +334,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "s",
           "color": {
             "mode": "palette-classic"
           }
@@ -346,8 +346,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(agent_fallback_total[5m])) by (tier)",
-          "legendFormat": "{{tier}}"
+          "expr": "histogram_quantile(0.95, sum(rate(agent_turn_seconds_bucket[5m])) by (le))",
+          "legendFormat": "P95"
         }
       ]
     }
