@@ -18,7 +18,7 @@ TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
 CHECK_PROFILES := "" "ai" "data local-db" "obs" "commerce" "frontend" "commerce frontend obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster commerce frontend"
 
-.PHONY: help test lint fmt docs-check up down ps logs build compose-check traefik-users
+.PHONY: help test lint fmt docs-check up down ps logs build db-init sample seed compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -51,6 +51,17 @@ logs:  ## xem log: make logs SERVICE=recsys-api
 build:  ## build 1 service: make build SERVICE=recsys-api
 	@test -n "$(SERVICE)" || (echo "Thiếu SERVICE, ví dụ: make build SERVICE=recsys-api" && exit 1)
 	$(COMPOSE) --profile '*' build $(SERVICE)
+
+db-init:  ## tạo database còn thiếu trên volume postgres-app đã có
+	$(COMPOSE) up -d --wait postgres-app
+	$(COMPOSE) exec -T postgres-app bash /docker-entrypoint-initdb.d/01-databases.sh
+
+sample:  ## lọc mẫu Amazon vào data/dev (đọc ~84 GB qua mạng, chạy lại được)
+	UV_PROJECT_ENVIRONMENT=.venvs/spark-jobs uv sync --frozen --package spark-jobs --quiet
+	PYTHONPATH=pipelines/spark_jobs/src .venvs/spark-jobs/bin/python -m spark_jobs.jobs.make_dev_sample --out data/dev
+
+seed:  ## nạp sản phẩm từ data/dev: make seed [CATALOG_SIZE=20000]
+	HOST_UID=$$(id -u) HOST_GID=$$(id -g) $(COMPOSE) --profile commerce --profile seed run --rm catalog-import
 
 compose-check:  ## docker compose config cho từng tổ hợp profile chính
 	@for p in $(CHECK_PROFILES); do \

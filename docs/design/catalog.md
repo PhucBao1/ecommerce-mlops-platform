@@ -1,6 +1,6 @@
 # Design doc: catalog
 
-Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 1 · Service: catalog
+Trạng thái: Implemented (lát 1; điểm sao từ review chờ review service) · Ngày: 12/12/2026 · Lát cắt: 1 · Service: catalog
 Liên quan: [PRD lát 1](../product/prd/slice-1.md), [data-foundation](data-foundation.md), [search](search.md), [checkout-saga](checkout-saga.md), [API_GUIDELINES](../architecture/API_GUIDELINES.md), [EVENT_GUIDELINES](../architecture/EVENT_GUIDELINES.md), [ADR-0008](../architecture/adr/0008-postgres-single-instance-db-per-service.md)
 
 ## 1. Bối cảnh và phạm vi
@@ -22,16 +22,16 @@ Trang danh mục, trang chi tiết sản phẩm (PDP) và thẻ sản phẩm dù
 |---|---|---|
 | `categories` | `id`, `parent_id`, `name`, `name_vi` (NULL được, nhãn viết tay), `slug`, `path` | Cây danh mục từ `categories` phân cấp của Amazon, cắt tối đa 3 cấp |
 | `sellers` | `id`, `name`, `logo_url`, `status` | Từ trường `store` của Amazon; lát 3 gắn tài khoản Keycloak (`seller_id`) |
-| `products` | `id` (`prd_…`), `source_id` (`parent_asin`), `seller_id`, `category_id`, `brand`, `title`, `features[]`, `description`, `rating_avg`, `rating_count`, `status`, `version` | Tiếng Anh gốc (ADR-0015) |
+| `products` | `id` (`prd_…`), `source_id` (`parent_asin`), `seller_id`, `category_id`, `brand`, `title`, `features[]`, `description`, `rating_avg`, `rating_count`, `released_on`, `status`, `content_hash`, `version` | Tiếng Anh gốc (ADR-0015) |
 | `variants` | `id` (`var_…`), `product_id`, `sku`, `price_cents`, `list_price_cents`, `attributes jsonb` | Lát 1: **một variant mặc định** mỗi sản phẩm |
 | `product_attributes` | `product_id`, `key`, `value`, `source{dataset|seller|enrichment}`, `confidence` | Từ `details` của Amazon, giữ khóa gốc; `source` dùng cho enrichment lát 3 |
-| `product_images` | `product_id`, `url`, `position` | Lát 1: chỉ `thumbnail_url` |
+| `product_images` | `product_id`, `url`, `position` | URL ảnh gốc của Amazon; ảnh vị trí 0 là thumbnail |
 | `outbox` | theo [events-and-outbox](events-and-outbox.md) | |
 
 Giá là **số nguyên cent USD**, lấy thẳng từ giá Amazon, không quy đổi ([ADR-0013](../architecture/adr/0013-money-in-usd.md)). `version` tăng mỗi lần sửa → khóa lạc quan và giúp consumer bỏ event cũ.
 
 ### 4.2 Nạp dữ liệu
-Job `catalog-import` (chạy tay / Airflow) đọc `silver.catalog_subset` → upsert theo `source_id` (`parent_asin`), mỗi sản phẩm thay đổi ghi một event vào outbox. `details` → `product_attributes(source=dataset)`. Amazon không có tồn kho → **tồn kho ban đầu sinh mô phỏng** theo độ phổ biến (`rating_number`) và xuất file cho cart-order nạp — catalog không giữ tồn kho. Một variant mặc định mỗi sản phẩm (metadata Amazon chỉ có ở mức `parent_asin`).
+Job `catalog-import` (`make seed`) đọc `data/dev/catalog_subset.parquet` do `make sample` sinh ra ([ADR-0016](../architecture/adr/0016-dev-sample-built-locally.md); trên AWS là `silver.catalog_subset`, cùng cột) → upsert theo `source_id` (`parent_asin`), mỗi sản phẩm thay đổi ghi một event vào outbox; `content_hash` không đổi thì bỏ qua (không tăng `version`, không phát event). Điểm sao chỉ lấy từ Amazon ở lần nạp đầu (mục 4.5). `details` → `product_attributes(source=dataset)`. Amazon không có tồn kho → **tồn kho ban đầu sinh mô phỏng** theo độ phổ biến (`rating_number`) và xuất file cho cart-order nạp — catalog không giữ tồn kho. Một variant mặc định mỗi sản phẩm (metadata Amazon chỉ có ở mức `parent_asin`).
 
 ### 4.3 API (đọc, lát 1)
 | Endpoint | Mô tả |
@@ -39,7 +39,9 @@ Job `catalog-import` (chạy tay / Airflow) đọc `silver.catalog_subset` → u
 | `GET /v1/products/{id}` | Chi tiết + variants + thuộc tính + ảnh |
 | `GET /v1/products?ids=a,b,c` | Lấy theo lô (tối đa 100) — cho search, recsys, giỏ hàng |
 | `GET /v1/categories` , `GET /v1/categories/{id}/products?page_token=` | Duyệt danh mục, sắp xếp `popular|price_asc|price_desc|newest` |
-| `GET /v1/variants/{id}/price` | Giá hiện tại — cart-order gọi lúc checkout |
+| `GET /v1/variants/{id}/price` | Giá hiện tại của một biến thể |
+| `GET /v1/variants?ids=a,b,c` | Giá, tên, ảnh theo lô (tối đa 100) — cart-order gọi cho giỏ hàng và lúc checkout |
+
 Tìm kiếm **không** ở đây (service `search`).
 
 ### 4.4 Event

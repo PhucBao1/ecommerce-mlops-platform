@@ -1,6 +1,7 @@
 #!/bin/bash
-# Tạo database + user riêng cho từng service (ADR-0008). Chạy 1 lần khi volume
-# postgres-app còn trống (cơ chế /docker-entrypoint-initdb.d của image postgres).
+# Tạo database + user riêng cho từng service (ADR-0008). Tự chạy khi volume postgres-app
+# còn trống (cơ chế /docker-entrypoint-initdb.d); volume đã có thì chạy `make db-init` để tạo
+# database còn thiếu — chạy lại được, không đụng database đã có.
 # Mật khẩu đọc từ biến <SERVICE>_DB_PASSWORD; bỏ trống thì bỏ qua service đó.
 set -euo pipefail
 
@@ -8,6 +9,11 @@ create_db() {
   local db="$1" user="$2" password="$3" extension="${4:-}"
   if [ -z "$password" ]; then
     echo "initdb: bỏ qua ${db} (chưa đặt mật khẩu)"
+    return
+  fi
+  if [ "$(psql -tA --username "$POSTGRES_USER" --dbname postgres \
+          -c "SELECT 1 FROM pg_database WHERE datname = '${db}'")" = 1 ]; then
+    echo "initdb: ${db} đã có, bỏ qua"
     return
   fi
   psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
