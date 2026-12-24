@@ -48,9 +48,10 @@ def idempotency_key(action_id: str) -> str:
 
 def card(a: Action) -> dict:
     """Dữ liệu cho thẻ duyệt ở giao diện."""
+    done = a.result or {}
     out = {"id": a.id, "tool": a.tool, "status": a.status, "preview": a.preview, "mandate_id": a.mandate_id,
-           "expires_at": a.expires_at.isoformat()}
-    return out | ({"error": a.result["message"]} if a.status == "FAILED" else {})
+           "expires_at": a.expires_at.isoformat(), "order_id": done.get("order_id")}
+    return out | ({"error": done["message"]} if a.status == "FAILED" else {})
 
 
 def _emit(session: Session, a: Action, event: str, actor: Actor, **extra) -> None:
@@ -158,7 +159,7 @@ def execute(tool_context, action_id: str) -> Action:
             _move(a, "FAILED" if error else "EXECUTED")
             a.result = {"error": code, "message": error} if error else result
             _emit(session, a, "executed", _agent(a), args_summary=json.dumps(a.args), succeeded=error is None, error_code=code,
-                  order_id=a.args.get("order_id"))
+                  order_id=(a.result or {}).get("order_id") or a.args.get("order_id"))
     return a
 
 

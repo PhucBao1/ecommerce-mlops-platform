@@ -446,6 +446,70 @@
         }
       }
     },
+    "/v1/checkout:by-mandate": {
+      "post": {
+        "tags": [
+          "checkout"
+        ],
+        "summary": "Checkout By Mandate",
+        "operationId": "checkout_by_mandate_v1_checkout_by_mandate_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentCheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/orders": {
       "get": {
         "tags": [
@@ -849,6 +913,28 @@
         ],
         "title": "Address"
       },
+      "AgentCheckoutRequest": {
+        "properties": {
+          "mandate_id": {
+            "type": "string",
+            "pattern": "^mnd_[0-9a-f]{32}$",
+            "title": "Mandate Id"
+          },
+          "expected_total_cents": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expected Total Cents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mandate_id",
+          "expected_total_cents"
+        ],
+        "title": "AgentCheckoutRequest",
+        "description": "Chế độ 4. Địa chỉ và cách trả tiền nằm trong mandate, agent không gửi được."
+      },
       "CartItemAdd": {
         "properties": {
           "variant_id": {
@@ -1233,6 +1319,21 @@
             "type": "boolean",
             "title": "Cancellable"
           },
+          "placed_by_agent": {
+            "type": "boolean",
+            "title": "Placed By Agent"
+          },
+          "mandate_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mandate Id"
+          },
           "expires_at": {
             "anyOf": [
               {
@@ -1268,6 +1369,8 @@
           "refund_status",
           "cancel_reason",
           "cancellable",
+          "placed_by_agent",
+          "mandate_id",
           "expires_at",
           "history"
         ],

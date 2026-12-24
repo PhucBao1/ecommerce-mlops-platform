@@ -889,6 +889,13 @@
           "category_id": {
             "type": "string",
             "title": "Category Id"
+          },
+          "category_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Category Ids"
           }
         },
         "type": "object",
@@ -899,7 +906,8 @@
           "title",
           "thumbnail_url",
           "seller_id",
-          "category_id"
+          "category_id",
+          "category_ids"
         ],
         "title": "VariantSummary",
         "description": "Đủ để hiện một dòng giỏ hàng và chụp vào đơn."

@@ -95,9 +95,15 @@ class CustomerApi:
             return 1
         return max((d["mode"] for d in items), default=1)
 
+    def _mandates(self) -> list[dict]:
+        return self.call("identity", "GET", "/v1/users/me/mandates", scope="delegation:read")["items"]
+
     def mandate_status(self, mandate_id: str) -> str | None:
-        items = self.call("identity", "GET", "/v1/users/me/mandates", scope="delegation:read")["items"]
-        return next((m["status"] for m in items if m["id"] == mandate_id), None)
+        return next((m["status"] for m in self._mandates() if m["id"] == mandate_id), None)
+
+    def purchase_mandate(self) -> dict | None:
+        """Hạn mức đặt đơn đang có hiệu lực; identity giữ cho nó là duy nhất."""
+        return next((m for m in self._mandates() if m["kind"] == "open" and m["status"] == "APPROVED"), None)
 
     def remembers(self) -> bool:
         try:

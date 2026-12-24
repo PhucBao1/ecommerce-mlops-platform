@@ -1,6 +1,6 @@
 # Design doc: delegation-and-mandates
 
-Trạng thái: Draft · Ngày: 12/12/2026 · Lát cắt: 2 · Service: identity (ủy quyền, mandate), cart-order (kiểm khi checkout), storefront (giao diện)
+Trạng thái: Draft (backend đã cài đủ; còn giao diện hạn mức) · Ngày: 12/12/2026 · Lát cắt: 2 · Service: identity (ủy quyền, mandate), cart-order (kiểm khi checkout), storefront (giao diện)
 Liên quan: [PRD lát 2](../product/prd/slice-2.md), [identity-and-auth](identity-and-auth.md) mục 4.3–4.6, [agent-v2](agent-v2.md), [checkout-saga](checkout-saga.md) mục 4.5, [PRFAQ_storefront](../product/PRFAQ_storefront.md), [PERSONAS](../product/PERSONAS.md) (P1, P2), [PRODUCT_RESEARCH_2 Phần II](../../PRODUCT_RESEARCH_2.md)
 
 ## 1. Bối cảnh và phạm vi
@@ -56,11 +56,16 @@ Theo AP2, ràng buộc là điểm mở rộng có `type` và thuật toán đá
 4. User tự bấm checkout ở storefront; `POST /v1/checkout` kèm `mandate_id`; cart-order hỏi identity `:verify-cart`, món, số lượng hoặc giá khác lúc duyệt → 409 `MANDATE_CART_CHANGED`, phải duyệt lại.
 
 ### 4.3 Luồng chế độ 4 (người dùng duyệt trước)
-1. User duyệt mandate **mở** (UI, phiên user) → `APPROVED`, hạn ngắn.
-2. Agent gom giỏ, gọi tool `checkout(mandate_id=open)`.
-3. cart-order gọi identity `POST /v1/mandates/{open_id}:authorize` với `order_id` và giỏ hiện tại. Trong **một transaction**, identity khóa ủy quyền rồi mandate; kiểm chủ sở hữu, agent, `APPROVED`, còn hạn, ủy quyền còn hiệu lực, giỏ thỏa mọi ràng buộc; tạo mandate **đóng** (`parent_id=open`, `order_id`); cộng `used_*` và `delegations.spent_cents`; đủ `max_orders` thì open thành `USED`. Trả `mandate_id` của mandate đóng.
-4. cart-order tạo đơn với mandate đóng đó.
-5. Đơn không thành (hết hàng, service chết giữa chừng…) → cart-order gọi `POST /v1/mandates/by-order/{order_id}:release`: trả lại hạn mức, open mandate về `APPROVED` nếu còn hạn và chưa bị thu hồi (AP2 chỉ cho dùng mandate mở tiếp khi có biên nhận từ chối của lần trước ([AP2 spec](https://ap2-protocol.org/ap2/specification/) 📗); ở đây `:release` đóng vai trò đó).
+1. Khách duyệt mandate **mở** (UI, phiên khách) → `APPROVED`, hạn ngắn. Mỗi lúc chỉ một mandate mở có hiệu lực: duyệt cái mới thì cái cũ thành `REVOKED` (`SUPERSEDED`).
+2. Agent gom giỏ rồi gọi tool `checkout`. Tool tự tìm mandate đang hiệu lực; model không chọn mandate, không thấy địa chỉ.
+3. Tool gọi cart-order `POST /v1/checkout:by-mandate` (`mandate_id`, tổng tiền agent đã thấy). cart-order tính lại giỏ theo catalog, ghi một dòng `mandate_holds` `PENDING` rồi mới xin phép identity.
+4. identity `POST /v1/mandates/{open_id}:authorize` với `order_id` và giỏ. Trong **một transaction**: khóa ủy quyền rồi mandate; kiểm chủ sở hữu, agent, `APPROVED`, còn hạn, ủy quyền còn hiệu lực, giỏ thỏa mọi ràng buộc; tạo mandate **đóng** (`parent_id=open`, `order_id`); cộng `used_*` và `delegations.spent_cents`; đủ `max_orders` thì open thành `USED`. Trả mã mandate đóng và **địa chỉ giao trong mandate**; địa chỉ đã bị xóa → 409 `ADDRESS_GONE`.
+5. cart-order tạo đơn COD gắn `orders.mandate_id`, chuyển `mandate_holds` sang `PLACED` trong cùng transaction.
+6. Đơn không thành → `RELEASING`, gọi `POST /v1/mandates/by-order/{order_id}:release`: trả lại hạn mức, open mandate về `APPROVED` nếu còn hạn và chưa bị thu hồi (AP2 chỉ cho dùng mandate mở tiếp khi có biên nhận từ chối của lần trước ([AP2 spec](https://ap2-protocol.org/ap2/specification/) 📗); ở đây `:release` đóng vai trò đó).
+
+**Service chết giữa bước 4 và 5:** job `release-mandates` của cart-order (30 giây một lần) trả hạn mức cho mọi dòng `PENDING` quá 2 phút. Bước 5 khóa đúng dòng đó, nên một đơn không thể vừa được tạo vừa bị trả hạn mức. Mã đơn suy từ `Idempotency-Key`: gửi lại cùng khóa là hỏi lại đúng đơn cũ.
+
+**Khách tự hủy đơn đã đặt thành công:** hạn mức không được trả lại. Khách đã đổi ý về lần mua đó, nên agent cần được duyệt lại.
 
 Hai lệnh đều gọi lại an toàn theo mã đơn. `:release` tới trước `:authorize` thì giữ chỗ mã đơn, để lệnh tới muộn bị từ chối. Giỏ gửi lên phải mang `category_ids` từ gốc tới lá, nên cho phép một danh mục cha là cho phép cả danh mục con.
 

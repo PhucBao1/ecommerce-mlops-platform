@@ -115,6 +115,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/checkout:by-mandate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Checkout By Mandate */
+        post: operations["checkout_by_mandate_v1_checkout_by_mandate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders": {
         parameters: {
             query?: never;
@@ -257,6 +274,16 @@ export interface components {
             line: string;
             /** Province */
             province: string;
+        };
+        /**
+         * AgentCheckoutRequest
+         * @description Chế độ 4. Địa chỉ và cách trả tiền nằm trong mandate, agent không gửi được.
+         */
+        AgentCheckoutRequest: {
+            /** Mandate Id */
+            mandate_id: string;
+            /** Expected Total Cents */
+            expected_total_cents: number;
         };
         /** CartItemAdd */
         CartItemAdd: {
@@ -408,6 +435,10 @@ export interface components {
             cancel_reason: string | null;
             /** Cancellable */
             cancellable: boolean;
+            /** Placed By Agent */
+            placed_by_agent: boolean;
+            /** Mandate Id */
+            mandate_id: string | null;
             /** Expires At */
             expires_at: string | null;
             /** History */
@@ -724,6 +755,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CheckoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkout_by_mandate_v1_checkout_by_mandate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentCheckoutRequest"];
             };
         };
         responses: {

@@ -66,13 +66,15 @@ COD: bỏ bước 3, đơn `CONFIRMED` ngay sau giữ hàng, thanh toán ghi nh�
 | Đọc đơn (không trả địa chỉ, link thanh toán) | `order:read` | 1 |
 | Thêm, đổi số lượng, bỏ món | `cart:write` | 2 |
 | Hủy đơn | `order:cancel` | 2 |
+| Đặt đơn COD trong hạn mức: `POST /v1/checkout:by-mandate` | `checkout:request` | 4, luôn hỏi thẳng identity (không cache) |
 
-- Vẫn chỉ nhận token của khách: `me:merge`, `me:restore`, và `POST /v1/checkout` tới khi có mandate-checkout.
-- Chế độ 4: `POST /v1/checkout` kèm `mandate_id` (mandate mở) → gọi identity `POST /v1/mandates/{id}:authorize` với giỏ hiện tại, nhận mandate đóng, lưu vào `orders.mandate_id`; đơn không thành thì gọi `:release`. Chế độ 3: user tự checkout, kèm `mandate_id` thì cart-order hỏi identity `:verify-cart` trước khi tạo đơn; giỏ hoặc giá khác lúc duyệt → 409 `MANDATE_CART_CHANGED`. Chi tiết: [delegation-and-mandates](delegation-and-mandates.md).
+- Vẫn chỉ nhận token của khách: `me:merge`, `me:restore`, và `POST /v1/checkout`.
+- Chế độ 4 có endpoint riêng, vì agent không gửi địa chỉ hay cách trả tiền: hai thứ đó lấy từ mandate. Bước tạo đơn (khóa giỏ, giữ hàng, `CONFIRMED`) dùng chung code với checkout của khách. `orders.mandate_id` giữ mandate đóng; bảng `mandate_holds` theo dõi các lần xin phép chưa có đơn. Chế độ 3: user tự checkout, kèm `mandate_id` thì cart-order hỏi identity `:verify-cart` trước khi tạo đơn; giỏ hoặc giá khác lúc duyệt → 409 `MANDATE_CART_CHANGED`. Chi tiết: [delegation-and-mandates](delegation-and-mandates.md).
 
 ### 4.6 Job nền
 - Hết hạn reservation (mỗi phút): đơn `PENDING` hoặc `AWAITING_PAYMENT` quá 15 phút → `by-order/{id}:cancel` ở payment-sim, trả về trạng thái cuối (tránh hủy đơn đã trả tiền nhưng event đến trễ) → `CONFIRMED` nếu đã trả, `CANCELLED` nếu chưa. payment-sim không trả lời thì chưa hủy.
 - Hoàn tiền đơn đã hủy và ghi nhận tiền COD (15 giây): thử lại tới khi xong.
+- Trả hạn mức của lần đặt dở dang (30 giây): `mandate_holds` `PENDING` quá 2 phút.
 - Đối soát hằng ngày: đơn `CONFIRMED` phải có payment thành công và ngược lại; lệch → cảnh báo.
 
 ## 5. ML/AI (lớp 3)

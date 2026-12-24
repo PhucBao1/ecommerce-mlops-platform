@@ -84,7 +84,6 @@ sequenceDiagram
 | `PATCH /v1/users/me` | Sửa hồ sơ — **đã làm (lát 0)**: `display_name`, `phone`, `locale`, `personalization` (lát 1); địa chỉ nằm trong đơn hàng |
 | `GET/PUT /v1/users/me/consents` | Đồng ý theo mục đích (DATA_PRIVACY mục 2): `agent_memory`, mặc định chưa đồng ý. `personalization` vẫn nằm trong hồ sơ (lát 1). Agent đọc được, không sửa được |
 | `GET/POST /v1/users/me/addresses`, `POST …/{id}:make_default`, `DELETE …/{id}` | Sổ địa chỉ, tối đa 10, địa chỉ đầu tiên là mặc định. **Token agent bị từ chối** |
-| `GET /v1/internal/users/{user_id}/addresses/{id}` | Chỉ `svc-cart-order`: lấy địa chỉ lúc tạo đơn từ mandate |
 | `POST /v1/users/me/delegations` | Chọn chế độ: `mode` (1–4), chế độ 4 thêm `max_order_cents`, `max_total_cents`, `expires_in_hours`. Thay hẳn ủy quyền cũ, mandate của nó thành `REVOKED` |
 | `GET /v1/users/me/delegations`, `DELETE /v1/users/me/delegations/{id}` | Xem (agent chỉ thấy của chính nó, cần scope `delegation:read`), thu hồi (chỉ khách) |
 | `GET /v1/internal/users/{id}/contact` | Chỉ `svc-notification`; đọc email đã xác minh từ Keycloak bằng `svc-identity` (quyền `view-users`), không lưu |

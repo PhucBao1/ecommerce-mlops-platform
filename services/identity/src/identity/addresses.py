@@ -1,9 +1,9 @@
-"""Sổ địa chỉ. Dữ liệu cá nhân: agent không đọc được, chỉ cart-order lấy lúc tạo đơn."""
+"""Sổ địa chỉ. Dữ liệu cá nhân: agent không đọc được; ra khỏi identity duy nhất qua `:authorize`, cho cart-order."""
 
 import uuid
 from typing import Annotated
 
-from ecom_common.auth import Principal, require_service, require_user_actor
+from ecom_common.auth import Principal, require_user_actor
 from ecom_common.problems import ProblemError, not_found
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -92,9 +92,3 @@ def delete_address(address_id: str, principal: Principal = Depends(require_user_
     session.delete(_own(session, address_id, principal.user_id))
     session.commit()
     return Response(status_code=204)
-
-
-@router.get("/internal/users/{user_id}/addresses/{address_id}", response_model=AddressOut,
-            dependencies=[Depends(require_service("svc-cart-order"))])
-def internal_address(user_id: str, address_id: str, session: Session = Depends(get_session)):
-    return _own(session, address_id, user_id)

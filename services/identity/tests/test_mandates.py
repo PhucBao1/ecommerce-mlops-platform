@@ -31,7 +31,7 @@ def open_mandate(client, sub="u-1", approve=True, **constraints):
 
 def authorize(client, m, order_id="ord_1", *, item=None, sub="u-1", **changes):
     body = {"order_id": order_id, "user_id": sub, "agent": "agent-buyer", "items": [{**ITEM, **(item or {})}],
-            "payment_method": "cod", "ship_to_address_id": m["constraints"]["ship_to_address_id"], **changes}
+            "payment_method": "cod", **changes}
     return client.post(f"/v1/mandates/{m['id']}:authorize", json=body, headers=service())
 
 
@@ -97,6 +97,7 @@ def test_us_2_5_ac1_order_gets_its_own_closed_mandate(client):
     m = open_mandate(client, category_ids=["cat_filter"])
     r = authorize(client, m)
     assert r.status_code == 200, r.text
+    assert set(r.json()["address"]) == {"full_name", "phone", "line", "province"}
     again = authorize(client, m)  # cart-order gọi lại vì mất phản hồi
     assert again.json() == r.json() and spent(client) == 2000
     rows = mandates(client)
@@ -111,7 +112,6 @@ def test_us_2_5_ac1_order_gets_its_own_closed_mandate(client):
     ({"category_ids": ["cat_other"]}, {}, {}, "CATEGORY"),
     ({"product_ids": ["prd_9"]}, {}, {}, "PRODUCT"),
     ({}, {}, {"payment_method": "simulated"}, "PAYMENT_METHOD"),
-    ({}, {}, {"ship_to_address_id": "adr_other"}, "ADDRESS"),
 ])
 def test_us_2_5_ac2_violation_is_refused_with_a_reason(client, constraints, item, changes, reason):
     delegate(client)

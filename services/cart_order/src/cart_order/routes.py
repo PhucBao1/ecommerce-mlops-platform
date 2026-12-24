@@ -56,7 +56,8 @@ def _detail(o: Order, principal: Principal) -> OrderDetail:
     return OrderDetail(
         **_summary(o), shipping=Address(**o.shipping) if private else None, payment_method=o.payment_method,
         payment_redirect_url=o.payment_url if private else None, refund_status=o.refund_status, cancel_reason=o.cancel_reason,
-        cancellable=o.status in CANCELLABLE, expires_at=o.expires_at,
+        cancellable=o.status in CANCELLABLE, placed_by_agent=o.actor.get("type") == "agent",
+        mandate_id=o.mandate_id, expires_at=o.expires_at,
         history=[StatusChange(status=h.status, reason=h.reason, at=h.at) for h in o.history])
 
 
