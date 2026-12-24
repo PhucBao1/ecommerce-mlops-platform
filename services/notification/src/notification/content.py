@@ -28,7 +28,7 @@ CANCEL_REASONS = {
 }
 TOOLS = {
     "add_to_cart": "thêm hàng vào giỏ", "update_cart_item": "đổi số lượng trong giỏ", "remove_from_cart": "bỏ món khỏi giỏ",
-    "cancel_order": "hủy đơn hàng", "propose_cart": "duyệt cả giỏ trợ lý đã chọn",
+    "cancel_order": "hủy đơn hàng", "propose_cart": "đưa bạn duyệt giỏ đã chọn",
 }
 
 

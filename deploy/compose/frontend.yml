@@ -11,6 +11,7 @@ x-frontend-env: &frontend-env
   CATALOG_URL: http://catalog:8000
   SEARCH_URL: http://search:8000
   CART_ORDER_URL: http://cart-order:8000
+  NOTIFICATION_URL: http://notification:8000
   REVIEW_URL: http://review:8000
   RECOMMENDATION_URL: http://recommendation:8000
   TRACKING_URL: http://tracking-ingest:8000

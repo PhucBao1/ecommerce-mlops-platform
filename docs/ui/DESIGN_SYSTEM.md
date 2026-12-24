@@ -23,9 +23,9 @@
 | `SearchBar` | storefront | Gợi ý khi gõ; gửi `track.search.submitted.v1` |
 | `AgentPanel` | storefront, seller, ops | Stream token, hiển thị tool đang chạy, lỗi thân thiện |
 | `ApprovalCard` | AgentPanel | Nêu rõ hành động, đối tượng, số tiền; nút **Duyệt** / **Từ chối**; không tự duyệt khi hết giờ. Trong code là `ActionCard`, vì còn hiện kết quả và cả giỏ của chế độ 3 |
-| `DelegationSettings` | storefront | Chọn chế độ 1–4, hạn mức, thời hạn; giải thích bằng lời thường. Trong code là `ModeSettings`; chế độ 4 thêm ở PR mandate-checkout |
-| `MandateCard` | AgentPanel | Duyệt mandate mở (chế độ 4) diễn đạt thành câu ("tối đa 1 đơn, ≤ $25.00, danh mục…, đến…") hoặc giỏ đóng (chế độ 3) |
-| `NotificationBell` | header 3 app | Số chưa đọc, danh sách; thông báo "agent đã đặt đơn" có nút Hủy đơn |
+| `DelegationSettings` | storefront | Chọn chế độ 1–4, hạn mức, thời hạn; giải thích bằng lời thường. Trong code là `ModeSettings` + `LimitForm`; chọn chế độ 4 chưa đổi gì tới khi bấm "Cho phép mua trong hạn mức" |
+| `MandateCard` | AgentPanel | Hạn mức đang có hiệu lực, diễn đạt thành câu, kèm nút "Dừng quyền mua". Giỏ đóng của chế độ 3 dùng `ApprovalCard` |
+| `NotificationBell` | header storefront | Số chưa đọc, danh sách; thông báo "agent đã đặt đơn" có nút Hủy đơn |
 | `ExperimentResult` | ops | Hiện cảnh báo SRM/guardrail **trước** con số chính |
 | `RiskQueueRow` | ops | Điểm rủi ro, lý do, nút xử lý |
 

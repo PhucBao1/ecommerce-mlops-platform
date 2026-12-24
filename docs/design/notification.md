@@ -1,6 +1,6 @@
 # Design doc: notification
 
-Trạng thái: Draft (service đã cài; chuông và nút hủy đơn trên storefront ở PR 4.3) · Ngày: 12/12/2026 · Lát cắt: 2 · Service: notification
+Trạng thái: Implemented · Ngày: 12/12/2026 · Lát cắt: 2 · Service: notification
 Liên quan: [PRD lát 2](../product/prd/slice-2.md), [EVENT_GUIDELINES](../architecture/EVENT_GUIDELINES.md), [events-and-outbox](events-and-outbox.md), [agent-v2](agent-v2.md), [delegation-and-mandates](delegation-and-mandates.md), [checkout-saga](checkout-saga.md), [DATA_PRIVACY](../security/DATA_PRIVACY.md)
 
 ## 1. Bối cảnh và phạm vi
