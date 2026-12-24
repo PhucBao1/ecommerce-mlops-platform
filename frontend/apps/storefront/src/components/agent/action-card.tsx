@@ -13,6 +13,7 @@ const TITLES: Record<string, string> = {
   remove_from_cart: "Bỏ khỏi giỏ",
   cancel_order: "Hủy đơn hàng",
   propose_cart: "Giỏ trợ lý chọn cho bạn",
+  checkout: "Đặt đơn thay bạn",
 };
 
 const OUTCOMES: Record<Exclude<ActionStatus, "PENDING">, { text: string; tone: string }> = {
@@ -46,7 +47,8 @@ interface Props {
 export function ActionCard({ action, stale, busy, onDecide }: Props) {
   const waiting = action.status === "PENDING" && !stale;
   const expired = useExpired(action.expires_at, waiting);
-  const { items, total_cents: total, order_id: orderId } = action.preview;
+  const { items, total_cents: total } = action.preview;
+  const orderId = action.order_id ?? action.preview.order_id;
   const isCart = action.tool === "propose_cart";
   const title = TITLES[action.tool] ?? "Việc cần bạn duyệt";
   const status = action.status === "PENDING" ? (stale ? "CANCELLED" : expired ? "EXPIRED" : null) : action.status;
@@ -68,7 +70,7 @@ export function ActionCard({ action, stale, busy, onDecide }: Props) {
           </li>
         ))}
       </ul>
-      {total !== null && (items.length > 1 || isCart || orderId) ? (
+      {total !== null && (items.length > 1 || isCart || orderId || action.tool === "checkout") ? (
         <p className="mt-2 flex justify-between border-t border-border pt-2 font-semibold"><span>Tổng cộng</span><span>{formatCents(total)}</span></p>
       ) : null}
       {action.status === "FAILED" ? <p className="mt-2 text-danger">{action.error}</p> : null}

@@ -35,6 +35,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       <nav className="text-sm text-muted"><Link href="/orders" className="hover:underline">Đơn của tôi</Link></nav>
       <h1 className={`mt-2 text-2xl font-semibold ${statusTone(order.status)}`}>{HEADLINE[order.status]}</h1>
       <p className="mt-1 text-sm text-muted">Đơn #{shortId(order.id)}, đặt lúc {formatTime(order.created_at)}</p>
+      {order.placed_by_agent ? <p className="mt-2 text-sm">Trợ lý đặt thay bạn, trong hạn mức bạn đã duyệt.</p> : null}
       {reason && REASON_LABEL[reason] ? <p className="mt-2 text-sm">{REASON_LABEL[reason]}.</p> : null}
       {REFUND[order.refund_status] ? <p className="mt-2 text-sm font-medium">{REFUND[order.refund_status]}.</p> : null}
       {order.status === "AWAITING_PAYMENT" && order.payment_redirect_url ? (

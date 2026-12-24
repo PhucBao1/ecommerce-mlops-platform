@@ -1,10 +1,12 @@
+import { getNotificationPreferences } from "@/lib/notifications";
 import { getMyAddresses, getMyConsents, getMyProfile } from "@/lib/profile";
 import { AddressBook } from "@/components/address-book";
 import { MemoryConsent } from "@/components/memory-consent";
+import { NotificationSettings } from "@/components/notification-settings";
 import { ProfileForm } from "@/components/profile-form";
 
 export default async function AccountPage() {
-  const [profile, addresses, consents] = await Promise.all([getMyProfile(), getMyAddresses(), getMyConsents()]);
+  const [profile, addresses, consents, preferences] = await Promise.all([getMyProfile(), getMyAddresses(), getMyConsents(), getNotificationPreferences()]);
   if (!profile) {
     return (
       <main className="mx-auto max-w-xl px-4 py-16 text-danger">
@@ -29,6 +31,7 @@ export default async function AccountPage() {
       <ProfileForm initial={profile} />
       <AddressBook addresses={addresses} />
       <MemoryConsent granted={consents?.agent_memory ?? false} />
+      {preferences ? <NotificationSettings initial={preferences} /> : null}
     </main>
   );
 }

@@ -10,6 +10,7 @@ import { AppHeader, buttonClass } from "@ecom/ui";
 import { APP } from "@/auth";
 import { AgentPanel } from "@/components/agent/agent-panel";
 import { MergeGuestCart } from "@/components/merge-guest-cart";
+import { NotificationBell } from "@/components/notification-bell";
 import { SearchBar } from "@/components/search-bar";
 import { getCartCount, guestId } from "@/lib/shop";
 import "./globals.css";
@@ -36,6 +37,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               </Link>
               {signedIn ? (
                 <>
+                  <NotificationBell />
                   <Link href="/orders" className={buttonClass.ghost}>Đơn hàng</Link>
                   <Link href="/account" className={buttonClass.ghost}>Tài khoản</Link>
                   <SignOutButton className={buttonClass.secondary} />
@@ -48,7 +50,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
         {children}
         {signedIn && guest ? <MergeGuestCart /> : null}
-        <AgentPanel signedIn={signedIn} />
+        <Suspense><AgentPanel signedIn={signedIn} /></Suspense>
         <PageViewTracker />
       </body>
     </html>

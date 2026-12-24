@@ -8,6 +8,7 @@ import type { components as AgentComponents, paths as AgentPaths } from "./gener
 import type { components as OrderComponents, paths as OrderPaths } from "./generated/cart-order";
 import type { components as CatalogComponents, paths as CatalogPaths } from "./generated/catalog";
 import type { components, paths as IdentityPaths } from "./generated/identity";
+import type { components as NotificationComponents, paths as NotificationPaths } from "./generated/notification";
 import type { components as RecoComponents, paths as RecoPaths } from "./generated/recommendation";
 import type { components as ReviewComponents, paths as ReviewPaths } from "./generated/review";
 import type { components as SearchComponents, paths as SearchPaths } from "./generated/search";
@@ -19,6 +20,7 @@ export type UserProfilePatch = components["schemas"]["UserProfilePatch"];
 export type Address = components["schemas"]["AddressOut"];
 export type AddressInput = components["schemas"]["AddressIn"];
 export type Consents = components["schemas"]["Consents"];
+export type MandateConstraints = components["schemas"]["Constraints"];
 
 export function identityClient(baseUrl: string, accessToken: string) {
   return createClient<IdentityPaths>({
@@ -130,6 +132,13 @@ export function recommendationClient(baseUrl: string, accessToken: string | null
     },
     cache: "no-store",
   });
+}
+
+export type NotificationItem = NotificationComponents["schemas"]["NotificationOut"];
+export type NotificationPreference = NotificationComponents["schemas"]["PreferenceItem"];
+
+export function notificationClient(baseUrl: string, accessToken: string) {
+  return createClient<NotificationPaths>({ baseUrl, headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
 }
 
 export type Conversation = AgentComponents["schemas"]["ConversationDetail"];

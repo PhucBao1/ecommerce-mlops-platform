@@ -1,6 +1,6 @@
 # Design doc: delegation-and-mandates
 
-Trạng thái: Draft (backend đã cài đủ; còn giao diện hạn mức) · Ngày: 12/12/2026 · Lát cắt: 2 · Service: identity (ủy quyền, mandate), cart-order (kiểm khi checkout), storefront (giao diện)
+Trạng thái: Implemented · Ngày: 12/12/2026 · Lát cắt: 2 · Service: identity (ủy quyền, mandate), cart-order (kiểm khi checkout), storefront (giao diện)
 Liên quan: [PRD lát 2](../product/prd/slice-2.md), [identity-and-auth](identity-and-auth.md) mục 4.3–4.6, [agent-v2](agent-v2.md), [checkout-saga](checkout-saga.md) mục 4.5, [PRFAQ_storefront](../product/PRFAQ_storefront.md), [PERSONAS](../product/PERSONAS.md) (P1, P2), [PRODUCT_RESEARCH_2 Phần II](../../PRODUCT_RESEARCH_2.md)
 
 ## 1. Bối cảnh và phạm vi

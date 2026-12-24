@@ -14,7 +14,13 @@ import { Message } from "./message";
 import type { AgentMessage, Decision } from "./types";
 
 const STORE = "ecom.agent.conversation";
+const CONVERSATION_ID = /^cnv_[0-9a-f]{32}$/;
 const EXAMPLES = ["Tai nghe chống ồn dưới $80", "Đổi trả trong bao lâu?", "Đơn gần nhất của tôi tới đâu rồi?"];
+
+/** Mở đúng cuộc trò chuyện mà thông báo nhắc tới (US-2.8). Của người khác thì server trả 404. */
+export function openConversation(id: string) {
+  if (CONVERSATION_ID.test(id)) localStorage.setItem(STORE, id);
+}
 
 /** Quên cuộc trò chuyện trên trình duyệt này và xóa ở server. */
 export function forgetConversation() {
@@ -56,7 +62,7 @@ function errorText(error: Error): string {
   }
 }
 
-export function Chat() {
+export function Chat({ onExecuted }: { onExecuted: () => void }) {
   const router = useRouter();
   const [input, setInput] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -87,7 +93,9 @@ export function Chat() {
   const { messages, setMessages, sendMessage, status } = useChat<AgentMessage>({
     transport,
     onData: (part) => {
-      if (part.type === "data-action" && part.data.status === "EXECUTED") router.refresh(); // giỏ, đơn trên trang
+      if (part.type !== "data-action" || part.data.status !== "EXECUTED") return;
+      router.refresh(); // giỏ, đơn trên trang
+      onExecuted();
     },
     onError: async (error) => {
       setProblem(errorText(error));

@@ -19,6 +19,17 @@ async function ask(page: Page, text: string) {
   await panel(page).getByLabel("Nhắn cho trợ lý").press("Enter");
 }
 
+/** Bật chế độ 4 với một hạn mức; tạo địa chỉ nếu tài khoản chưa có. */
+async function panelWithLimit(page: Page, dollars: string) {
+  await page.request.post("/api/me/addresses", { data: { label: "Nhà", full_name: "Người Mua Thử", phone: "0900000000", line: "1 Đường Thử Nghiệm", province: "Hà Nội" } });
+  await page.getByRole("button", { name: "Hỏi trợ lý" }).click();
+  await panel(page).getByRole("button", { name: "Cuộc mới" }).click();
+  await panel(page).getByRole("button", { name: /Trợ lý được phép/ }).click();
+  await panel(page).getByRole("radio", { name: /Mua trong hạn mức/ }).click();
+  await panel(page).getByLabel(/Tối đa mỗi đơn/).fill(dollars);
+  await panel(page).getByRole("button", { name: "Cho phép mua trong hạn mức" }).click();
+}
+
 test.describe("Trợ lý", { tag: "@agent" }, () => {
   test.beforeEach(async ({ page }) => {
     await login(page);
@@ -101,6 +112,49 @@ test.describe("Trợ lý", { tag: "@agent" }, () => {
     await fillAddress(page);
     await page.getByRole("button", { name: "Đặt hàng" }).click();
     await expect(page.getByText("Giỏ hoặc giá đã khác lúc bạn duyệt.")).toBeVisible();
+  });
+
+  test("US-2.5 AC1 AC3, US-2.6, US-2.7 AC1 AC2: mua trong hạn mức, được báo, hủy từ thông báo, dừng quyền mua", async ({ page }) => {
+    await panelWithLimit(page, "20");
+    const limit = panel(page).getByRole("region", { name: "Hạn mức mua" });
+    await expect(limit).toContainText("Còn 1 đơn");
+    await ask(page, "mua tai nghe giúp mình");
+    const card = panel(page).getByRole("region", { name: "Đặt đơn thay bạn" });
+    await expect(card).toContainText("Đã xong");
+    await expect(limit).toContainText("Không còn hạn mức nào");
+
+    await page.getByRole("button", { name: /^Thông báo, [1-9]/ }).click({ timeout: 10_000 }); // AC1: < 10 giây
+    const notice = page.getByRole("region", { name: "Thông báo" }).getByRole("listitem").filter({ hasText: "Trợ lý đã đặt đơn thay bạn" }).first();
+    await notice.getByRole("button", { name: "Hủy đơn" }).click();
+    await notice.getByRole("button", { name: "Hủy đơn" }).click();
+    await expect(notice.getByRole("button", { name: "Hủy đơn" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await card.getByRole("link", { name: "Xem đơn" }).click();
+    await expect(headline(page)).toHaveText("Đơn đã hủy");
+    await expect(page.getByText("Trợ lý đặt thay bạn")).toBeVisible();
+
+    await limit.getByRole("button", { name: "Dừng quyền mua" }).click();
+    await expect(panel(page).getByRole("button", { name: "Trợ lý được phép: Chỉ tư vấn" })).toBeVisible();
+  });
+
+  test("US-2.8 AC1: link trong thông báo mở đúng thẻ đang chờ duyệt", async ({ page }) => {
+    await openPanel(page, "Làm theo lời bạn");
+    await ask(page, "thêm một cái vào giỏ");
+    const approve = panel(page).getByRole("region", { name: "Thêm vào giỏ" }).getByRole("button", { name: "Duyệt" });
+    await expect(approve).toBeVisible();
+    const id = await page.evaluate(() => localStorage.getItem("ecom.agent.conversation"));
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`/?assistant=${id}`);
+    await approve.click();
+    await expect(cartCount(page, 1)).toBeVisible();
+    await expect(page).toHaveURL(/shop\.localhost\/$/);
+  });
+
+  test("US-2.7 AC3: không có tùy chọn tắt báo đơn do trợ lý đặt", async ({ page }) => {
+    await page.goto("/account");
+    const section = page.getByRole("region", { name: "Thông báo", exact: true });
+    await expect(section.getByRole("checkbox").first()).toBeVisible();
+    await expect(section.getByRole("checkbox", { name: /trợ lý.*đặt đơn/i })).toHaveCount(0);
   });
 
   test("Sổ địa chỉ: thêm và xóa", async ({ page }) => {

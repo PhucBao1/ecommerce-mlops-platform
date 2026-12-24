@@ -22,6 +22,11 @@ def reply(messages: list[dict], tools: set[str]) -> str | tuple[str, dict]:
     add = ("add_to_cart", {"variant_id": _first(r"var_[0-9a-z]+", results) if results else "", "quantity": 1})
     if "đổi trả" in asked:
         steps = [("search_policies", {"question": "đổi trả bao lâu"}), "Theo chính sách của shop, bạn xem mục **đổi trả** nhé."]
+    elif "mua" in asked:
+        if "checkout" not in tools:
+            return "Bạn đặt hạn mức mua để mình đặt đơn thay nhé."
+        done = "Mình đã đặt đơn." if results and '"order_id"' in results[-1] else "Mình chưa đặt được đơn."
+        steps = [("search_products", {**SEARCH[1], "max_price_usd": 20}), add, ("checkout", {"variant_ids": [add[1]["variant_id"]]}), done]
     elif "thêm" in asked:
         if "add_to_cart" not in tools:
             return "Mình đang ở chế độ chỉ tư vấn. Bạn đổi chế độ để mình thêm vào giỏ nhé."
