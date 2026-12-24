@@ -247,3 +247,13 @@ def test_us_2_9_ac2_old_conversations_are_deleted(chat, llm, database):
         for table in ("messages", "pending_actions", "checkpoints"):
             assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 0
     assert chat.history(kept) == []
+
+
+def test_same_write_repeated_in_one_step_runs_once(chat, llm, shop):
+    """Bộ eval bắt được: model gọi add_to_cart hai lần y hệt trong một bước, giỏ thành 2 cái."""
+    shop.mode = 3
+    one, other = ("add_to_cart", {"variant_id": "var_prd_1", "quantity": 1}), ("add_to_cart", {"variant_id": "var_prd_2", "quantity": 1})
+    _, chunks = ask(chat, llm, one, one, other)
+    assert shop.cart == {"var_prd_1": 1, "var_prd_2": 1}
+    assert [c["status"] for c in cards_of(chunks)] == ["EXECUTED", "EXECUTED"]
+    assert "DUPLICATE_CALL" in str(llm.prompts[-1])
