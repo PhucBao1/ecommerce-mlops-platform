@@ -68,6 +68,7 @@ labels:
 | `ops.localhost` | ops :3000 | |
 | `auth.localhost` | keycloak :8080 | Issuer OIDC phải cố định theo host này (identity-and-auth) |
 | `api.localhost/<service>` | service FastAPI | Prefix bị cắt trước khi tới service. Đã có: `identity`, `agent`, `recsys`, `nlp`, `stream-producer` |
+| `mail.localhost` | mailpit :8025 | Hộp thư giả của môi trường dev, có xác thực |
 | `llm.localhost` | llm-gateway :4000 | Chỉ mạng nội bộ dùng; host này cho UI admin, có xác thực |
 | `grafana.localhost`, `metabase.localhost`, `kafka.localhost`, `airflow.localhost`, `mlflow.localhost`, `traefik.localhost` | công cụ | Middleware `basicauth` (dev) → forward-auth Keycloak (sau) |
 

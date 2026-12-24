@@ -62,6 +62,8 @@ scrape_configs:
           - tracking-ingest:8000
           - experiment:8000
           - cart-order-worker:9000
+          - notification:8000
+          - notification-worker:9000
 
   # LLM gateway (LiteLLM): request, độ trễ, chi phí theo key/model (design doc llm-gateway 4.4)
   - job_name: "llm-gateway"

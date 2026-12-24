@@ -28,6 +28,7 @@ conflicts = [[
     { package = "payment-sim" },
     { package = "cart-order" },
     { package = "review" },
+    { package = "notification" },
     { package = "recommendation" },
     { package = "experiment" },
     { package = "identity" },
@@ -52,6 +53,7 @@ members = [
     "services/payment_sim",
     "services/cart_order",
     "services/review",
+    "services/notification",
     "services/recommendation",
     "services/experiment",
     "services/identity",
@@ -81,7 +83,7 @@ explicit = true
 [tool.pytest.ini_options]
 testpaths = ["services", "ml", "pipelines", "packages/ecom_common/tests", "packages/ecom_events/tests"]
 # Code service chưa đóng gói (import chéo recsys_api ↔ recsys, GĐ3) → vẫn tìm qua pythonpath.
-pythonpath = [".", "packages/ecom_common/src", "packages/ecom_events/src", "services/recsys/src", "services/agent/src", "services/nlp/src", "services/stream_producer/src", "services/stream_consumer/src", "services/catalog/src", "services/search/src", "services/payment_sim/src", "services/cart_order/src", "services/review/src", "services/recommendation/src", "services/experiment/src", "services/identity/src", "services/tracking_ingest/src", "tools/simulator/src", "pipelines/spark_jobs/src", "ml/recsys/src", "ml/agent_eval/src"]
+pythonpath = [".", "packages/ecom_common/src", "packages/ecom_events/src", "services/recsys/src", "services/agent/src", "services/nlp/src", "services/stream_producer/src", "services/stream_consumer/src", "services/catalog/src", "services/search/src", "services/payment_sim/src", "services/cart_order/src", "services/review/src", "services/notification/src", "services/recommendation/src", "services/experiment/src", "services/identity/src", "services/tracking_ingest/src", "tools/simulator/src", "pipelines/spark_jobs/src", "ml/recsys/src", "ml/agent_eval/src"]
 
 [tool.ruff]
 target-version = "py310"

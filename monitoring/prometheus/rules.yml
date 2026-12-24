@@ -167,3 +167,35 @@ groups:
         annotations:
           summary: "Agent API is down"
           description: "agent-api container not responding on :8003. Shopping chat feature unavailable."
+
+  - name: notification
+    interval: 30s
+    rules:
+
+      # Khách phải biết ngay khi trợ lý tiêu tiền của họ (US-2.7: < 10 s)
+      - alert: AgentOrderNotificationSlow
+        expr: >
+          histogram_quantile(0.99, sum(rate(notification_delay_seconds_bucket{type="AGENT_ORDER_PLACED"}[10m])) by (le)) > 60
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Thông báo trợ lý đặt đơn trễ hơn 60 giây"
+          description: "P99 = {{ $value | humanizeDuration }}. Kiểm tra cart-order-worker (outbox) rồi notification-worker."
+
+      - alert: NotificationWorkerDown
+        expr: up{instance="notification-worker:9000"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "notification-worker ngừng chạy"
+          description: "Khách không được báo khi trợ lý đặt đơn. Cân nhắc tắt AGENT_WRITE_TOOLS_ENABLED tới khi chạy lại."
+
+      - alert: NotificationEmailFailed
+        expr: increase(notification_emails_total{result="failed"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Email thông báo gửi không được sau 3 lần"
+          description: "Xem log email_failed của notification-worker; kiểm tra SMTP và identity."

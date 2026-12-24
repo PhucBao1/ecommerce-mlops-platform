@@ -18,6 +18,7 @@ declare -A TESTS=(
   [payment-sim]="services/payment_sim/tests"
   [cart-order]="services/cart_order/tests"
   [review]="services/review/tests"
+  [notification]="services/notification/tests"
   [recommendation]="services/recommendation/tests"
   [simulator]="tools/simulator/tests"
   [experiment]="services/experiment/tests"

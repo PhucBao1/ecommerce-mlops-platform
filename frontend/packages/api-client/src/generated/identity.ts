@@ -22,6 +22,26 @@ export interface paths {
         patch: operations["patch_me_v1_users_me_patch"];
         trace?: never;
     };
+    "/v1/internal/users/{user_id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contact
+         * @description 404 khi tài khoản không còn, đã khóa hoặc chưa xác minh email: không gửi thư tới địa chỉ chưa xác minh.
+         */
+        get: operations["get_contact_v1_internal_users__user_id__contact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/me/consents": {
         parameters: {
             query?: never;
@@ -505,6 +525,11 @@ export interface components {
             /** Ship To Address Id */
             ship_to_address_id: string;
         };
+        /** Contact */
+        Contact: {
+            /** Email */
+            email: string;
+        };
         /** DelegationCreate */
         DelegationCreate: {
             /**
@@ -727,6 +752,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contact_v1_internal_users__user_id__contact_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
                 };
             };
             /** @description Validation Error */

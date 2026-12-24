@@ -87,6 +87,7 @@ sequenceDiagram
 | `GET /v1/internal/users/{user_id}/addresses/{id}` | Chỉ `svc-cart-order`: lấy địa chỉ lúc tạo đơn từ mandate |
 | `POST /v1/users/me/delegations` | Chọn chế độ: `mode` (1–4), chế độ 4 thêm `max_order_cents`, `max_total_cents`, `expires_in_hours`. Thay hẳn ủy quyền cũ, mandate của nó thành `REVOKED` |
 | `GET /v1/users/me/delegations`, `DELETE /v1/users/me/delegations/{id}` | Xem (agent chỉ thấy của chính nó, cần scope `delegation:read`), thu hồi (chỉ khách) |
+| `GET /v1/internal/users/{id}/contact` | Chỉ `svc-notification`; đọc email đã xác minh từ Keycloak bằng `svc-identity` (quyền `view-users`), không lưu |
 | `GET /v1/delegations/active?user=&agent=` | Chỉ `svc-cart-order`; trả chế độ đang hiệu lực, không có ủy quyền thì trả 1 |
 | `DELETE /v1/users/me` | Xóa tài khoản → event `identity.user.deleted.v1` (lát 4) |
 

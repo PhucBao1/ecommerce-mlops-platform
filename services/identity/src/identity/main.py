@@ -6,7 +6,7 @@ Design doc: identity-and-auth mục 4.4, delegation-and-mandates.
 from ecom_common.service import create_app
 from sqlalchemy import text
 
-from identity import addresses, consents, delegations, mandates, users
+from identity import addresses, consents, contacts, delegations, mandates, users
 from identity.db import get_engine
 from identity.settings import get_settings
 
@@ -18,5 +18,5 @@ def _database_ready() -> None:
 
 # get_settings: thiếu MANDATE_SECRET thì dừng ngay lúc khởi động, không đợi tới mandate đầu tiên
 app = create_app("identity", ready={"database": _database_ready}, on_startup=get_settings)
-for module in (users, consents, addresses, delegations, mandates):
+for module in (users, contacts, consents, addresses, delegations, mandates):
     app.include_router(module.router)
