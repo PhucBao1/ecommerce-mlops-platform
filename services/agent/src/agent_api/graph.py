@@ -50,10 +50,8 @@ from agent_api.tracing import (
 logger = logging.getLogger(__name__)
 
 _RAW_TOOL_CALL_RE = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.DOTALL)
-# Bug #14 (BENCHMARK_RESULTS.md, 17/7/2026): Qwen2.5-7B-AWQ đôi khi degenerate
-# giữa chừng, lẫn tiếng Trung vào response tiếng Việt. guardrails.check_output
-# chỉ dọn full_response SAU KHI stream xong — không đủ, vì token đã stream
-# thẳng ra client qua SSE trước đó rồi. Phải chặn ngay trong vòng lặp stream.
+# Qwen2.5-7B-AWQ đôi khi lẫn tiếng Trung vào câu trả lời tiếng Việt. guardrails.check_output chỉ chạy sau khi
+# stream xong, lúc token đã tới client, nên phải chặn ngay trong vòng lặp stream.
 _CJK_RE = re.compile(r"[一-鿿]")
 _FALLBACK_MESSAGE = (
     "Xin lỗi, tôi chưa tìm được thông tin phù hợp. Bạn có thể hỏi cụ thể hơn không?"
@@ -151,13 +149,9 @@ def _is_kb_query(message: str) -> bool:
     return any(kw in msg for kw in _KB_KEYWORDS)
 
 
-# Bug #10 (BENCHMARK_RESULTS.md mục 8): Qwen2.5-7B-AWQ đôi khi bỏ qua
-# search_products dù system prompt yêu cầu "dùng tool trước khi trả lời",
-# tự bịa tên+giá sản phẩm từ parametric knowledge. System prompt chỉ là soft
-# instruction, model 7B không đủ tin cậy để tự giác 100%. Ép tường minh qua
-# router (cùng cơ chế đã dùng cho kb_search) cho câu có tín hiệu TÌM KIẾM sản
-# phẩm rõ ràng — không gồm "gợi ý" một mình vì dễ đụng get_recommendations
-# (gợi ý cá nhân hóa dựa lịch sử mua hàng, vẫn để LLM tự quyết định qua ReAct).
+# Model 7B đôi khi bỏ qua search_products và tự bịa tên, giá sản phẩm dù system prompt yêu cầu dùng tool. Câu có
+# tín hiệu tìm sản phẩm rõ ràng thì router ép gọi tool. Không gồm "gợi ý" đứng một mình vì dễ trùng
+# get_recommendations.
 _PRODUCT_SEARCH_KEYWORDS = (
     "tìm ",
     "tìm kiếm",
@@ -188,10 +182,8 @@ def _is_product_search_query(message: str) -> bool:
     )
 
 
-# Cùng lỗi như bug #10 nhưng cho get_recommendations: khách hỏi "gợi ý dựa
-# trên lịch sử mua hàng" — LLM hỏi ngược lại khách đã mua gì thay vì tự gọi
-# tool (customer_id đã có sẵn qua InjectedState, không cần hỏi). Phát hiện
-# lúc test bug #10/#11 (17/7/2026).
+# Tương tự cho get_recommendations: LLM hay hỏi ngược "bạn đã mua gì" thay vì gọi tool, dù customer_id có sẵn
+# qua InjectedState.
 _RECOMMEND_KEYWORDS = (
     "lịch sử mua hàng",
     "lịch sử mua",
@@ -299,32 +291,12 @@ def _get_chat_model():
                 model=model_id,
                 base_url=os.getenv("VLLM_URL", "http://localhost:8080/v1"),
                 api_key=os.getenv("VLLM_API_KEY", "not-needed"),
-                # Bug thật gặp phải (16/7/2026): temperature 0.3 khiến Qwen2.5-7B-AWQ
-                # thỉnh thoảng sinh tool-call argument JSON có "extra data" thừa sau
-                # JSON hợp lệ — vLLM's hermes tool-call parser strict, reject thẳng
-                # (HTTP 400 "Extra data: line 1 column N") ngay khi parse lại lịch sử
-                # hội thoại có tool_call đó. Hạ xuống 0.1 (giống mức Ollama đã ổn
-                # định) để giảm tần suất model lệch format — KHÔNG loại bỏ hoàn toàn
-                # (fix triệt để cần guided_json ép JSON hợp schema tận gốc, xem
-                # NEXT_STEPS.md mục AI Eng 2.5, chưa làm — đây chỉ giảm nhẹ triệu chứng).
+                # 0.3 khiến Qwen2.5-7B-AWQ thỉnh thoảng sinh JSON tool-call có ký tự thừa, vLLM trả HTTP 400
+                # "Extra data" khi đọc lại lịch sử hội thoại. 0.1 giảm tần suất chứ không loại hẳn; muốn dứt
+                # điểm phải ép JSON theo schema khi sinh.
                 temperature=0.1,
-                # Bug #14 (BENCHMARK_RESULTS.md, 17/7/2026): search_kb context dài
-                # (top_k=3 chunk ~1500 ký tự/chunk) đôi khi khiến model lặp lại
-                # nguyên đoạn đầu hoặc lẫn token tiếng Trung giữa chừng. Thử
-                # frequency_penalty=0.3 trước — KHÔNG cải thiện (1 lần test còn tệ
-                # hơn: lặp cả đoạn bằng tiếng Trung) và có rủi ro ảnh hưởng ngược
-                # tới độ ổn định JSON tool-call (lý do temperature đang giữ 0.1,
-                # xem bug #8) — đã revert. Fix thật nằm ở giảm top_k trong
-                # _kb_search_node (giảm tải context) thay vì chỉnh decoding param.
-                #
-                # Tối ưu throughput (17/7/2026, BENCHMARK_RESULTS.md mục 9): GPU đo
-                # được 100% util liên tục dưới tải — compute-bound thật, không phải
-                # nghẽn config lãng phí. `vllm:request_generation_tokens_bucket` cho
-                # thấy 50% request chỉ cần ≤100 token, 85% ≤200 token — max_tokens=512
-                # chỉ có tác dụng ở đúng phần đuôi 10-15% request dài, chiếm GPU lâu
-                # hơn cần thiết. Hạ xuống 300 (đủ dư cho câu trả lời chính sách/sản
-                # phẩm ngắn gọn đúng yêu cầu system prompt) để cắt đuôi lãng phí,
-                # không ảnh hưởng phần lớn request vốn đã dừng sớm qua EOS token.
+                # Đa số câu trả lời dừng dưới 200 token; trần 300 cắt phần đuôi dài chiếm GPU. Không dùng
+                # frequency_penalty để chống lặp: không cải thiện mà còn dễ làm hỏng JSON tool-call.
                 max_tokens=300,
                 request_timeout=_LLM_TIMEOUT_SECONDS,
                 max_retries=_LLM_MAX_RETRIES,
@@ -466,10 +438,8 @@ def _kb_search_node(state: AgentState) -> dict:
     """Synthesize 1 tool_call cho search_kb rồi để ToolNode chung thực thi —
     tool_calls nhờ vậy chỉ có 1 nguồn (on_tool_start/on_tool_end), không track state riêng.
 
-    top_k=2 (giảm từ 3, bug #14): mỗi chunk ~1500 ký tự — 3 chunk cộng system
-    prompt/summary/lịch sử đẩy context đủ dài để Qwen2.5-7B-AWQ đôi khi lặp
-    câu/lẫn ngôn ngữ (degenerate generation). 2 chunk vẫn đủ trả lời chính sách
-    ngắn gọn, giảm tải context.
+    top_k=2: mỗi chunk khoảng 1.500 ký tự, 3 chunk cộng system prompt và lịch sử đủ dài để Qwen2.5-7B-AWQ
+    lặp câu hoặc lẫn ngôn ngữ. 2 chunk vẫn đủ cho câu hỏi chính sách.
     """
     query = state["messages"][-1].content
     synthetic_call = AIMessage(
@@ -487,7 +457,7 @@ def _kb_search_node(state: AgentState) -> dict:
 
 def _product_search_node(state: AgentState) -> dict:
     """Synthesize 1 tool_call cho search_products — cùng cơ chế _kb_search_node,
-    ép gọi tool tường minh thay vì để model 7B tự giác qua system prompt (bug #10).
+    ép gọi tool thay vì trông vào system prompt.
     """
     query = state["messages"][-1].content
     synthetic_call = AIMessage(
@@ -505,7 +475,7 @@ def _product_search_node(state: AgentState) -> dict:
 
 def _recommend_node(state: AgentState) -> dict:
     """Synthesize 1 tool_call cho get_recommendations — cùng cơ chế
-    _product_search_node/_kb_search_node (bug #10-style fix cho get_recommendations).
+    _product_search_node/_kb_search_node.
     customer_id do ToolNode tự inject qua InjectedState lúc thực thi, không cần
     đưa vào args ở đây.
     """
@@ -808,8 +778,7 @@ def build_graph(rag_pipeline=None, checkpointer=None):
 def _strip_cjk(text: str) -> tuple[str, bool]:
     """Cắt text tại điểm bắt đầu xuất hiện CJK — trả về (phần_sạch, có_cắt).
 
-    Dùng trong vòng lặp stream (bug #14) để chặn tiếng Trung leak ra SSE
-    real-time, không chỉ dọn sau khi full_response đã hoàn chỉnh.
+    Dùng trong vòng lặp stream để tiếng Trung không ra tới client qua SSE.
     """
     m = _CJK_RE.search(text)
     if not m:
@@ -882,8 +851,8 @@ async def run_graph_stream(
     stream_state = "detecting"
     lookahead_buffer = ""
     # agent_node tự trả AIMessage khi LLM lỗi (câu fallback từ RAG, câu "đang bận" khi
-    # hết ngân sách) — không đi qua on_chat_model_stream nên trước đây client nhận
-    # câu trả lời rỗng. Theo dõi node "agent" có stream token nào không.
+    # hết ngân sách), không đi qua on_chat_model_stream. Theo dõi node "agent" có stream token nào không để
+    # còn gửi câu đó cho client.
     agent_node_streamed = False
 
     async for event in graph.astream_events(initial_state, config, version="v2"):

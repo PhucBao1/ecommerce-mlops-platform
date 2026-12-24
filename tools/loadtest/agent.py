@@ -27,15 +27,8 @@ import uuid
 import requests
 from locust import HttpUser, between, events, task
 
-# Bug thật phát hiện 17/7/2026 (BENCHMARK_RESULTS.md mục 9): dùng cố định
-# 50 customer_id qua NHIỀU lần chạy test trong cùng 1 phiên benchmark khiến
-# thread hội thoại (checkpointer Redis, thread_id=customer_id, không tự hết
-# hạn) tích lũy dài dần, liên tục trigger summarize_node — mỗi lần summarize
-# là 1 lệnh gọi LLM ĐẦY ĐỦ THÊM, cạnh tranh trực tiếp với GPU capacity vốn đã
-# giới hạn (kv_cache_max_concurrency ~24.5/replica), làm phồng P95 giả tạo
-# không phản ánh đúng hiệu năng baseline. Sinh prefix ngẫu nhiên mỗi lần chạy
-# module để đảm bảo mỗi lần loadtest luôn là customer_id sạch, không dây thread cũ.
-# Từ US-0.4 danh tính lấy từ JWT → "customer_id sạch" = user Keycloak mới mỗi lần chạy.
+# Mỗi lần chạy dùng tập user Keycloak mới (danh tính lấy từ JWT). Dùng lại user cũ thì hội thoại lưu trong Redis
+# dài dần, kích hoạt summarize_node (thêm một lời gọi LLM) và làm P95 cao giả.
 _RUN_PREFIX = str(random.randint(100000, 999999))
 LOADTEST_USERNAMES = [f"lt{_RUN_PREFIX}u{i}" for i in range(50)]
 _LOADTEST_PASSWORD = uuid.uuid4().hex
@@ -148,14 +141,8 @@ class AgentUser(HttpUser):
     )  # LLM turns are slow — don't hammer faster than a real user would
 
     def on_start(self):
-        # Bug thật 17/7/2026 (BENCHMARK_RESULTS.md mục 9, bug #16): mọi request
-        # Locust tới từ CÙNG 1 IP máy chạy test → check_ip_rate_limit
-        # (security.py, 60 req/60s/IP) chặn phần lớn traffic ở tải cao, trả
-        # HTTP 200 kèm body {"type":"blocked"} — không phải lỗi/status khác,
-        # nên dễ bị đếm nhầm là "thành công". Spoof X-Forwarded-For RIÊNG mỗi
-        # simulated user để mỗi user có rate-limit bucket độc lập, mô phỏng
-        # đúng nhiều client thật (agent-api không có cờ TRUST_PROXY_HEADERS
-        # như recsys — _client_ip() đọc header này trực tiếp, luôn tin).
+        # check_ip_rate_limit chặn 60 request/60 giây theo IP và trả HTTP 200 kèm {"type":"blocked"}, dễ bị đếm nhầm là
+        # thành công. Mỗi user mô phỏng một X-Forwarded-For riêng để có hạn mức riêng.
         self._fake_ip = f"10.{random.randint(0,255)}.{random.randint(0,255)}.{random.randint(1,254)}"
 
     def _auth_headers(self) -> dict:

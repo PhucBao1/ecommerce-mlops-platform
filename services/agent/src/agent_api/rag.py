@@ -149,12 +149,7 @@ class RAGPipeline:
 
         self._tfidf, self._tfidf_matrix = self._build_tfidf()
 
-        # Neural reranker — mặc định BẬT (17/7/2026): model cũ (English-only)
-        # từng khiến RERANKER_BACKEND mặc định "rule" để né dùng model không
-        # phù hợp — đã đổi sang model đa ngôn ngữ (reranker.py), verify xếp
-        # đúng "điện thoại" thật lên #1 thay vì lẫn với phụ kiện cùng tên,
-        # latency trong ngưỡng an toàn (xem reranker.py). RERANKER_BACKEND=
-        # rule vẫn có thể set thủ công nếu cần tắt (vd môi trường quá yếu).
+        # Neural reranker bật mặc định; đặt RERANKER_BACKEND=rule để tắt trên máy yếu. Lý do chọn model: reranker.py.
         self._reranker = None
         if os.getenv("RERANKER_BACKEND", "neural") == "neural":
             try:
@@ -280,18 +275,9 @@ class RAGPipeline:
             )
             qdrant_pids = [pid for pid, _ in qdrant_hits]
 
-            # Bug thật 17/7/2026: nhánh này trước đây CHỈ dense search — comment
-            # nói "RRF với sparse" nhưng code không hề fusion, khác hẳn nhánh
-            # FAISS bên dưới đã có sparse+RRF thật. Hệ quả: `dangvantuan/
-            # vietnamese-embedding` (model chung, không fine-tune tên sản phẩm
-            # TMĐT) cho similarity của "điện thoại" với chính sản phẩm
-            # "Điện Thoại Samsung Galaxy A37..." (0.236) THẤP HƠN cả sản phẩm
-            # không liên quan như dây mạng CAT6 (0.458, đo trực tiếp bằng
-            # SentenceTransformer offline) — điện thoại thật biến mất khỏi kết
-            # quả tìm kiếm dù match literal 100%. Thêm sparse (TF-IDF char
-            # n-gram, `self._tfidf` đã build sẵn không phụ thuộc backend) +
-            # RRF fusion bắt lại literal match mà dense bỏ lỡ — đúng thiết kế
-            # ban đầu của comment, chỉ là chưa implement.
+            # Dense một mình bỏ lỡ cả khi tên khớp nguyên văn: "điện thoại" với một chiếc điện thoại Samsung chỉ được
+            # 0,236, thấp hơn dây mạng CAT6 (0,458), vì embedding không fine-tune cho tên sản phẩm. Gộp RRF với
+            # TF-IDF char n-gram để bắt lại các trường hợp đó.
             sparse_idx = self._sparse_search(query, n_candidates)
             sparse_pids = [str(self.df.iloc[i]["product_id"]) for i in sparse_idx]
 

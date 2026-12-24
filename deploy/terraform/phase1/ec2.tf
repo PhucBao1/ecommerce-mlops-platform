@@ -55,7 +55,7 @@ resource "aws_security_group" "main" {
 
   # Redis (Feast online store, db=1) — chỉ mở nội bộ VPC (10.0.0.0/16), KHÔNG
   # public. Cần cho recsys-api-gpu chạy trên Phase 2 (GPU, cùng VPC khác subnet
-  # AZ) gọi vào Feast — benchmark GPU vs CPU cho Two-Tower/SASRec (16/7/2026).
+  # AZ) gọi vào Feast — benchmark GPU vs CPU cho Two-Tower/SASRec.
   ingress {
     description = "Redis (Feast online store) - VPC-internal only, for recsys-api-gpu on Phase 2"
     from_port   = 6379
@@ -68,7 +68,7 @@ resource "aws_security_group" "main" {
   # Phát hiện thật: 2 port này CHƯA từng có rule (dù docker-compose publish ra
   # host) — recsys-api-gpu set đúng OTEL_EXPORTER_OTLP_ENDPOINT/KAFKA_BOOTSTRAP_SERVERS
   # trỏ về IP Phase 1 nhưng vẫn bị SG chặn ở tầng network, gây retry/backoff
-  # ngầm (benchmark GPU vs CPU cho Two-Tower/SASRec, 16/7/2026).
+  # ngầm (benchmark GPU vs CPU cho Two-Tower/SASRec).
   ingress {
     description = "Jaeger OTLP gRPC receiver - VPC-internal only"
     from_port   = 4317
@@ -86,7 +86,7 @@ resource "aws_security_group" "main" {
   }
 
   # nginx-recsys — load balancer tạm cho 2 replica recsys-api-gpu (Option 3,
-  # benchmark horizontal scaling 16/7/2026) — chỉ mở cho my_ip để loadtest
+  # benchmark horizontal scaling) — chỉ mở cho my_ip để loadtest
   # trực tiếp từ máy local, không public. Xoá sau khi benchmark xong.
   ingress {
     description = "nginx-recsys LB benchmark - restricted to my IP only"

@@ -6,10 +6,6 @@ from pyspark.sql import SparkSession
 logger = logging.getLogger(__name__)
 
 
-# ==========================================
-# 2. SPARK SESSION INITIALIZATION
-# (Including MinIO & Iceberg Configuration)
-# ==========================================
 def create_spark_session():
     logger.info("Khởi tạo Spark Session với cấu hình MinIO/S3 và Iceberg...")
 
@@ -75,7 +71,7 @@ def create_spark_session():
         # Hadoop S3A (đọc bronze parquet) cần bare hostname; Iceberg S3FileIO (ghi
         # Iceberg table, dùng AWS SDK v2) lại cần URI đầy đủ có scheme — thiếu
         # "https://" gây "NullPointerException: The URI scheme of endpointOverride
-        # must not be null" (bug thật đã gặp, chỉ xảy ra ở bước ghi, không phải đọc).
+        # must not be null", và chỉ lỗi ở bước ghi.
         s3_regional_endpoint = f"s3.{aws_region}.amazonaws.com"
         builder = (
             builder.config("spark.hadoop.fs.s3a.endpoint", s3_regional_endpoint)

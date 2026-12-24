@@ -1,7 +1,6 @@
 """Market-basket analysis: tìm cặp category hay được mua cùng nhau (lift-based),
 bổ sung cho CATEGORY_COMPLEMENTS hard-code trong reranker.py (chỉ phủ 2 ngành
-hàng phone/laptop, 4/741 category — bug thật 19/7/2026, xem BENCHMARK_RESULTS.md
-mục 26).
+hàng phone/laptop, 4/741 category).
 
 Chạy local (`python -m recsys.training.build_category_complements`
 từ root repo), output JSON được reranker.py load lúc startup, merge với mapping

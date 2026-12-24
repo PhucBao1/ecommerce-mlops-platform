@@ -5,18 +5,9 @@ Uses cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 (~470MB, multilingual mMARCO)
 để rerank RAG candidates. Activated via RERANKER_BACKEND=neural; falls back to
 rule-based if latency >500ms.
 
-Bug thật (17/7/2026): model cũ (`cross-encoder/ms-marco-MiniLM-L-6-v2`) train
-THUẦN TIẾNG ANH (MS-MARCO gốc) — không đáng tin cậy cho catalog tiếng Việt,
-đây là lý do RERANKER_BACKEND mặc định "rule" chứ không phải "neural" (né
-tránh dùng model không phù hợp, không phải đã verify rule-based đủ tốt).
-Verify trực tiếp (offline, 5 candidate thật: 1 điện thoại + 4 phụ kiện đều
-chứa chữ "điện thoại" trong tên) — model đa ngôn ngữ `mmarco-mMiniLMv2-
-L12-H384` (cùng train trên mMARCO nhưng multilingual, gồm cả tiếng Việt)
-xếp đúng điện thoại thật lên #1 (score -5.28) tách biệt hẳn khỏi phụ kiện
-(-8.49 đến -9.39), latency 0.08-0.11s cho 5-20 candidate (ấm máy) — trong
-ngưỡng LATENCY_THRESHOLD mặc định. Model lớn hơn (bge-reranker-v2-m3) xếp
-hạng còn chính xác hơn nhưng chậm hơn nhiều (~1.5s/5 item) — vượt ngưỡng
-latency, luôn bị fallback về rule-based nên chọn model nhẹ này thay thế.
+Chọn model đa ngôn ngữ vì bản MS-MARCO gốc chỉ train trên tiếng Anh. Thử với 5 sản phẩm (1 điện thoại, 4 phụ
+kiện có chữ "điện thoại" trong tên): điện thoại đứng đầu với -5,28, phụ kiện từ -8,49 trở xuống; 0,08–0,11 giây
+cho 5–20 sản phẩm. bge-reranker-v2-m3 xếp đúng hơn nhưng mất khoảng 1,5 giây cho 5 sản phẩm, vượt ngưỡng độ trễ.
 """
 
 import logging

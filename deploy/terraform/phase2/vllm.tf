@@ -55,7 +55,7 @@ resource "aws_security_group" "vllm" {
     security_groups = [local.phase1_security_group_id]
   }
 
-  # recsys-api-gpu (tạm, benchmark GPU vs CPU cho Two-Tower/SASRec, 16/7/2026) —
+  # recsys-api-gpu (tạm, benchmark GPU vs CPU cho Two-Tower/SASRec) —
   # chỉ mở cho my_ip để loadtest_recsys.py chạy trực tiếp từ máy local gọi vào,
   # không mở public. Có thể xoá sau khi benchmark xong.
   ingress {

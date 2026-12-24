@@ -69,7 +69,7 @@ resource "aws_iam_role_policy" "vllm_ecr_mirror" {
 }
 
 # ECR — pull recsys-api:gpu-bench (biến thể torch CUDA, benchmark GPU vs CPU cho
-# Two-Tower/SASRec, 16/7/2026) — repo riêng, đã có sẵn từ CI/CD pipeline
+# Two-Tower/SASRec) — repo riêng, đã có sẵn từ CI/CD pipeline
 # (.github/workflows/docker_build.yml), chỉ thêm quyền pull cho GPU instance.
 resource "aws_iam_role_policy" "vllm_ecr_recsys_pull" {
   name = "ecr-recsys-api-pull"

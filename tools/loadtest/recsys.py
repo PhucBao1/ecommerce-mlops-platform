@@ -2,10 +2,7 @@ import random
 
 from locust import HttpUser, between, task
 
-# ID thật lấy từ USER_HISTORY_DICT (không phải 1000-1049 giả định trước đó —
-# range đó không tồn tại trong lịch sử thật, luôn rơi vào nhánh trending/cold
-# start, không bao giờ chạm code model.user_tower()/feature-prep thật, khiến
-# "cache_hit" task trước đây không đo đúng cái cần đo).
+# ID có trong USER_HISTORY_DICT. ID ngoài lịch sử luôn rơi vào nhánh thịnh hành, không đo được đường chạy model.
 KNOWN_CUSTOMER_IDS = [
     "145739",
     "10799928",
