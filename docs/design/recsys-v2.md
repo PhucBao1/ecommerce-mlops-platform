@@ -77,6 +77,9 @@ Two-tower hơn thịnh hành 90 ngày **29%** về Recall@20, khoảng tin cậy
 ### 5.3 Việc sau
 - **LTR vs blend:** sau khi train lại trên Amazon, train lại LTR (LambdaMART) với đặc trưng giống blend, nhãn từ tương tác chia theo thời gian. So offline (NDCG@20, độ quan trọng đặc trưng — loại nếu một đặc trưng chiếm áp đảo như lần trước); đạt ngưỡng trên thì A/B `ranker = blend | ltr` qua experiment service, kiểm SRM. Không đạt: giữ blend, ghi kết quả vào MLflow và README.
 
+- **Hàng mới (chưa làm):** `engine.known` bỏ qua sản phẩm thêm sau lúc train, nên chúng không được gợi ý và trang của chúng không có khối "tương tự". Đề xuất: tính vector từ tiêu đề + danh mục khi có `catalog.product.upserted.v1`, mượn độ phổ biến của 20 món giống nhất, dành 1–2 chỗ có điều kiện dừng. Phải xong trước US-3.1. Số đo: [PRODUCT_RESEARCH_4](../../PRODUCT_RESEARCH_4.md) mục 5.4.
+- **Hàng thịnh hành (chưa làm):** đang cố định theo dữ liệu Amazon lúc train; cần theo lượt mua thật trên sàn.
+
 ## 6. Vận hành (lớp 4)
 - SLO < 150 ms (SLO.md). Đo trong container, 1.500 request, 4 luồng, cả stack chạy trên cùng máy: p99 của trang chủ 136 ms, sản phẩm tương tự 110 ms, mua kèm 119 ms. **Khác bản nháp:** không cache, vì đã nhanh và cache làm chậm việc bỏ hàng hết hoặc vừa mua.
 - `/ready` kiểm DB và artifact. Service gợi ý hỏng thì trang vẫn mở, chỉ thiếu khối gợi ý.
@@ -90,6 +93,9 @@ Two-tower hơn thịnh hành 90 ngày **29%** về Recall@20, khoảng tin cậy
 - Sửa tiếp `services/recsys`: loại, xem [ADR-0017](../architecture/adr/0017-recommendation-service.md).
 - Embedding cho từng user: loại, xem 5.1.
 - Cộng điểm item-kNN vào two-tower: thử năm trọng số trên validation (10.000 người), Recall@20 từ 0,0372 lên nhiều nhất 0,0381, không đáng một bảng và một tham số nữa.
+
+- EASE, và attention thay cho trung bình có trọng số: thử trên validation (30.000 người), Recall@20 lần lượt −7,4% (KTC 95% −12,2% đến −2,7%) và +1,4% (−2,1% đến +5,0%) so với two-tower. Không thay. Chi tiết: [PRODUCT_RESEARCH_4](../../PRODUCT_RESEARCH_4.md) mục 5.2.
+- Bỏ ID ngẫu nhiên lúc train để chịu được hàng mới (DropoutNet): không hơn, xem mục 5.4 cùng tài liệu.
 
 ## 9. Câu hỏi mở
 - 40,2% sản phẩm có ≥ 3 gợi ý mua kèm (ít nhất 5 người chung). Giỏ chỉ có sản phẩm ngoài nhóm này thì không hiện khối. Muốn phủ rộng hơn cần dữ liệu mua chung của sàn, hoặc luật theo danh mục.

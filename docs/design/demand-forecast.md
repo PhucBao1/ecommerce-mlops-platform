@@ -49,6 +49,8 @@ Dữ liệu tổng hợp theo sản phẩm/ngày, không có thông tin người
 - Fine-tune Chronos-2 trên dữ liệu dự án: chưa cần khi zero-shot chưa được đo; dữ liệu ngắn.
 - Prophet: không đưa vào vì đã có hai baseline và một foundation model.
 
+- Đề xuất khi làm, chưa đo ([PRODUCT_RESEARCH_4](../../PRODUCT_RESEARCH_4.md) mục 6): thêm baseline Croston/TSB cho nhóm bán thưa; thử hàm mất mát Tweedie cho p90; ngoài WQL, so mô hình theo tỉ lệ đáp ứng đủ hàng, vì hạng theo sai số có thể ngược với hạng theo mức phục vụ.
+
 ## 9. Câu hỏi mở
 - Lead time mặc định khi người bán chưa nhập: đề xuất 7 ngày.
 
