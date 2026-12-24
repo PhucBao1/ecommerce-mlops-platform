@@ -47,7 +47,7 @@
 - Lần đo đầu **không đạt** (p99 tìm kiếm 593 ms, gợi ý 188 ms), khi simulator, Prometheus và Grafana chạy cùng lúc và máy hết RAM. Tắt chúng rồi đo bốn lần thì cả bốn lần đều đạt. Máy dev không còn dư bộ nhớ để kết luận về tải cao hơn.
 
 ## A/B tìm kiếm trên khách mô phỏng
-8.009 khách, 23.467 lượt tìm. SRM p = 0,048, cao hơn ngưỡng 0,0005 nên dùng được.
+Lần đầu (v1), 8.009 khách, 23.467 lượt tìm. SRM p = 0,048, cao hơn ngưỡng 0,0005 nên dùng được.
 
 | Metric | Từ khóa | Hybrid | Thay đổi (KTC 95%) | Kết luận |
 |---|---|---|---|---|
@@ -56,7 +56,17 @@
 | Độ trễ trung bình | 60 ms | 81 ms | +34,4% (31,8 đến 37,0) | **Vượt guardrail +20%** |
 | Tỉ lệ có đơn | 0,10% | 0,18% | không đủ mẫu | Chưa kết luận |
 
-- Theo `decision_rule` đã khai báo trước, hybrid **chưa được ship** vì vượt guardrail độ trễ. Độ trễ tuyệt đối vẫn trong SLO 300 ms. Chủ dự án quyết định: giảm độ trễ, hoặc lập thí nghiệm mới với guardrail theo SLO. Không sửa ngưỡng sau khi đã thấy kết quả.
+- Theo `decision_rule` đã khai báo trước, hybrid **chưa được ship** vì vượt guardrail độ trễ. Độ trễ tuyệt đối vẫn trong SLO 300 ms. Không sửa ngưỡng sau khi đã thấy kết quả.
+- **Đã giảm độ trễ** (search 4.3, 6) rồi đo lại bằng thí nghiệm mới, giữ nguyên ngưỡng +20% và mức 8.000 khách:
+
+| Thí nghiệm | Thay đổi trong code | Tìm thành công | Độ trễ từ khóa → hybrid | Guardrail +20% |
+|---|---|---|---|---|
+| v1 | — | +14,1% (10,0 đến 18,5) | 60 → 81 ms, +34,4% (31,8 đến 37,0) | Vượt |
+| v2 | Hai nhánh chạy song song, bớt truy vấn thừa | +14,9% (10,7 đến 19,3) | 44 → 52 ms, +18,6% (15,0 đến 22,2) | Chưa kết luận |
+| v3 | Giữ lại vector của câu tìm | +14,9% (10,8 đến 19,3) | 36 → 41 ms, +13,7% (11,2 đến 16,2) | **Đạt** |
+
+- Vẫn **chưa được ship** theo `decision_rule`: v3 mới chạy trong một ngày trên tối thiểu 14, và lần mô phỏng này không có đơn hàng nên guardrail tỉ lệ có đơn chưa đo được. Câu tìm mô phỏng lặp lại nhiều nên việc giữ vector có lợi hơn so với khách thật.
+- Số v1 trong hai bảng là lần chạy đầu. Tính lại thì khác vì sau đó có thêm traffic load test; v2, v3 có `stopped_at` hoặc đang chạy riêng nên không lẫn.
 - Khách mô phỏng bấm theo quy tắc mình đặt ra (thích hàng cùng danh mục với món cần tìm). Kết quả cho thấy hệ thống đo chạy đúng, không cho biết khách thật thích gì. Mới chạy 1 ngày trên tối thiểu 14.
 - Gợi ý trang chủ (`home-diversity-v1`): 98 khách, chưa kết luận được gì.
 

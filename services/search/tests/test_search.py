@@ -152,6 +152,29 @@ def test_ranker_experiment_logs_exposure(client, index, monkeypatch):
     assert len(sent) == 1  # không có cookie khách: không vào thí nghiệm
 
 
+def test_many_requests_do_not_starve_each_other(client, index):
+    """Mỗi request giữ một kết nối chính trong khi chờ nhánh vector: đông hơn cả nhóm kết nối vẫn không kẹt."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from search.db import db, vector_engine
+
+    index(HEADPHONES)
+    assert vector_engine() is not db.engine
+    with ThreadPoolExecutor(30) as pool:
+        found = list(pool.map(lambda n: ids(find(client, "headphones", max_price_cents=10000 + n)), range(60)))
+    assert found == [["prd_1"]] * 60
+
+
+def test_vector_connection_scans_until_filters_are_satisfied(client):
+    from search.db import vector_engine
+    from sqlalchemy import text
+
+    with vector_engine().connect() as connection:
+        connection.execute(text("SELECT '[1]'::vector"))  # nạp pgvector, lúc đó tham số mới được kiểm
+        assert connection.scalar(text("SHOW hnsw.iterative_scan")) == "relaxed_order"
+        assert connection.scalar(text("SHOW hnsw.ef_search")) == "100"
+
+
 def test_bad_input(client):
     assert find(client, "").status_code == 400
     assert find(client, "a" * 201).status_code == 400

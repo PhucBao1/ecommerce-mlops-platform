@@ -6,7 +6,7 @@ from ecom_common.experiments import Choice, Experiment, choose, load_experiments
 
 from search.settings import get_settings
 
-EXPERIMENT_ID = "search-ranker-hybrid-v1"
+EXPERIMENT_ID = "search-ranker-hybrid-v3"
 SURFACE = "storefront.search"
 
 
