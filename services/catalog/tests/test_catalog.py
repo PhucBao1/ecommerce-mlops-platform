@@ -127,3 +127,39 @@ def test_openapi_is_committed(client):
     from ecom_common.testing import assert_openapi_committed
 
     assert_openapi_committed(client.app, "catalog")
+
+
+def submit_review(database, rating, event_id, product_id="prd_b001"):
+    """Đưa event qua đúng consumer idempotent của ecom_events."""
+    from types import SimpleNamespace
+
+    from catalog import ratings  # noqa: F401
+    from ecom_events.consumer import HANDLERS, EventProcessor
+    from ecom_events.envelope import Actor, build_envelope
+
+    envelope = build_envelope("review.review.submitted.v1", {
+        "review_id": "rev_1", "product_id": product_id, "order_id": "ord_1", "rating": rating, "content": "ok",
+        "language": "en", "is_verified_purchase": True,
+    }, producer="review", actor=Actor(type="user", id="u1"), user_id="u1", event_id=event_id)
+    [handler] = [h for h in HANDLERS if h.topic == "review.review.submitted.v1"]
+    return EventProcessor(handler, SimpleNamespace(decode=lambda *_: envelope), None,
+                          session_factory=database.factory, backoff=()).process("t", None, b"")
+
+
+def test_us_1_12_ac1_new_review_updates_rating_once(client, load, database):
+    load([row(1, ratings=100)])  # 4,4 sao
+    assert client.get("/v1/products/prd_b001").json()["rating_count"] == 100  # vào cache
+    assert submit_review(database, 1, "e1") == "processed"
+    assert submit_review(database, 1, "e1") == "duplicate"
+    body = client.get("/v1/products/prd_b001").json()
+    assert (body["rating_avg"], body["rating_count"], body["version"]) == (4.37, 101, 2)
+    last = events(database)[-1]["payload"]
+    assert last["rating_count"] == 101 and last["category_path"] == ["Electronics", "Audio", "Headphones"]
+    assert submit_review(database, 5, "e2", "prd_none") == "processed"
+
+
+def test_small_rating_changes_add_up(client, load, database):
+    load([row(1, ratings=10_000)])
+    for i in range(30):
+        submit_review(database, 1, f"e{i}")
+    assert client.get("/v1/products/prd_b001").json()["rating_avg"] == 4.39

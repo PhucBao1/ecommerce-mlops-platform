@@ -1,0 +1,15 @@
+{
+  "type": "record",
+  "name": "ReviewSubmittedPayload",
+  "namespace": "ecom.events.review",
+  "doc": "review.review.submitted.v1 — người đã mua gửi đánh giá. Nội dung đã che SĐT, email, link.",
+  "fields": [
+    { "name": "review_id", "type": "string" },
+    { "name": "product_id", "type": "string" },
+    { "name": "order_id", "type": ["null", "string"], "default": null },
+    { "name": "rating", "type": "int", "doc": "1..5" },
+    { "name": "content", "type": "string" },
+    { "name": "language", "type": "string", "doc": "vi | en, đoán từ nội dung" },
+    { "name": "is_verified_purchase", "type": "boolean" }
+  ]
+}

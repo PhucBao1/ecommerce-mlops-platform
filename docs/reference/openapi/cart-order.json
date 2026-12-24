@@ -701,6 +701,54 @@
         }
       }
     },
+    "/v1/internal/orders/{order_id}/items": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Internal Order",
+        "description": "Cho service review kiểm \"đã mua\"; không có địa chỉ, giá hay thanh toán.",
+        "operationId": "internal_order_v1_internal_orders__order_id__items_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalOrder"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/stock": {
       "get": {
         "tags": [
@@ -1027,6 +1075,37 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "InternalOrder": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "product_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Product Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "user_id",
+          "status",
+          "product_ids"
+        ],
+        "title": "InternalOrder"
       },
       "OrderDetail": {
         "properties": {

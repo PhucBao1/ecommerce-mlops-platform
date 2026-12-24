@@ -44,6 +44,8 @@ class Product(Base):
     description: Mapped[str] = mapped_column(Text)
     rating_avg: Mapped[Decimal] = mapped_column(Numeric(3, 2))
     rating_count: Mapped[int]
+    # Nguồn của rating_avg: cộng dồn vào số đã làm tròn thì 1 review giữa 10.000 không bao giờ hiện ra
+    rating_sum: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     released_on: Mapped[date | None]
     status: Mapped[str] = mapped_column(server_default="ACTIVE")
     content_hash: Mapped[str]

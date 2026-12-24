@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from ecom_common.auth import Principal, require_role, require_user_actor
+from ecom_common.auth import Principal, require_role, require_service, require_user_actor
 from ecom_common.idempotency import claim_key, idempotency_key, save_response
 from ecom_common.pagination import decode_token, encode_token
 from ecom_common.problems import ProblemError, not_found
@@ -20,6 +20,7 @@ from cart_order.saga import settle_order
 from cart_order.schemas import (
     MAX_QUANTITY,
     Address,
+    InternalOrder,
     OrderDetail,
     OrderItem,
     OrderList,
@@ -142,6 +143,17 @@ def deliver_order(order_id: str, background: BackgroundTasks, principal: Princip
     session.commit()
     background.add_task(settle_order, order_id)  # COD: ghi nhận tiền đã thu
     return OrderSummary(**_summary(order))
+
+
+@router.get("/internal/orders/{order_id}/items", response_model=InternalOrder,
+            dependencies=[Depends(require_service("svc-review"))])
+def internal_order(order_id: str, session: Session = Depends(db.session)):
+    """Cho service review kiểm "đã mua"; không có địa chỉ, giá hay thanh toán."""
+    order = session.get(Order, order_id)
+    if order is None:
+        raise not_found("đơn hàng")
+    return InternalOrder(order_id=order.id, user_id=order.user_id, status=order.status,
+                         product_ids=[i["product_id"] for i in order.items_snapshot])
 
 
 @router.get("/stock", response_model=StockList)

@@ -1,0 +1,39 @@
+# Worker chấm cảm xúc review (nlp_api.review_worker). Tách khỏi Dockerfile của API: API cần model tự train.
+FROM python:3.10-slim
+
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
+    PATH=/opt/venv/bin:$PATH
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.1,source=/uv,target=/bin/uv \
+    --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=pyproject.toml,target=/build/pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=/build/uv.lock \
+    --mount=type=bind,source=packages,target=/build/packages,rw \
+    --mount=type=bind,source=services/nlp/pyproject.toml,target=/build/services/nlp/pyproject.toml \
+    cd /build && uv sync --frozen --package nlp-api --no-dev --no-editable
+
+# Model công khai (MIT), ghim theo commit và sha256; không phụ thuộc mạng lúc chạy.
+# mkdir trước: ADD --chmod=644 tự tạo thư mục thì thư mục cũng 644, user app không vào được
+RUN mkdir -p /app/model
+ADD --checksum=sha256:c09addc0848350e599eaba524a84fadd1339d1be8b96e724338c5804f8eb8b40 --chmod=644 \
+    https://huggingface.co/wonrax/phobert-base-vietnamese-sentiment/resolve/9076a5896971b5d551588fe8a51c722c89731d36/pytorch_model.bin /app/model/
+ADD --checksum=sha256:9181e7e2a0dc77ecd0bf1be0138327f524c0e5de739ac012addb502440c36aec --chmod=644 \
+    https://huggingface.co/wonrax/phobert-base-vietnamese-sentiment/resolve/9076a5896971b5d551588fe8a51c722c89731d36/config.json /app/model/
+ADD --checksum=sha256:dffd7543c401fb6567253ae7c3313004532c33d062525250049c616544bad777 --chmod=644 \
+    https://huggingface.co/wonrax/phobert-base-vietnamese-sentiment/resolve/9076a5896971b5d551588fe8a51c722c89731d36/vocab.txt /app/model/
+ADD --checksum=sha256:9dfe53fb8abbddd3387da99641c36e00bee757a3679aad9cf0a7cdc4b30f6ef8 --chmod=644 \
+    https://huggingface.co/wonrax/phobert-base-vietnamese-sentiment/resolve/9076a5896971b5d551588fe8a51c722c89731d36/bpe.codes /app/model/
+ADD --checksum=sha256:895678a80ea84920b4240c0616a1b0b086368c7ca3cbacb80996a2b30b4f2b67 --chmod=644 \
+    https://huggingface.co/wonrax/phobert-base-vietnamese-sentiment/resolve/9076a5896971b5d551588fe8a51c722c89731d36/added_tokens.json /app/model/
+ADD --checksum=sha256:7638f5bbbe86ef6d604ef28ad3647dc690d6d117c81c0d63e885416be8da1150 --chmod=644 \
+    https://huggingface.co/wonrax/phobert-base-vietnamese-sentiment/resolve/9076a5896971b5d551588fe8a51c722c89731d36/special_tokens_map.json /app/model/
+ADD --checksum=sha256:9e72a8e2bfd51f72faca24e54f0a7013d2148a33912cb4e8fed37f936619b822 --chmod=644 \
+    https://huggingface.co/wonrax/phobert-base-vietnamese-sentiment/resolve/9076a5896971b5d551588fe8a51c722c89731d36/tokenizer_config.json /app/model/
+
+WORKDIR /app
+COPY services/nlp/src /app/src
+
+ENV SENTIMENT_MODEL_DIR=/app/model PYTHONPATH=/app/src OMP_NUM_THREADS=2
+RUN useradd --create-home --uid 10001 app
+USER app
+
+CMD ["python", "-m", "nlp_api.review_worker"]
