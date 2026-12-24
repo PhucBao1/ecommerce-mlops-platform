@@ -86,6 +86,8 @@ Two-tower hơn thịnh hành 90 ngày **29%** về Recall@20, khoảng tin cậy
 2. Job `embed-new-items` (worker, mỗi 10 giây) tính vector e5 cho món không có trong mô hình. Tách khỏi consumer để model lỗi không đẩy event vào DLQ. Nội dung đổi thì tính lại; chỉ đổi giá thì giữ.
 3. API đọc lại mỗi 30 giây (sau khi đã trả lời request, nên không ai phải chờ): vector gợi ý và độ phổ biến = trung bình 20 món giống nhất.
 
+Mô hình xuất trước ngày 24/12/2026 thiếu vector nội dung, service từ chối nạp và `/ready` báo lỗi: chạy lại `make train-recommendation`.
+
 Lần train sau, món đó có trong mô hình thì vector mượn tự hết tác dụng.
 
 | Khối | Hàng mới |
@@ -99,7 +101,7 @@ Vector trung bình nằm gần tâm nên trông gần với mọi món. Kiểm b
 **Hàng thịnh hành** = số **người** mua trên sàn trong 30 ngày + 2.000 người mua giả định chia theo tỉ lệ của Amazon. Món đứng đầu của Amazon được cộng khoảng 7 người, nên sàn còn ít đơn thì gần như theo Amazon, đơn nhiều dần thì số thật lấn át. Số 2.000 là chọn tay, chưa đo. Đếm người chứ không đếm số lượng; đơn hủy không tính. Đơn của khách mô phỏng có tính.
 
 ## 6. Vận hành (lớp 4)
-- SLO < 150 ms (SLO.md). Đo trong container, 1.500 request, 4 luồng, cả stack chạy trên cùng máy: p99 của trang chủ 136 ms, sản phẩm tương tự 110 ms, mua kèm 119 ms. **Khác bản nháp:** không cache, vì đã nhanh và cache làm chậm việc bỏ hàng hết hoặc vừa mua.
+- SLO < 150 ms (SLO.md). Đo trong container, 1.500 request, 4 luồng, cả stack chạy trên cùng máy: p99 của trang chủ 136 ms, sản phẩm tương tự 110 ms, mua kèm 119 ms. Đo lại hai khối sau khi thêm hàng mới (5.4), máy ít việc hơn: trang chủ 90–100 ms, tương tự 60–70 ms, ngang bản trước đó. BLAS đặt một luồng; để tự chia luồng thì khối tương tự chậm gấp đôi. **Khác bản nháp:** không cache, vì đã nhanh và cache làm chậm việc bỏ hàng hết hoặc vừa mua.
 - `/ready` kiểm DB và artifact. Service gợi ý hỏng thì trang vẫn mở, chỉ thiếu khối gợi ý.
 - Metric: `recommendations_served_total{slot,strategy}`, `recommendations_empty_total{slot}`, `recommendation_new_items` (số hàng thêm sau lúc train đang được gợi ý).
 
