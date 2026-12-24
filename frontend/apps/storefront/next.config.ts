@@ -7,6 +7,8 @@ const config: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../.."),
   transpilePackages: ["@ecom/ui", "@ecom/auth", "@ecom/api-client", "@ecom/telemetry", "@ecom/tracking"],
   poweredByHeader: false,
+  // Ảnh nằm ở CDN của Amazon (catalog mục 7: chỉ demo local/riêng tư), tải thẳng, không qua bộ tối ưu
+  images: { unoptimized: true },
   async headers() {
     return [
       {

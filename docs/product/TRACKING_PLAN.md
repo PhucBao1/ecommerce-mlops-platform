@@ -17,7 +17,7 @@
 | `track.search_result.clicked.v1` | Click kết quả | `search_request_id`, `product_id`, `position` | CTR, đánh giá ranker, interleaving |
 | `track.recommendation.impressed.v1` | Khối gợi ý hiện trong khung nhìn | `slot`, `recommendation_id`, `product_ids`, `model_version` | CTR gợi ý |
 | `track.recommendation.clicked.v1` | Click gợi ý | `recommendation_id`, `product_id`, `position` | |
-| `track.product.viewed.v1` | Xem chi tiết | `product_id`, `source` (search/reco/agent/direct) | |
+| `track.product.viewed.v1` | Xem chi tiết | `product_id`, `source` (search/reco/browse/agent/direct; `browse` = trang chủ, danh mục) | |
 | `track.cart_item.added.v1` | Thêm giỏ | `variant_id`, `quantity`, `source` | |
 | `track.cart_item.removed.v1` | Bớt khỏi giỏ | `variant_id`, `quantity` | |
 | `track.checkout.started.v1` | Vào checkout | `cart_value_cents`, `item_count` | Phễu |
