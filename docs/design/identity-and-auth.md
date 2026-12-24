@@ -66,12 +66,12 @@ sequenceDiagram
   AG->>KC: token exchange (subject_token, audience=cart-order, scope=cart:write)
   KC-->>AG: token mới: sub=user, azp=agent-buyer, scope hẹp
   AG->>API: POST /v1/carts/me/items (Bearer token mới)
-  API->>ID: GET /v1/delegations/active?user=sub&agent=azp (cache 30 s)
+  API->>ID: GET /v1/delegations/active?user=sub&agent=azp (cache 5 s)
   ID-->>API: mode=2, limits
   API-->>AG: 200 hoặc 403 DELEGATION_MODE
 ```
 - **Ai là actor:** claim `azp` (client được cấp token). `azp` ∈ {`agent-*`} → `actor.type=agent`, `actor.id=azp`, `actor.on_behalf_of=sub`. Không phụ thuộc feature preview.
-- **Chế độ và hạn mức:** không nằm trong token mà trong bảng `delegations` của `identity`; API nghiệp vụ hỏi identity (qua `ecom_common.auth`, có cache ngắn). Thu hồi có hiệu lực trong ≤ 30 giây thay vì chờ token hết hạn.
+- **Chế độ và hạn mức:** không nằm trong token mà trong bảng `delegations` của `identity`; API nghiệp vụ hỏi identity (qua `ecom_common.delegation`, có cache ngắn). Thu hồi có hiệu lực trong khoảng 5 giây (đặt đơn hỏi thẳng, không cache) thay vì chờ token hết hạn.
 - **Phạm vi:** client scope + `audience` một service mỗi lần đổi → token bị lộ chỉ dùng được cho một service, một nhóm thao tác.
 - **Điều kiện tiên quyết:** token của user phải có `agent-buyer` trong audience (Keycloak yêu cầu requester nằm trong audience của subject token) → mapper "audience" trên client `storefront`.
 
@@ -80,23 +80,25 @@ sequenceDiagram
 |---|---|
 | `GET /v1/users/me` | Hồ sơ (tên, email từ token + dữ liệu thêm) — **đã làm (lát 0)** |
 | `PATCH /v1/users/me` | Sửa hồ sơ — **đã làm (lát 0)**: `display_name`, `phone`, `locale`, `personalization` (lát 1); địa chỉ nằm trong đơn hàng |
-| `GET/PUT /v1/users/me/consents` | Đồng ý theo mục đích (DATA_PRIVACY mục 2). Lát 1 mới có một mục đích là `personalization`, nằm ngay trong hồ sơ; tách ra endpoint này khi thêm `marketing`, `agent_memory` |
-| `POST /v1/users/me/delegations` | Tạo ủy quyền: `agent`, `mode` (1–4), `limits{max_order_cents, max_total_cents}`, `expires_at` |
-| `GET /v1/users/me/delegations`, `DELETE /v1/users/me/delegations/{id}` | Xem, thu hồi |
-| `GET /v1/delegations/active?user=&agent=` | Chỉ service account gọi; trả chế độ đang hiệu lực |
+| `GET/PUT /v1/users/me/consents` | Đồng ý theo mục đích (DATA_PRIVACY mục 2): `agent_memory`, mặc định chưa đồng ý. `personalization` vẫn nằm trong hồ sơ (lát 1). Agent đọc được, không sửa được |
+| `GET/POST /v1/users/me/addresses`, `POST …/{id}:make_default`, `DELETE …/{id}` | Sổ địa chỉ, tối đa 10, địa chỉ đầu tiên là mặc định. **Token agent bị từ chối** |
+| `GET /v1/internal/users/{user_id}/addresses/{id}` | Chỉ `svc-cart-order`: lấy địa chỉ lúc tạo đơn từ mandate |
+| `POST /v1/users/me/delegations` | Chọn chế độ: `mode` (1–4), chế độ 4 thêm `max_order_cents`, `max_total_cents`, `expires_in_hours`. Thay hẳn ủy quyền cũ, mandate của nó thành `REVOKED` |
+| `GET /v1/users/me/delegations`, `DELETE /v1/users/me/delegations/{id}` | Xem (agent chỉ thấy của chính nó, cần scope `delegation:read`), thu hồi (chỉ khách) |
+| `GET /v1/delegations/active?user=&agent=` | Chỉ `svc-cart-order`; trả chế độ đang hiệu lực, không có ủy quyền thì trả 1 |
 | `DELETE /v1/users/me` | Xóa tài khoản → event `identity.user.deleted.v1` (lát 4) |
 
 **Đã cài (lát 0)** — `services/identity/` ([README](../../services/identity/README.md), OpenAPI [identity.json](../reference/openapi/identity.json)):
 - FastAPI + SQLAlchemy 2 (psycopg 3), DB `identity_db` trên `postgres-app` (ADR-0008); migration Alembic chạy bằng job `identity-migrate` (compose `service_completed_successfully`) trước service.
 - Bảng `users`: `user_id` (= `sub`), `display_name`, `phone`, `locale` (`vi`/`en`), `personalization` (mặc định bật), `created_at`, `updated_at`. Tên/email/username **không lưu** — lấy từ token mỗi lần (Keycloak là nguồn). Dòng tạo lúc gọi lần đầu (`INSERT … ON CONFLICT DO NOTHING`, an toàn khi gọi song song).
-- `/me` chỉ nhận token của chính user (`require_user_actor` → 403 `USER_TOKEN_REQUIRED` với token agent/service). `PATCH` dùng `extra="forbid"`: gửi `user_id` → 422. `null` xóa `display_name`/`phone`.
+- `/me` chỉ nhận token của chính user (`require_user_actor` → 403 `USER_TOKEN_REQUIRED` với token agent/service). `PATCH` dùng `extra="forbid"`: gửi `user_id` → 400. `null` xóa `display_name`/`phone`.
 - Keycloak: resource client `identity`, mapper `aud identity` trên `storefront`, `seller`, `ops`, `dev-cli`; resource client `tracking-ingest` + mapper `aud tracking-ingest` trên `storefront`, `seller`, `ops` (US-0.9). DB Keycloak có sẵn từ trước thì realm không import lại — xóa volume `keycloak_db` (hoặc thêm mapper trong UI) để token có `aud identity`.
 - Route `api.localhost/identity/...` (Traefik cắt prefix); `/metrics` chặn ở Traefik, Prometheus scrape nội bộ `identity:8000`.
-- Còn lại: consents, địa chỉ (lát 1); delegations, mandates, `require_delegation` (lát 2); xóa tài khoản (lát 4).
+- Đã làm ở lát 2: consents, sổ địa chỉ, delegations, mandates, `require_delegation`. Còn lại: xóa tài khoản (lát 4).
 
 Mandate (mở/đóng) cũng nằm ở identity — xem [delegation-and-mandates](delegation-and-mandates.md).
 
-Bảng `delegations`: `id, user_id, agent_client, mode, max_order_cents, max_total_cents, spent_cents, expires_at, revoked_at, created_at`. Mode 4 trừ `spent_cents` trong cùng transaction với xác nhận đơn (cart-order gọi `POST /v1/delegations/{id}:consume` có `Idempotency-Key`).
+Bảng `delegations`: `id, user_id, agent_client, mode, max_order_cents, max_total_cents, spent_cents, expires_at, revoked_at, created_at`. Mỗi khách chỉ có một dòng chưa thu hồi cho mỗi agent (unique index). `spent_cents` tăng ngay trong transaction của `:authorize` và giảm lại khi `:release`, nên hai đơn song song không vượt được trần. Thời hạn mặc định: chế độ 4 là 24 giờ (tối đa 7 ngày), chế độ 1–3 là 90 ngày.
 
 ### 4.5 `ecom_common.auth` (FastAPI)
 - Xác minh chữ ký bằng JWKS (cache, tự làm mới khi gặp `kid` lạ), kiểm `iss`, `aud`, `exp`.
@@ -109,7 +111,7 @@ Bảng `delegations`: `id, user_id, agent_client, mode, max_order_cents, max_tot
   - `require_scope` chỉ áp cho token agent: token của app (user tự làm) không mang scope nghiệp vụ, user được giới hạn bằng `require_role`.
   - `require_user_actor` (thêm cùng service `identity`): chỉ nhận actor `user` — endpoint "của chính tôi" không cho agent/service gọi thay. `Principal` mang thêm `email`, `name`, `username` từ token (`repr=False`, không log).
   - `install_auth_error_handler(app)` trả 401/403 dạng problem details (API_GUIDELINES mục 4).
-  - `require_delegation` còn `NotImplementedError` — cài cùng service `identity` (delegations API).
+  - `require_delegation(min_mode, fresh=False)` nằm ở `ecom_common.delegation`: chỉ kiểm token agent; `fresh=True` bỏ cache. Identity không trả lời được → 503 `DELEGATION_UNAVAILABLE`, không cho làm.
 
 ### 4.6 Agent chạy nền (mode 4, mua lặp lại)
 Token đổi được hết hạn cùng token của user và không dùng offline session → **agent không hành động khi user không đăng nhập** ở lát 2. Mua định kỳ (persona P2) nằm ở **backlog, chưa xếp lát** (chưa có design doc), phương án dự kiến: job dùng service account + kiểm delegation mode 4 ở identity (*chưa thiết kế*).

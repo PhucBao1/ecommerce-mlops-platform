@@ -130,6 +130,8 @@ services:
     command: ["alembic", "upgrade", "head"]
     environment: &identity-env
       IDENTITY_DATABASE_URL: postgresql+psycopg://identity:${IDENTITY_DB_PASSWORD:?IDENTITY_DB_PASSWORD chưa được set trong .env}@postgres-app:5432/identity_db
+      # Khóa HMAC của mandate; đổi khóa thì mọi mandate cũ mất hiệu lực
+      MANDATE_SECRET: ${MANDATE_SECRET:?MANDATE_SECRET chưa được set trong .env}
     depends_on:
       postgres-app:
         condition: service_healthy

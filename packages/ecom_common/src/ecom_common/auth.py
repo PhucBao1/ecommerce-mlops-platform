@@ -202,11 +202,6 @@ def require_user_actor(principal: Principal = Depends(current_principal)) -> Pri
     return principal
 
 
-def require_delegation(min_mode: int):
-    """Tra chế độ ủy quyền ở service `identity` (design doc 4.3) — cài khi có identity."""
-    raise NotImplementedError("require_delegation chờ service identity (delegations API)")
-
-
 def _trace_id() -> str | None:
     try:
         from opentelemetry import trace

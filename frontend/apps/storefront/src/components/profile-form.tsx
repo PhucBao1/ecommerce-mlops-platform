@@ -30,7 +30,7 @@ export function ProfileForm({ initial }: { initial: UserProfile }) {
       body: JSON.stringify(body),
     });
     if (res.ok) setStatus({ kind: "saved" });
-    else if (res.status === 422) setStatus({ kind: "error", message: "Giá trị chưa hợp lệ (SĐT 8–15 chữ số)." });
+    else if (res.status === 400) setStatus({ kind: "error", message: "Giá trị chưa hợp lệ (SĐT 8–15 chữ số)." });
     else setStatus({ kind: "error", message: "Lưu không được, thử lại sau." });
   }
 

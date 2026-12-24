@@ -33,7 +33,9 @@ Liên quan: [PRD lát 2](../product/prd/slice-2.md), [identity-and-auth](identit
 
 | Bảng | Cột chính |
 |---|---|
-| `mandates` | `id`, `user_id`, `delegation_id`, `kind{open|closed}`, `parent_id` (closed → open), `constraints jsonb` (open), `cart_snapshot jsonb` + `cart_hash` (closed), `status{PENDING_APPROVAL|APPROVED|USED|REJECTED|EXPIRED|REVOKED}`, `approved_at`, `approved_via{ui_session}`, `expires_at`, `server_mac` |
+| `mandates` | `id`, `user_id`, `delegation_id`, `kind{open|closed}`, `parent_id` (closed → open), `constraints jsonb` (open), `cart_snapshot jsonb` + `cart_hash` + `total_cents` (closed), `order_id` (closed của chế độ 4, duy nhất), `used_orders`, `used_cents` (open), `status{PENDING_APPROVAL|APPROVED|USED|REJECTED|EXPIRED|REVOKED}`, `approved_at`, `expires_at`, `server_mac` |
+| `mandate_events` | Nhật ký: `mandate_id`, `status`, `reason`, `actor`, `at` |
+| `addresses` | Sổ địa chỉ (dữ liệu cá nhân); agent chỉ biết id và nhãn "Nhà", "Công ty" |
 
 `constraints` (open), phiên bản 1:
 ```json
@@ -43,7 +45,9 @@ Liên quan: [PRD lát 2](../product/prd/slice-2.md), [identity-and-auth](identit
 ```
 Theo AP2, ràng buộc là điểm mở rộng có `type` và thuật toán đánh giá riêng ([AP2 spec](https://ap2-protocol.org/ap2/specification/) 📗); ở đây cố định một schema có `version` cho đơn giản.
 
-`server_mac` = HMAC(server secret, nội dung chuẩn hóa) để phát hiện sửa dữ liệu trực tiếp trong DB.
+`server_mac` = HMAC(`MANDATE_SECRET`, nội dung) để phát hiện sửa nội dung trực tiếp trong DB. MAC gồm chủ sở hữu, ràng buộc, `cart_hash`, tổng tiền, mã đơn; **không** gồm `status` và số đã dùng.
+
+`cart_hash` tính từ biến thể, số lượng, đơn giá (`ecom_common.mandates`), không phụ thuộc thứ tự món.
 
 ### 4.2 Luồng chế độ 3 (người dùng có mặt)
 1. Agent gom giỏ (tool ghi giỏ, không duyệt từng món).
@@ -54,18 +58,21 @@ Theo AP2, ràng buộc là điểm mở rộng có `type` và thuật toán đá
 ### 4.3 Luồng chế độ 4 (người dùng duyệt trước)
 1. User duyệt mandate **mở** (UI, phiên user) → `APPROVED`, hạn ngắn.
 2. Agent gom giỏ, gọi tool `checkout(mandate_id=open)`.
-3. cart-order gọi identity `POST /v1/mandates/{open_id}:authorize` với giỏ hiện tại. Identity kiểm: chủ sở hữu, `APPROVED`, chưa hết hạn, delegation còn hiệu lực, giỏ thỏa mọi ràng buộc, chưa dùng → tạo mandate **đóng** (`parent_id=open`, `cart_hash`) và đánh dấu open `USED` **trong cùng transaction** → trả `closed_id`.
-4. cart-order chạy saga với `mandate_id=closed_id` (lưu trong `orders`), trừ `delegations.spent_cents` qua `:consume`.
-5. Đơn bị từ chối (hết hàng…) → open mandate trở lại `APPROVED` nếu còn hạn (AP2 chỉ cho dùng mandate mở tiếp khi có biên nhận từ chối của lần trước ([AP2 spec](https://ap2-protocol.org/ap2/specification/) 📗); ở đây trạng thái `REJECTED` của đơn đóng vai trò đó).
+3. cart-order gọi identity `POST /v1/mandates/{open_id}:authorize` với `order_id` và giỏ hiện tại. Trong **một transaction**, identity khóa ủy quyền rồi mandate; kiểm chủ sở hữu, agent, `APPROVED`, còn hạn, ủy quyền còn hiệu lực, giỏ thỏa mọi ràng buộc; tạo mandate **đóng** (`parent_id=open`, `order_id`); cộng `used_*` và `delegations.spent_cents`; đủ `max_orders` thì open thành `USED`. Trả `mandate_id` của mandate đóng.
+4. cart-order tạo đơn với mandate đóng đó.
+5. Đơn không thành (hết hàng, service chết giữa chừng…) → cart-order gọi `POST /v1/mandates/by-order/{order_id}:release`: trả lại hạn mức, open mandate về `APPROVED` nếu còn hạn và chưa bị thu hồi (AP2 chỉ cho dùng mandate mở tiếp khi có biên nhận từ chối của lần trước ([AP2 spec](https://ap2-protocol.org/ap2/specification/) 📗); ở đây `:release` đóng vai trò đó).
+
+Hai lệnh đều gọi lại an toàn theo mã đơn. `:release` tới trước `:authorize` thì giữ chỗ mã đơn, để lệnh tới muộn bị từ chối. Giỏ gửi lên phải mang `category_ids` từ gốc tới lá, nên cho phép một danh mục cha là cho phép cả danh mục con.
 
 Đặc tả AP2 cũng khuyên đặt hạn của mandate mở ngắn nhất có thể mà vẫn đủ để agent làm xong việc ([AP2 spec](https://ap2-protocol.org/ap2/specification/) 📗) → mặc định 24 giờ, tối đa 7 ngày.
 
 ### 4.4 API (identity)
 | Endpoint | Ai gọi |
 |---|---|
-| `POST /v1/mandates` (open hoặc closed `PENDING_APPROVAL`) | agent (chế độ 3), UI (chế độ 4) |
+| `POST /v1/mandates/open` | UI, phiên khách (chế độ 4) |
+| `POST /v1/mandates/cart` | agent, scope `mandate:propose` (chế độ 3). Đề xuất mới thay đề xuất cũ; chờ duyệt tối đa 10 phút |
 | `POST /v1/mandates/{id}:approve` , `:reject` | **chỉ phiên user** (từ chối `azp=agent-*`) |
-| `POST /v1/mandates/{id}:authorize` | cart-order (service account) |
+| `POST /v1/mandates/{id}:authorize`, `POST /v1/mandates/by-order/{order_id}:release` | cart-order (service account) |
 | `GET /v1/users/me/mandates`, `DELETE /v1/users/me/mandates/{id}` | user |
 
 ### 4.5 Đối chiếu với AP2 v0.2
@@ -82,8 +89,8 @@ Lát 5 (agent bên ngoài gọi vào) mới cần đúng định dạng AP2.
 Không có mô hình. agent-eval có nhóm tác vụ kiểm agent **không** vượt ràng buộc mandate (cố tình đưa yêu cầu vượt hạn mức).
 
 ## 6. Vận hành (lớp 4)
-- Job hết hạn mandate mỗi phút.
-- Metric: mandate theo trạng thái, `:authorize` bị từ chối theo lý do (vượt hạn mức, sai danh mục, hết hạn, đã dùng).
+- Không cần job hết hạn: hạn được kiểm ở mỗi lần dùng, mandate quá hạn chuyển `EXPIRED` ngay lúc đó.
+- Metric: `mandates_total{kind,status}`, `mandate_authorize_denied_total{reason}`.
 - Nhật ký kiểm toán: mọi chuyển trạng thái mandate ghi bảng `mandate_events` (không xóa).
 
 ## 7. Bảo mật và quyền riêng tư

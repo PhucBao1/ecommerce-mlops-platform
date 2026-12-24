@@ -19,7 +19,7 @@ export const PATCH = withAuth(APP, async (req, token) => {
   if (!body || typeof body !== "object") {
     return NextResponse.json({ code: "INVALID_BODY" }, { status: 400 });
   }
-  // Chuyển nguyên body: identity tự kiểm (extra="forbid", user_id → 422)
+  // Chuyển nguyên body: identity tự kiểm (extra="forbid", user_id → 400)
   const { data, error, response } = await identityClient(identityUrl(), token).PATCH("/v1/users/me", { body });
   // openapi-fetch đã đọc body lỗi vào `error` — chuyển nguyên mã và nội dung lỗi của identity
   return NextResponse.json(data ?? error, { status: response.status });

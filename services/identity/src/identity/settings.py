@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +12,8 @@ class IdentitySettings(BaseSettings):
     # postgresql+psycopg://identity:<pw>@postgres-app:5432/identity_db
     identity_database_url: str = "postgresql+psycopg://identity:identity@localhost:5432/identity_db"
     db_pool_size: int = 5
+    # Khóa HMAC của mandate: phát hiện ai đó sửa thẳng trong DB
+    mandate_secret: str = Field(min_length=16)
 
 
 @lru_cache(maxsize=1)
