@@ -20,18 +20,22 @@ def test_schema_is_valid_for_strict_mode(tool):
     ("get_order", {"order_id": "ord_1/../../carts/me"})])
 def test_bad_arguments_never_reach_a_service(name, args):
     with pytest.raises(ToolError) as e:
-        tools.execute(None, name, args, mode=4)
+        tools.read(None, name, args, mode=4)
     assert e.value.code == "INVALID_ARGS"
 
 
 def test_unknown_tool_is_refused():
     with pytest.raises(ToolError) as e:
-        tools.execute(None, "place_order", {}, mode=1)
+        tools.read(None, "place_order", {}, mode=1)
     assert e.value.code == "TOOL_NOT_AVAILABLE"
 
 
-def test_us_2_1_ac1_mode_1_has_no_write_tool():
-    assert all(t.min_mode == 1 for t in tools.available(1))
+@pytest.mark.parametrize("enabled, mode, writes", [
+    ("true", 1, set()), ("true", 2, {"add_to_cart", "update_cart_item", "remove_from_cart", "cancel_order"}),
+    ("true", 3, {"add_to_cart", "update_cart_item", "remove_from_cart", "cancel_order", "propose_cart"}), ("false", 4, set())])
+def test_us_2_1_ac1_write_tools_follow_mode_and_switch(monkeypatch, enabled, mode, writes):
+    monkeypatch.setenv("AGENT_WRITE_TOOLS_ENABLED", enabled)
+    assert {t.name for t in tools.available(mode) if t.writes} == writes
 
 
 @pytest.mark.parametrize("text, expected", [

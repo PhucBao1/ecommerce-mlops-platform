@@ -12,15 +12,19 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
+from agent_api.actions import idempotency_key
 from agent_api.clients import CustomerApi, ToolError
 from agent_api.guardrails import clean_external
 from agent_api.metrics import TOOL_CALLS
+from agent_api.models import Action
 from agent_api.policies import PolicyIndex
+from agent_api.settings import get_settings
 
 logger = logging.getLogger(__name__)
 SEARCH_RESULTS = 8
 RESULT_LIMIT = 8000  # ký tự
 ProductId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,40}$")]
+VariantId = Annotated[str, StringConstraints(pattern=r"^var_[0-9a-zA-Z_-]{1,36}$")]
 OrderId = Annotated[str, StringConstraints(pattern=r"^ord_[A-Za-z0-9]{1,36}$")]
 
 
@@ -55,6 +59,15 @@ class OrderArgs(Args):
     order_id: OrderId
 
 
+class CartItemArgs(Args):
+    variant_id: VariantId = Field(description="Lấy từ kết quả tool, không tự đoán")
+    quantity: int = Field(ge=1, le=10)
+
+
+class VariantArgs(Args):
+    variant_id: VariantId
+
+
 @dataclass
 class ToolContext:
     api: CustomerApi
@@ -73,8 +86,20 @@ class Tool:
     name: str
     description: str
     args: type[Args]
-    run: Callable[[ToolContext, Any], ToolResult]
+    run: Callable[..., ToolResult]  # tool ghi nhận thêm `Action`
     min_mode: int = 1
+    # Chỉ tool ghi: dựng thẻ duyệt (và mandate nếu có), và mã của thứ bị tác động
+    preview: Callable[[ToolContext, Any], tuple[dict, str | None]] | None = None
+    target: Callable[[Any], str] | None = None
+    always_ask: bool = False
+
+    @property
+    def writes(self) -> bool:
+        return self.preview is not None
+
+    def needs_approval(self, mode: int) -> bool:
+        """Từ chế độ 3, sửa giỏ không cần duyệt từng món vì giỏ chưa phải tiền (agent-v2 4.1)."""
+        return self.always_ask or mode < 3
 
     def schema(self) -> dict:
         parameters = self.args.model_json_schema()
@@ -156,11 +181,100 @@ def search_policies(ctx: ToolContext, a: PolicyArgs) -> ToolResult:
 
 
 def view_cart(ctx: ToolContext, _: NoArgs) -> ToolResult:
-    cart = ctx.api.call("cart-order", "GET", "/v1/carts/me", scope="cart:read")
+    cart = _cart(ctx)
     items = [{"variant_id": i["variant_id"], "product_id": i["product_id"], "title": clean_external(i["title"], 160),
               "unit_price": usd(i["unit_price_cents"]), "quantity": i["quantity"], "availability": i["availability"]}
              for i in cart["items"]]
     return ToolResult({"items": items, "total": usd(cart["total_cents"])}, {"count": len(items)})
+
+
+def _line(title: str, unit_price_cents: int, quantity: int, **extra) -> dict:
+    return {"title": title[:160], "unit_price_cents": unit_price_cents, "quantity": quantity, **extra}
+
+
+def _cart(ctx: ToolContext) -> dict:
+    return ctx.api.call("cart-order", "GET", "/v1/carts/me", scope="cart:read")
+
+
+def _cart_line(ctx: ToolContext, variant_id: str) -> dict:
+    found = next((i for i in _cart(ctx)["items"] if i["variant_id"] == variant_id), None)
+    if found is None:
+        raise ToolError("Món này không có trong giỏ. Gọi view_cart để xem lại.", "NOT_IN_CART")
+    return found
+
+
+def _write_cart(ctx: ToolContext, action: Action, method: str, path: str, **kwargs) -> ToolResult:
+    cart = ctx.api.call("cart-order", method, f"/v1/carts/me/items{path}", scope="cart:write",
+                        idempotency_key=idempotency_key(action.id), **kwargs)
+    return ToolResult({"cart_items": cart["item_count"], "cart_total": usd(cart["total_cents"])})
+
+
+def preview_add(ctx: ToolContext, a: CartItemArgs) -> tuple[dict, None]:
+    found = ctx.api.call("catalog", "GET", "/v1/variants", params={"ids": a.variant_id})["items"]
+    if not found:
+        raise ToolError("Không có biến thể này. Dùng variant_id từ search_products hoặc get_product.", "NOT_FOUND")
+    v = found[0]
+    return {"items": [_line(v["title"], v["price_cents"], a.quantity, product_id=v["product_id"])],
+            "total_cents": v["price_cents"] * a.quantity}, None
+
+
+def add_to_cart(ctx: ToolContext, a: CartItemArgs, action: Action) -> ToolResult:
+    return _write_cart(ctx, action, "POST", "", json=a.model_dump())
+
+
+def preview_update(ctx: ToolContext, a: CartItemArgs) -> tuple[dict, None]:
+    i = _cart_line(ctx, a.variant_id)
+    return {"items": [_line(i["title"], i["unit_price_cents"], a.quantity, product_id=i["product_id"], old_quantity=i["quantity"])],
+            "total_cents": i["unit_price_cents"] * a.quantity}, None
+
+
+def update_cart_item(ctx: ToolContext, a: CartItemArgs, action: Action) -> ToolResult:
+    return _write_cart(ctx, action, "PATCH", f"/{a.variant_id}", json={"quantity": a.quantity})
+
+
+def preview_remove(ctx: ToolContext, a: VariantArgs) -> tuple[dict, None]:
+    i = _cart_line(ctx, a.variant_id)
+    return {"items": [_line(i["title"], i["unit_price_cents"], i["quantity"], product_id=i["product_id"])], "total_cents": None}, None
+
+
+def remove_from_cart(ctx: ToolContext, a: VariantArgs, action: Action) -> ToolResult:
+    return _write_cart(ctx, action, "DELETE", f"/{a.variant_id}")
+
+
+def preview_cancel(ctx: ToolContext, a: OrderArgs) -> tuple[dict, None]:
+    o = ctx.api.call("cart-order", "GET", f"/v1/orders/{a.order_id}", scope="order:read")
+    if not o["cancellable"]:
+        raise ToolError("Đơn này không còn hủy được.", "NOT_CANCELLABLE")
+    return {"order_id": o["id"], "items": [_line(i["title"], i["unit_price_cents"], i["quantity"], product_id=i["product_id"])
+                                           for i in o["items"]], "total_cents": o["total_cents"]}, None
+
+
+def cancel_order(ctx: ToolContext, a: OrderArgs, action: Action) -> ToolResult:
+    o = ctx.api.call("cart-order", "POST", f"/v1/orders/{a.order_id}:cancel", scope="order:cancel",
+                     idempotency_key=idempotency_key(action.id))
+    return ToolResult({"order_id": o["id"], "status": o["status"], "refund_status": o["refund_status"]})
+
+
+def preview_cart_proposal(ctx: ToolContext, _: NoArgs) -> tuple[dict, str]:
+    """Mandate đóng do identity giữ, chờ khách duyệt bằng phiên của họ (delegation-and-mandates 4.2)."""
+    cart = _cart(ctx)
+    if not cart["items"]:
+        raise ToolError("Giỏ đang trống, chưa có gì để đề xuất.", "CART_EMPTY")
+    if short := [i["title"][:80] for i in cart["items"] if i["availability"] == "OUT_OF_STOCK" or i["available"] < i["quantity"]]:
+        raise ToolError("Có món không đủ hàng, sửa giỏ trước: " + clean_external("; ".join(short), 300), "OUT_OF_STOCK")
+    keys = ("variant_id", "product_id", "title", "unit_price_cents", "quantity")
+    mandate = ctx.api.call("identity", "POST", "/v1/mandates/cart", scope="mandate:propose",
+                           json={"items": [{k: i[k] for k in keys} for i in cart["items"]]})
+    return {"items": [_line(i["title"], i["unit_price_cents"], i["quantity"], product_id=i["product_id"]) for i in cart["items"]],
+            "total_cents": mandate["total_cents"]}, mandate["id"]
+
+
+def propose_cart(ctx: ToolContext, _: NoArgs, action: Action) -> ToolResult:
+    """Agent không tự duyệt được mandate: ở đây chỉ hỏi lại identity xem khách đã duyệt chưa."""
+    status = ctx.api.mandate_status(action.mandate_id)
+    if status != "APPROVED":
+        raise ToolError("Giỏ này chưa được khách duyệt hoặc đã hết hạn.", "MANDATE_NOT_APPROVED")
+    return ToolResult({"approved": True, "next": "Khách ĐÃ duyệt giỏ này. Việc còn lại là khách tự bấm Thanh toán trên thẻ; bạn không đặt hàng được."})
 
 
 def _order(o: dict) -> dict:
@@ -192,11 +306,21 @@ TOOLS = {t.name: t for t in (
     Tool("view_cart", "Xem giỏ hàng hiện tại của khách.", NoArgs, view_cart),
     Tool("list_orders", "10 đơn hàng gần nhất của khách, mới nhất trước.", NoArgs, list_orders),
     Tool("get_order", "Chi tiết một đơn: trạng thái, hoàn tiền, còn hủy được không.", OrderArgs, get_order),
+    Tool("add_to_cart", "Thêm hàng vào giỏ, cộng dồn nếu đã có. Chỉ dùng khi khách yêu cầu.",
+         CartItemArgs, add_to_cart, 2, preview_add, lambda a: a.variant_id),
+    Tool("update_cart_item", "Đổi số lượng một món đang có trong giỏ thành số mới.",
+         CartItemArgs, update_cart_item, 2, preview_update, lambda a: a.variant_id),
+    Tool("remove_from_cart", "Bỏ một món khỏi giỏ.", VariantArgs, remove_from_cart, 2, preview_remove, lambda a: a.variant_id),
+    Tool("cancel_order", "Hủy một đơn chưa giao. Chỉ dùng khi khách yêu cầu hủy đúng đơn đó.",
+         OrderArgs, cancel_order, 2, preview_cancel, lambda a: a.order_id, always_ask=True),
+    Tool("propose_cart", "Đưa cả giỏ hiện tại cho khách duyệt một lần, khi đã gom xong đồ khách nhờ chọn.",
+         NoArgs, propose_cart, 3, preview_cart_proposal, lambda _: "cart", always_ask=True),
 )}
 
 
 def available(mode: int) -> list[Tool]:
-    return [t for t in TOOLS.values() if t.min_mode <= mode]
+    writes = get_settings().agent_write_tools_enabled
+    return [t for t in TOOLS.values() if t.min_mode <= mode and (writes or not t.writes)]
 
 
 def as_data(value: Any) -> str:
@@ -213,12 +337,17 @@ def parse(tool: Tool, raw: dict) -> Args:
         raise ToolError(f"Tham số sai: {fields}. Kiểm lại rồi gọi lại một lần.", "INVALID_ARGS") from None
 
 
-def execute(ctx: ToolContext, name: str, raw: dict, mode: int) -> ToolResult:
+def find(name: str, mode: int) -> Tool:
     tool = TOOLS.get(name)
-    label = name if tool else "unknown"  # tên do model sinh, không đưa thẳng vào nhãn metric
+    if tool is None or tool not in available(mode):
+        raise ToolError("Không có công cụ này ở chế độ hiện tại", "TOOL_NOT_AVAILABLE")
+    return tool
+
+
+def read(ctx: ToolContext, name: str, raw: dict, mode: int) -> ToolResult:
+    label = name if name in TOOLS else "unknown"  # tên do model sinh, không đưa thẳng vào nhãn metric
     try:
-        if tool is None or tool.min_mode > mode:
-            raise ToolError("Không có công cụ này ở chế độ hiện tại", "TOOL_NOT_AVAILABLE")
+        tool = find(name, mode)
         result = tool.run(ctx, parse(tool, raw))
     except ToolError as exc:
         TOOL_CALLS.labels(label, exc.code.lower()).inc()

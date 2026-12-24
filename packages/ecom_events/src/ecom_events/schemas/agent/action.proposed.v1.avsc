@@ -1,0 +1,16 @@
+{
+  "type": "record",
+  "name": "ActionProposedPayload",
+  "namespace": "ecom.events.agent",
+  "doc": "agent.action.proposed.v1 — agent muốn làm một việc cần khách duyệt.",
+  "fields": [
+    {"name": "action_id", "type": "string"},
+    {"name": "conversation_id", "type": "string"},
+    {"name": "tool", "type": "string"},
+    {"name": "mode", "type": "int", "doc": "Chế độ ủy quyền lúc đề xuất, 1..4"},
+    {"name": "mandate_id", "type": ["null", "string"], "default": null},
+    {"name": "args_summary", "type": "string", "doc": "Đối số dạng JSON: mã hàng, số lượng, mã đơn. Không có dữ liệu cá nhân"},
+    {"name": "user_connected", "type": "boolean", "doc": "false: khách đã rời khung chat, notification cần nhắc"},
+    {"name": "expires_at", "type": {"type": "long", "logicalType": "timestamp-millis"}}
+  ]
+}

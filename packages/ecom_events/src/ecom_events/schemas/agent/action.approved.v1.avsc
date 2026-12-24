@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "ActionApprovedPayload",
+  "namespace": "ecom.events.agent",
+  "doc": "agent.action.approved.v1 — khách bấm Duyệt.",
+  "fields": [
+    {"name": "action_id", "type": "string"},
+    {"name": "conversation_id", "type": "string"},
+    {"name": "tool", "type": "string"},
+    {"name": "mode", "type": "int", "doc": "Chế độ ủy quyền lúc đề xuất, 1..4"},
+    {"name": "mandate_id", "type": ["null", "string"], "default": null}
+  ]
+}

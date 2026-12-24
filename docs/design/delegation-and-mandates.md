@@ -53,7 +53,7 @@ Theo AP2, ràng buộc là điểm mở rộng có `type` và thuật toán đá
 1. Agent gom giỏ (tool ghi giỏ, không duyệt từng món).
 2. Tool `propose_cart` → identity tạo mandate **đóng** `PENDING_APPROVAL` với `cart_snapshot` (variant, số lượng, giá, tổng) lấy từ cart-order.
 3. UI hiện thẻ duyệt giỏ; user duyệt → `APPROVED`.
-4. User tự bấm checkout ở storefront; cart-order kiểm giỏ hiện tại khớp `cart_hash` (giá đổi → yêu cầu duyệt lại).
+4. User tự bấm checkout ở storefront; `POST /v1/checkout` kèm `mandate_id`; cart-order hỏi identity `:verify-cart`, món, số lượng hoặc giá khác lúc duyệt → 409 `MANDATE_CART_CHANGED`, phải duyệt lại.
 
 ### 4.3 Luồng chế độ 4 (người dùng duyệt trước)
 1. User duyệt mandate **mở** (UI, phiên user) → `APPROVED`, hạn ngắn.
@@ -72,6 +72,7 @@ Hai lệnh đều gọi lại an toàn theo mã đơn. `:release` tới trước
 | `POST /v1/mandates/open` | UI, phiên khách (chế độ 4) |
 | `POST /v1/mandates/cart` | agent, scope `mandate:propose` (chế độ 3). Đề xuất mới thay đề xuất cũ; chờ duyệt tối đa 10 phút |
 | `POST /v1/mandates/{id}:approve` , `:reject` | **chỉ phiên user** (từ chối `azp=agent-*`) |
+| `POST /v1/mandates/{id}:verify-cart` | cart-order (service account): giỏ khách sắp thanh toán có đúng giỏ đã duyệt (chế độ 3) |
 | `POST /v1/mandates/{id}:authorize`, `POST /v1/mandates/by-order/{order_id}:release` | cart-order (service account) |
 | `GET /v1/users/me/mandates`, `DELETE /v1/users/me/mandates/{id}` | user |
 

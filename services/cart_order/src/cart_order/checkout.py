@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from cart_order import stock
 from cart_order.carts import Owner, get_or_create, quantities
-from cart_order.clients import Catalog, Payments, PaymentUnavailable, get_catalog, get_payments
+from cart_order.clients import Catalog, Mandates, Payments, PaymentUnavailable, get_catalog, get_mandates, get_payments
 from cart_order.db import db
 from cart_order.models import OPEN, CartItem, Order
 from cart_order.orders import confirm, lock_order, record, transition
@@ -38,7 +38,8 @@ def _snapshot(wanted: dict[str, int], infos: dict[str, dict]) -> list[dict]:
             for v, q in wanted.items()]
 
 
-def _priced_cart(session: Session, user_id: str, body: CheckoutRequest, catalog: Catalog) -> tuple[dict[str, int], list[dict], int]:
+def _priced_cart(session: Session, user_id: str, body: CheckoutRequest, catalog: Catalog,
+                 mandates: Mandates) -> tuple[dict[str, int], list[dict], int]:
     wanted = quantities(session, Owner(user_id=user_id))
     open_orders = session.scalar(select(func.count()).select_from(Order).where(
         Order.user_id == user_id, Order.status.in_(OPEN)))
@@ -55,6 +56,8 @@ def _priced_cart(session: Session, user_id: str, body: CheckoutRequest, catalog:
                            errors=[{"field": v, "code": "UNAVAILABLE"} for v in gone])
     items = _snapshot(wanted, infos)
     total = sum(i["unit_price_cents"] * i["quantity"] for i in items)
+    if body.mandate_id:
+        mandates.verify_cart(body.mandate_id, user_id, items)
     if total != body.expected_total_cents:
         # US-1.7 AC3: khách phải thấy giá mới trước khi đặt
         raise ProblemError(409, "PRICE_CHANGED", "Giá vừa thay đổi, vui lòng xem lại tổng tiền",
@@ -67,12 +70,13 @@ def _result(order: Order) -> CheckoutResult:
                           payment_redirect_url=order.payment_url)
 
 
-def _place(session: Session, body: CheckoutRequest, key: str, principal: Principal, catalog: Catalog, request: dict) -> None:
+def _place(session: Session, body: CheckoutRequest, key: str, principal: Principal, catalog: Catalog, mandates: Mandates,
+           request: dict) -> None:
     """Bước 1–2. Ném lỗi hết hàng sau khi đã lưu đơn `REJECTED`."""
     user_id = principal.user_id
     scope = f"checkout:{user_id}"
     try:
-        wanted, items, total = _priced_cart(session, user_id, body, catalog)
+        wanted, items, total = _priced_cart(session, user_id, body, catalog, mandates)
     except ProblemError:
         # Request trùng khóa vừa xong và đã lấy hàng khỏi giỏ: trả kết quả của nó, không báo giỏ trống
         if find_key(session, key, scope=scope, request=request):
@@ -138,11 +142,13 @@ def _start_payment(session: Session, order_id: str, payments: Payments) -> Order
 @router.post("", response_model=CheckoutResult, status_code=201)
 def checkout(body: CheckoutRequest, key: str = Depends(idempotency_key),
              principal: Principal = Depends(require_user_actor), session: Session = Depends(db.session),
-             catalog: Catalog = Depends(get_catalog), payments: Payments = Depends(get_payments)):
-    request, scope = body.model_dump(), f"checkout:{principal.user_id}"
+             catalog: Catalog = Depends(get_catalog), payments: Payments = Depends(get_payments),
+             mandates: Mandates = Depends(get_mandates)):
+    # Bỏ trường trống để khóa của request gửi từ trước bản này vẫn khớp
+    request, scope = body.model_dump(exclude_none=True), f"checkout:{principal.user_id}"
     claim = find_key(session, key, scope=scope, request=request)
     if claim is None:
-        _place(session, body, key, principal, catalog, request)
+        _place(session, body, key, principal, catalog, mandates, request)
         claim = find_key(session, key, scope=scope, request=request)
     if claim.done:
         return claim.replay()

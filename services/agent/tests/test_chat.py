@@ -168,17 +168,18 @@ def test_turn_finishes_and_is_saved_when_the_customer_leaves(customer, llm, app,
 
     ran, release = threading.Event(), threading.Event()
 
-    def chunks():
+    def chunks(connected):
+        assert connected()
         yield "một"
         release.wait(5)
         yield "hai"
-        ran.set()
+        if not connected():
+            ran.set()
 
     with database.factory() as s:
         stream = turn.in_background(s, chunks)
     assert next(stream) == "một"
-    stream.close() if hasattr(stream, "close") else None
-    del stream
+    stream.close()
     release.set()
     assert ran.wait(5)
 

@@ -1,0 +1,17 @@
+{
+  "type": "record",
+  "name": "ActionExecutedPayload",
+  "namespace": "ecom.events.agent",
+  "doc": "agent.action.executed.v1 — agent đã gọi API nghiệp vụ, thành công hoặc không.",
+  "fields": [
+    {"name": "action_id", "type": "string"},
+    {"name": "conversation_id", "type": "string"},
+    {"name": "tool", "type": "string"},
+    {"name": "mode", "type": "int", "doc": "Chế độ ủy quyền lúc đề xuất, 1..4"},
+    {"name": "mandate_id", "type": ["null", "string"], "default": null},
+    {"name": "args_summary", "type": "string"},
+    {"name": "succeeded", "type": "boolean"},
+    {"name": "error_code", "type": ["null", "string"], "default": null},
+    {"name": "order_id", "type": ["null", "string"], "default": null}
+  ]
+}

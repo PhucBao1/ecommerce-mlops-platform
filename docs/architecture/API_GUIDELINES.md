@@ -53,6 +53,7 @@
 
 ## 5. Idempotency
 - Bắt buộc header `Idempotency-Key` (UUID v4) cho `POST` tạo/đổi tiền hoặc hàng: `/v1/checkout`, `/v1/payments`, `/v1/orders/{id}:cancel`, `/v1/returns`, trừ/giữ kho.
+- `POST /v1/carts/me/items` bắt buộc khóa với token agent (agent gọi lại khi không rõ kết quả, mà thêm hàng là cộng dồn); khách bấm trên trang thì tùy chọn.
 - Server lưu mã trạng thái + body của lần đầu (24 giờ); gọi lại cùng khóa trả nguyên kết quả cũ; khác tham số → 409 `IDEMPOTENCY_KEY_REUSED`. Không dùng dữ liệu cá nhân làm khóa.
 - `GET`, `DELETE` không cần (đã idempotent).
 

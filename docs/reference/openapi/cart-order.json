@@ -89,6 +89,22 @@
               ],
               "title": "X-Anonymous-Id"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
           }
         ],
         "requestBody": {
@@ -1008,6 +1024,19 @@
             "minimum": 0.0,
             "title": "Expected Total Cents",
             "description": "Tổng tiền khách đang thấy; lệch với server → 409 PRICE_CHANGED"
+          },
+          "mandate_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^mnd_[0-9a-f]{32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mandate Id",
+            "description": "Giỏ do trợ lý chọn mà khách đã duyệt (chế độ 3); giỏ hoặc giá đã đổi → 409, phải duyệt lại"
           }
         },
         "additionalProperties": false,

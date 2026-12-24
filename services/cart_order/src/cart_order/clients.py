@@ -4,6 +4,7 @@ import uuid
 from functools import lru_cache
 
 import httpx
+from ecom_common.delegation import DelegationSettings
 from ecom_common.problems import ProblemError
 from ecom_common.service_client import ServiceClient, ServiceToken
 
@@ -67,6 +68,32 @@ class Payments:
     def by_orders(self, order_ids: list[str]) -> dict[str, dict]:
         response = self._call("GET", "/v1/payments", ok=(200,), params={"order_ids": ",".join(order_ids)})
         return {p["order_id"]: p for p in response.json()["items"]}
+
+
+class Mandates:
+    def __init__(self, http: ServiceClient):
+        self._http = http
+
+    def verify_cart(self, mandate_id: str, user_id: str, items: list[dict]) -> None:
+        """Giỏ sắp đặt đúng là giỏ khách đã duyệt; không thì ném lỗi của identity (US-2.4 AC2)."""
+        keys = ("variant_id", "product_id", "title", "unit_price_cents", "quantity")
+        try:
+            response = self._http.request("POST", f"/v1/mandates/{mandate_id}:verify-cart",
+                                          json={"user_id": user_id, "items": [{k: i[k] for k in keys} for i in items]})
+        except httpx.HTTPError as exc:
+            raise ProblemError(503, "MANDATE_UNAVAILABLE", "Chưa kiểm được giỏ đã duyệt, thử lại sau",
+                               headers={"Retry-After": "5"}) from exc
+        if response.status_code in (404, 409):
+            problem = response.json()
+            raise ProblemError(409, problem["code"], problem["detail"])
+        if not response.is_success:
+            raise ProblemError(503, "MANDATE_UNAVAILABLE", "Chưa kiểm được giỏ đã duyệt, thử lại sau", headers={"Retry-After": "5"})
+
+
+@lru_cache(maxsize=1)
+def get_mandates() -> Mandates:
+    s = DelegationSettings()
+    return Mandates(ServiceClient(s.identity_url, ServiceToken(s.svc_client_id, s.svc_client_secret), timeout=3))
 
 
 @lru_cache(maxsize=1)

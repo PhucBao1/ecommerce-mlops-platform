@@ -100,12 +100,17 @@ services:
       OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
       OIDC_AUDIENCE: agent-buyer
       KC_CLIENT_SECRET_AGENT_BUYER: ${KC_CLIENT_SECRET_AGENT_BUYER:?}
+      # Tắt: trợ lý chỉ tư vấn. Bật ở môi trường thật khi bộ an toàn của agent-eval đạt
+      AGENT_WRITE_TOOLS_ENABLED: ${AGENT_WRITE_TOOLS_ENABLED:-false}
       USER_DAILY_BUDGET_USD: ${USER_DAILY_BUDGET_USD:-0.10}
       GLOBAL_DAILY_BUDGET_USD: ${GLOBAL_DAILY_BUDGET_USD:-0.50}
       REDIS_HOST: ${REDIS_HOST:-redis}
       REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+      KAFKA_BOOTSTRAP_SERVERS: broker:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      SCHEMA_AUTO_REGISTER: ${SCHEMA_AUTO_REGISTER:-true}
     depends_on:
       postgres-app:
         condition: service_healthy
@@ -126,6 +131,20 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+    restart: unless-stopped
+
+  # Gửi outbox, hủy hành động quá hạn, xóa hội thoại hết hạn giữ
+  agent-worker:
+    image: ${ECR_REGISTRY:-ecommerce-local}/agent-api:latest
+    container_name: agent-worker
+    profiles: [agent]
+    command: ["python", "-m", "agent_api.worker"]
+    environment: *agent-env
+    depends_on:
+      agent-migrate:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
     restart: unless-stopped
 
   # QDRANT - vector DB (Switch: VECTOR_STORE_BACKEND=qdrant | faiss)

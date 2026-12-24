@@ -776,6 +776,57 @@
         }
       }
     },
+    "/v1/mandates/{mandate_id}:verify-cart": {
+      "post": {
+        "tags": [
+          "mandates"
+        ],
+        "summary": "Verify Cart",
+        "description": "Chế độ 3: khách tự thanh toán giỏ trợ lý đã chọn. Món, số lượng hay giá đổi sau lúc duyệt thì phải duyệt lại.",
+        "operationId": "verify_cart_v1_mandates__mandate_id__verify_cart_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mandate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mandate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyCartRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/mandates/by-order/{order_id}:release": {
       "post": {
         "tags": [
@@ -1849,6 +1900,31 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerifyCartRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "User Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CartItem"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id",
+          "items"
+        ],
+        "title": "VerifyCartRequest"
       }
     },
     "securitySchemes": {

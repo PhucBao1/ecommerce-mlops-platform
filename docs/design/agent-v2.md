@@ -1,6 +1,6 @@
 # Design doc: agent-v2
 
-Trạng thái: Draft (4.1 phần đọc, 4.3, 4.4, 4.6 phần hội thoại đã cài ở PR 2.1; hành động ghi ở PR 2.2) · Ngày: 12/12/2026 · Lát cắt: 2 · Service: agent (persona buyer; seller lát 3, data lát 4)
+Trạng thái: Draft (chế độ 1–3 đã cài ở backend; còn giao diện, tool `checkout` của chế độ 4 và eval) · Ngày: 12/12/2026 · Lát cắt: 2 · Service: agent (persona buyer; seller lát 3, data lát 4)
 Liên quan: [PRD lát 2](../product/prd/slice-2.md), [delegation-and-mandates](delegation-and-mandates.md), [agent-eval](agent-eval.md), [identity-and-auth](identity-and-auth.md), [llm-gateway](llm-gateway.md), [frontend-foundation](frontend-foundation.md) mục 4.5, [THREAT_MODEL_agent](../security/THREAT_MODEL_agent.md), [PRFAQ_storefront](../product/PRFAQ_storefront.md), [PRODUCT_RESEARCH_2 Phần II](../../PRODUCT_RESEARCH_2.md)
 
 ## 1. Bối cảnh và phạm vi
@@ -66,9 +66,15 @@ sequenceDiagram
   AG->>API: gọi API thật → kết quả
   AG-->>UI: tool-output-available + tiếp tục trả lời
 ```
+- Vòng đời: `PENDING` → `APPROVED` → `EXECUTED` hoặc `FAILED`; hoặc `REJECTED`, `EXPIRED`, `CANCELLED` (khách nhắn câu mới khi thẻ còn chờ). Chế độ 3–4 sửa giỏ không chờ duyệt nhưng vẫn ghi một dòng để tra lại.
+- Kết quả đưa lại cho model luôn đọc từ `pending_actions`; `Command(resume=…)` không mang dữ liệu nào.
+- Bấm Duyệt nhiều lần chỉ làm một lần: `Idempotency-Key` gửi tới API nghiệp vụ suy từ mã hành động. Service chết sau khi gọi API nhưng trước khi ghi kết quả thì bấm lại là an toàn.
+- Nhiều thẻ trong một câu trả lời: model chỉ nói tiếp khi khách đã quyết hết.
+- Không rõ API đã làm hay chưa (timeout) → `FAILED` kèm lời nhắn "chưa rõ", không báo là xong.
+- `propose_cart`: giao diện gọi identity `:approve` cho mandate trước, rồi agent `:approve`. Agent không có quyền duyệt mandate, chỉ hỏi lại trạng thái.
 - LangGraph: tool ghi gọi `interrupt()`; đồ thị dừng và lưu trạng thái qua checkpointer; tiếp tục bằng `Command(resume=…)` với **cùng thread ID** ([LangGraph interrupts](https://docs.langchain.com/oss/langgraph/interrupts) 📘).
 - **Không tin duyệt do client gửi trong lịch sử tin nhắn.** Tài liệu AI SDK cảnh báo client có thể dựng một phản hồi duyệt trông hợp lệ để vượt bước duyệt nếu không có bảo vệ thêm ([AI SDK — Tool approvals](https://ai-sdk.dev/docs/agents/tool-approvals) 📘). Ở đây backend là Python, nên: trạng thái chờ duyệt nằm ở `pending_actions` phía server; chỉ endpoint `:approve` (phiên user thật, từ chối token có `azp=agent-*` — A3) mới chuyển trạng thái.
-- Từ chối → model nhận thông tin bị từ chối; system prompt có câu "khi một hành động bị từ chối, không thử lại hành động đó" (khuyến nghị của [AI SDK](https://ai-sdk.dev/docs/agents/tool-approvals) 📘).
+- Từ chối → model nhận thông tin bị từ chối; **code** chặn đề xuất lại đúng món hoặc đơn đó tới hết câu trả lời, kể cả khi đổi số lượng. System prompt thêm câu "khi một hành động bị từ chối, không thử lại hành động đó" (khuyến nghị của [AI SDK](https://ai-sdk.dev/docs/agents/tool-approvals) 📘).
 - Duyệt hết hạn sau 10 phút → `tool-output-denied`, không tự duyệt.
 
 ### 4.3 Giao thức stream
@@ -79,6 +85,7 @@ sequenceDiagram
 | `token` | `text-start` / `text-delta` / `text-end` |
 | gọi tool | `tool-input-available` → `tool-output-available` |
 | tool ghi chờ duyệt | `tool-approval-request {toolCallId, approvalId}`; bị từ chối/hết hạn → `tool-output-denied` |
+| nội dung thẻ duyệt | `data-action` (`id` = mã hành động): `tool`, `status`, `preview`, `expires_at`, `mandate_id`, `error`; gửi lại cùng `id` thì thẻ đổi tại chỗ |
 | thẻ sản phẩm | `data-products` (part `data-*` tùy chỉnh) |
 | `blocked` | `error {errorText}` thân thiện |
 | `done` | `finish {finishReason}` |
@@ -94,7 +101,7 @@ sequenceDiagram
 - `user_id` = `sub` từ token; không còn `customer_id` trong body.
 - `conversations(id, user_id, persona, busy_until, retain_until, created_at)`, `messages(id, conversation_id, role, parts)`; chế độ **không** lưu ở đây mà hỏi identity đầu mỗi lượt (không hỏi được → chế độ 1); `thread_id` LangGraph = `conversation_id` (không phải user) → nhiều hội thoại, kiểm sở hữu mỗi request.
 - Lưu ở Postgres `agent_db`, trạng thái đồ thị ở các bảng `checkpoint*` của LangGraph cùng DB. Redis chỉ còn đếm chi phí và tần suất.
-- `retain_until` = 30 ngày nếu có đồng ý `agent_memory`, ngược lại 24 giờ. Không lưu hồ sơ sở thích riêng. Job xóa hội thoại hết hạn chạy ở worker của PR 2.2.
+- `retain_until` = 30 ngày nếu có đồng ý `agent_memory`, ngược lại 24 giờ. Không lưu hồ sơ sở thích riêng. `agent-worker` xóa hội thoại hết hạn mỗi 10 phút, gồm cả checkpoint.
 - Mỗi hội thoại chạy một lượt một lúc; gửi chồng → 409 `CONVERSATION_BUSY`.
 - Model thấy 10 lượt gần nhất; kết quả tool cũ hơn 3 lượt được bỏ khỏi prompt.
 
@@ -111,12 +118,12 @@ sequenceDiagram
 | `POST /v1/conversations` | Tạo hội thoại (`persona`) |
 | `POST /v1/conversations/{id}/messages` | Trả stream (4.3) |
 | `GET` / `DELETE /v1/conversations/{id}` | Lịch sử / xóa (chủ sở hữu, người khác nhận 404) |
-| `POST /v1/agent-actions/{id}:approve` , `:reject` | Chỉ phiên user; trả stream tiếp tục |
+| `POST /v1/agent-actions/{id}:approve` , `:reject` | Chỉ phiên user; trả stream tiếp tục, cùng `messageId`. Người khác nhận 404; đã quyết ngược lại → 409 `ACTION_ALREADY_DECIDED`; cờ ghi đang tắt → 503 `WRITE_TOOLS_DISABLED` |
 | `POST /v1/feedback` | Thích/không thích câu trả lời → `agent.feedback.given.v1` |
 Body gửi tin chỉ có `text`; field khác bị từ chối 400. Endpoint cũ `/chat/stream` **đã gỡ ngay ở PR 2.1**, không giữ sau cờ: nó sống nhờ dữ liệu Tiki, Qdrant và mã của `recsys` đã bỏ.
 
 ### 4.7 Event
-`agent.action.proposed.v1` (lúc tạo pending action), `.approved.v1` / `.rejected.v1` (actor = user), `.executed.v1` (kết quả API, `order_id` nếu có). Payload: `action_id, conversation_id, tool, args_summary` (không chứa địa chỉ), `mode`, `mandate_id`.
+`agent.action.proposed.v1` (lúc tạo pending action), `.approved.v1` / `.rejected.v1` (actor = user), `.executed.v1` (kết quả API, `order_id` nếu có). Payload: `action_id, conversation_id, tool, args_summary` (không chứa địa chỉ), `mode`, `mandate_id`; `proposed` thêm `user_connected`, `rejected` thêm `reason` (`USER`, `EXPIRED`, `SUPERSEDED`). Phát qua outbox, `agent-worker` gửi đi.
 
 ### 4.8 Tài liệu chính sách
 `kb-docs/policies/*.md`, mỗi mục `##` là một đoạn, viết khớp với cách sàn mô phỏng đang chạy (hủy đơn, COD, giữ hàng 15 phút). Vector tính bằng `multilingual-e5-small` lúc khởi động và giữ trong bộ nhớ. Kế hoạch ban đầu là pgvector; chỉ có vài chục đoạn và tài liệu đi cùng image, nên một bảng riêng chỉ thêm việc đồng bộ.
@@ -136,9 +143,9 @@ Body gửi tin chỉ có `text`; field khác bị từ chối 400. Endpoint cũ 
 Mỗi lần gọi model mất 1–1,4 s, tool mất 20–40 ms. Câu cần ba lần gọi **không đạt** SLO 3 s; giao diện hiện bước tool đang chạy từ khoảng 1,4 s. Đo lại với số mẫu đủ lớn ở PR 5.1.
 
 ## 6. Vận hành (lớp 4)
-- Metric: `agent_turns_total{outcome}`, `agent_first_text_seconds`, `agent_llm_cost_usd_total`, `agent_tool_calls_total{tool,status}`, `agent_pending_actions`, tỉ lệ duyệt, thời gian từ đề xuất tới duyệt, chi phí/phiên, token đầu (SLO.md).
+- Metric: `agent_turns_total{outcome}`, `agent_first_text_seconds`, `agent_llm_cost_usd_total`, `agent_tool_calls_total{tool,status}`, `agent_actions_total` (tỉ lệ duyệt), `agent_action_decision_seconds` (từ đề xuất tới duyệt), chi phí/phiên, token đầu (SLO.md).
 - Trace: mỗi lượt một span; span con cho mỗi tool, gắn `action_id`.
-- Rollback: cờ `AGENT_WRITE_TOOLS_ENABLED=false` → chỉ còn chế độ 1.
+- Rollback: cờ `AGENT_WRITE_TOOLS_ENABLED=false` (mặc định) → chỉ còn tool đọc, thẻ đang chờ cũng không duyệt được. Bật ở môi trường thật khi bộ an toàn của agent-eval đạt.
 
 ## 7. Bảo mật và quyền riêng tư
 Xử lý A1–A6, A8, A9 của THREAT_MODEL_agent; thêm A12 (giả mạo duyệt từ client) và A13 (IDOR bộ nhớ hội thoại — lỗi hiện có). Địa chỉ giao hàng không đi qua LLM: tool `checkout` dùng `address_id` mặc định của user, model chỉ thấy nhãn ("Nhà", "Công ty").

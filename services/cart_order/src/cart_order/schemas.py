@@ -65,6 +65,8 @@ class CheckoutRequest(Input):
     address: Address
     payment_method: PaymentMethod
     expected_total_cents: int = Field(ge=0, description="Tổng tiền khách đang thấy; lệch với server → 409 PRICE_CHANGED")
+    mandate_id: Annotated[str, StringConstraints(pattern=r"^mnd_[0-9a-f]{32}$")] | None = Field(
+        default=None, description="Giỏ do trợ lý chọn mà khách đã duyệt (chế độ 3); giỏ hoặc giá đã đổi → 409, phải duyệt lại")
 
 
 class CheckoutResult(BaseModel):

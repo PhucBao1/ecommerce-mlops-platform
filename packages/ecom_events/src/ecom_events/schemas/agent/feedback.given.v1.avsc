@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "FeedbackGivenPayload",
+  "namespace": "ecom.events.agent",
+  "doc": "agent.feedback.given.v1 — khách chấm một câu trả lời của trợ lý.",
+  "fields": [
+    {"name": "conversation_id", "type": "string"},
+    {"name": "message_id", "type": "string"},
+    {"name": "helpful", "type": "boolean"}
+  ]
+}

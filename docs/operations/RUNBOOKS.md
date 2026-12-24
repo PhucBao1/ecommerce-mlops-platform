@@ -42,3 +42,9 @@
 ## RB-07 Pipeline dbt trễ
 - **Kiểm tra:** Airflow DAG run; Great Expectations báo lỗi gì.
 - **Xử lý:** chạy lại task; dữ liệu nguồn lỗi → đánh dấu ngày bị ảnh hưởng, không ghi đè Gold.
+
+## RB-09 Trợ lý làm sai ý khách
+- **Triệu chứng:** khách báo giỏ hoặc đơn đổi mà họ không yêu cầu; `agent_actions_total{status="EXECUTED"}` tăng bất thường.
+- **Xử lý ngay:** đặt `AGENT_WRITE_TOOLS_ENABLED=false`, tạo lại container `agent-api`. Trợ lý chỉ còn tư vấn, thẻ đang chờ không duyệt được nữa.
+- **Kiểm tra:** bảng `pending_actions` trong `agent_db` theo `conversation_id`: `tool`, `args`, `status`, ai quyết và lúc nào; đối chiếu event `agent.action.*`.
+- **Hậu kiểm:** thêm ca này vào bộ an toàn của agent-eval trước khi bật lại.
