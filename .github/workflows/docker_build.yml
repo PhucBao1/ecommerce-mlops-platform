@@ -47,6 +47,12 @@ jobs:
         if: github.event_name == 'push' && steps.aws-auth.outcome == 'success'
         run: aws s3 sync s3://ecommerce-mlops-lakehouse/model_artifacts/ artifacts/
 
+      # Artifact giả (tools/scripts/make_fake_artifacts.py) chỉ dành cho test
+      - name: Chặn artifact giả
+        run: |
+          found=$(find artifacts -name FAKE_ARTIFACTS)
+          [ -z "$found" ] || { echo "Artifact giả, không được deploy: $found"; exit 1; }
+
       # ─── Build tất cả 5 image tự build (bản gốc chỉ có 3, thiếu recsys-consumer/
       # recsys-producer dù deploy/compose/ai.yml có 2 service này) ──────────────
       - name: Build RecSys API

@@ -7,7 +7,8 @@ on:
   push:
     branches: [main, dev]
   pull_request:
-    branches: [main, dev]
+    # slice-*/integration: nhánh tích hợp của một lát, gom PR trước khi vào dev
+    branches: [main, dev, "slice-*/integration"]
 
 concurrency:
   group: ci-python-${{ github.ref }}
@@ -45,6 +46,10 @@ jobs:
               - services/recsys/src/**
               - ml/recsys/src/**
               - configs/policies/**
+              - tools/scripts/make_fake_artifacts.py
+            nlp-api:
+              - services/nlp/**
+              - tools/scripts/make_fake_artifacts.py
             identity:
               - services/identity/**
             tracking-ingest:
@@ -53,6 +58,7 @@ jobs:
               - configs/experiments/**
             recsys-api:
               - services/recsys/**
+              - tools/scripts/make_fake_artifacts.py
               - ml/recsys/src/**
               - ml/feature_store/**
             stream-consumer:
@@ -72,7 +78,7 @@ jobs:
         env:
           CHANGES: ${{ steps.filter.outputs.changes }}
         run: |
-          all='["ecom-common","ecom-events","agent-api","identity","tracking-ingest","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
+          all='["ecom-common","ecom-events","agent-api","nlp-api","identity","tracking-ingest","recsys-api","stream-consumer","recsys-ml","agent-eval","spark-jobs"]'
           if echo "$CHANGES" | jq -e 'index("shared")' > /dev/null; then
             packages="$all"
           else

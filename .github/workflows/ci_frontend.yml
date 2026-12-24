@@ -10,7 +10,8 @@ on:
       - "docs/reference/openapi/**"
       - ".github/workflows/ci_frontend.yml"
   pull_request:
-    branches: [main, dev]
+    # slice-*/integration: nhánh tích hợp của một lát, gom PR trước khi vào dev
+    branches: [main, dev, "slice-*/integration"]
     paths:
       - "frontend/**"
       - "docs/reference/openapi/**"

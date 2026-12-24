@@ -11,7 +11,7 @@ from typing import Optional
 import httpx
 import mlflow
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Request, UploadFile
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from langgraph.checkpoint.redis import AsyncRedisSaver
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel
@@ -464,6 +464,21 @@ async def health():
     if kb_indexer and kb_indexer.size > 0:
         checks["kb"] = f"ok ({kb_indexer.size} chunks)"
     return checks
+
+
+@app.get("/ready")
+async def ready():
+    """Readiness: RAG (item_lookup + model embedding) và graph đã dựng xong trong lifespan."""
+    missing = [
+        name
+        for name, obj in (("rag", rag_pipeline), ("graph", agent_graph))
+        if obj is None
+    ]
+    if missing:
+        return JSONResponse(
+            {"status": "not_ready", "reason": ",".join(missing)}, status_code=503
+        )
+    return {"status": "ready", "items": len(rag_pipeline.df)}
 
 
 @app.get("/metrics")

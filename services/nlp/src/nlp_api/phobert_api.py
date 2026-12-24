@@ -27,7 +27,7 @@ app = FastAPI(title="PhoBERT Sentiment API", version="1.0")
 
 NLP_API_KEY = os.getenv("NLP_API_KEY")
 _RATE_LIMIT_PER_MIN = int(os.getenv("NLP_RATE_LIMIT_PER_MIN", "60"))
-_PUBLIC_PATHS = {"/health"}
+_PUBLIC_PATHS = {"/health", "/ready"}
 
 # db=3 — cùng concern rate-limit với recsys_api/agent_api (P2-7), tách khỏi
 # cache (db=0) / Feast (db=1) / agent memory (db=2).
@@ -123,6 +123,18 @@ class TextBatch(BaseModel):
 @app.get("/health")
 async def health_check():
     return {"status": "ok", "model_version": MODEL_VERSION, "device": device}
+
+
+@app.get("/ready")
+async def ready():
+    """Model nạp lúc import (lỗi thì process không lên); chạy thử một câu để chắc suy luận được."""
+    try:
+        with torch.inference_mode():
+            model(**tokenizer(["ok"], return_tensors="pt").to(device))
+    except Exception as exc:
+        logger.warning("nlp_not_ready: %s", type(exc).__name__)
+        return JSONResponse(status_code=503, content={"status": "not_ready", "reason": "model"})
+    return {"status": "ready", "model_version": MODEL_VERSION}
 
 
 @app.post("/predict")

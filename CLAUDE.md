@@ -2,9 +2,10 @@
 
 Dự án: sàn TMĐT mô phỏng (storefront / seller / ops) + nền tảng MLOps (recsys, search, agent, forecast, fraud). Mục tiêu: portfolio MLE/MLOps/AI Engineer, luận văn, sản phẩm chạy thật. Tài liệu viết bằng **tiếng Việt**; code, tên bảng, API, event bằng **tiếng Anh** theo `docs/architecture/GLOSSARY.md`.
 
-## Trạng thái hiện tại (12/12/2026)
-- Tài liệu thiết kế đã đủ cho lát cắt 0–5; **code vẫn là cấu trúc cũ** (`src/`, 5 file compose, Streamlit). Chưa bắt đầu refactor.
-- Việc đầu tiên: `REFACTOR_PLAN.md` GĐ0 → GĐ2, theo thứ tự trong `docs/design/repo-restructure.md` mục 4.3.
+## Trạng thái hiện tại (24/12/2026)
+- Lát 0: code xong, nằm ở các PR #13–#18 vào `dev` (chưa merge). Còn hoãn: US-0.10 AC2 (điểm eval), REFACTOR_PLAN GĐ3 và phần còn lại của GĐ4.
+- Lát 1: đang làm trên nhánh tích hợp `slice-1/integration` (chứa lát 0); PR của lát 1 mở vào nhánh này, xong mới mở một PR vào `dev`.
+- Chỉ chạy local, chưa có EC2. Model cũ (dữ liệu Tiki) không còn; test dùng artifact giả của `tools/scripts/make_fake_artifacts.py`.
 
 ## Đọc gì trước khi làm
 1. `docs/README.md` — mục lục.
