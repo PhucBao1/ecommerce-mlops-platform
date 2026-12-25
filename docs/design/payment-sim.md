@@ -14,7 +14,7 @@ Thanh toán giả lập nhưng **cùng hình dạng với cổng Việt Nam** đ
 
 ## 2. Mục tiêu / Không phải mục tiêu
 - **Mục tiêu:** interface `PaymentProvider` dùng được cho cổng thật; giả lập được mọi lỗi để test saga; không có dữ liệu thẻ.
-- **Không phải:** đối soát ngân hàng. Hoàn tiền một phần làm ở lát 3 ([ledger-and-payout](ledger-and-payout.md)).
+- **Không phải:** đối soát ngân hàng. Sổ cái và trả tiền người bán: ([ledger-and-payout](ledger-and-payout.md)).
 
 ## 3. Sản phẩm (lớp 1)
 Sau "Đặt hàng", khách sang trang thanh toán giả lập (`/pay/{payment_id}`, ghi rõ **"Môi trường thử nghiệm — không trừ tiền thật"**) với nút Thanh toán thành công / Thất bại / Hủy, rồi được đưa về trang kết quả đơn.
@@ -29,12 +29,12 @@ class PaymentProvider(Protocol):
     def verify_callback(self, params: dict) -> CallbackResult  # kiểm chữ ký, trả trạng thái
     def query(self, session, provider_ref) -> Outcome          # hỏi trạng thái cuối
     def close(self, session, provider_ref) -> Outcome          # đóng nếu chưa trả, trả trạng thái cuối
-    def refund(self, session, payment) -> bool                 # hoàn toàn bộ
+    def refund(self, session, payment, amount_cents) -> bool   # một phần hoặc toàn bộ; cổng tự chặn hoàn quá
 ```
 Provider: `simulated` (lát 1), `cod` (lát 1, không có bước chuyển hướng), `vnpay_sandbox`, `momo_sandbox` (lát 5).
 
 ### 4.2 Dữ liệu (`payment_db`)
-`payments(id, order_id UNIQUE, provider, amount_cents, currency='USD', provider_amount NULL, provider_currency NULL, fx_rate NULL, status{CREATED|SUCCEEDED|FAILED|CANCELLED|REFUNDED}, provider_ref, created_at, version)`, `payment_callbacks(id, payment_id, provider, raw jsonb, signature_ok, outcome, received_at)` (lưu mọi callback làm bằng chứng), `simulated_gateway(provider_ref, status)` (sổ riêng của "cổng": service chính chỉ biết kết quả qua IPN hoặc hỏi lại), `idempotency_keys`, `outbox`.
+`payments(id, order_id UNIQUE, provider, amount_cents, currency='USD', provider_amount NULL, provider_currency NULL, fx_rate NULL, status{CREATED|SUCCEEDED|FAILED|CANCELLED|REFUNDED}, refunded_cents, provider_ref, created_at, version)`, `payment_callbacks(id, payment_id, provider, raw jsonb, signature_ok, outcome, received_at)` (lưu mọi callback làm bằng chứng), `simulated_gateway(provider_ref, status, amount_cents, refunded_cents)` (sổ riêng của "cổng": service chính chỉ biết kết quả qua IPN hoặc hỏi lại), `idempotency_keys`, `outbox`. Sổ cái và `refunds`: [ledger-and-payout](ledger-and-payout.md) 4.1.
 
 ### 4.3 API
 | Endpoint | Ghi chú |
@@ -42,7 +42,7 @@ Provider: `simulated` (lát 1), `cod` (lát 1, không có bước chuyển hư�
 | `POST /v1/payments` | Service account cart-order; `Idempotency-Key`; `order_id` UNIQUE → gọi lại trả payment cũ |
 | `GET /v1/payments/{id}`, `GET /v1/payments?order_ids=` | Trạng thái; dạng danh sách cho job đối soát |
 | `POST /v1/payments/by-order/{order_id}:cancel` | Hỏi cổng trạng thái cuối, chưa trả thì đóng. Trả `SUCCEEDED` nếu khách đã kịp trả — cart-order **phải** đọc trạng thái này trước khi hủy đơn |
-| `POST /v1/payments/{id}:refund` | Idempotency-Key |
+| `POST /v1/payments/{id}:refund` | Idempotency-Key; `amount_cents` (bỏ trống là hoàn phần còn lại), `return_id` (mỗi yêu cầu trả chỉ hoàn một lần), `seller_id`. Hoàn hết thì status mới thành `REFUNDED` |
 | `POST /v1/providers/{name}/ipn` | Callback server-to-server; kiểm chữ ký → cập nhật **một lần** (chuyển trạng thái chỉ từ `CREATED`; báo thành công cho payment đã `CANCELLED` → tự hoàn tiền, `REFUNDED`) → outbox `payment.payment.succeeded.v1`/`failed.v1` |
 | `GET /pay/{id}` (trang giả lập) | Chỉ có với provider `simulated` |
 

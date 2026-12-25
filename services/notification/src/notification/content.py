@@ -21,6 +21,9 @@ KINDS = {
     "ORDER_REJECTED": Kind(("app", "email"), ("email",)),
     "ORDER_SHIPPED": Kind(("app",), ("app",)),
     "ORDER_DELIVERED": Kind(("app",), ("app",)),
+    "RETURN_APPROVED": Kind(("app",), ("app",)),
+    "RETURN_REJECTED": Kind(("app", "email"), ("email",)),  # có hạn khiếu nại
+    "RETURN_REFUNDED": Kind(("app", "email"), ("email",)),
 }
 CANCEL_REASONS = {
     "OUT_OF_STOCK": "Hết hàng.", "PAYMENT_FAILED": "Thanh toán không thành công.", "EXPIRED": "Quá hạn thanh toán.",
@@ -48,6 +51,16 @@ def order_text(kind: str, payload: dict) -> tuple[str, str]:
         "ORDER_REJECTED": ("Không đặt được đơn hàng", f"{summary} {reason}".strip()),
         "ORDER_SHIPPED": ("Đơn hàng đang được giao", summary),
         "ORDER_DELIVERED": ("Đơn hàng đã giao", f"{summary} Mời bạn đánh giá sản phẩm."),
+    }[kind]
+
+
+def return_text(kind: str, payload: dict) -> tuple[str, str]:
+    summary = f"Đơn {payload['order_id'][-6:].upper()}: {sum(i['quantity'] for i in payload['items'])} món, {money(payload['refund_cents'])}."
+    send_back = "Shop sẽ hoàn tiền." if payload["kind"] == "REFUND_ONLY" else "Mời bạn gửi hàng lại trong 7 ngày."
+    return {
+        "RETURN_APPROVED": ("Yêu cầu trả hàng được chấp nhận", f"{summary} {send_back}"),
+        "RETURN_REJECTED": ("Yêu cầu trả hàng bị từ chối", f"{summary} Bạn khiếu nại được trong 7 ngày."),
+        "RETURN_REFUNDED": ("Đã hoàn tiền trả hàng", summary),
     }[kind]
 
 

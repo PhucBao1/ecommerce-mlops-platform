@@ -382,6 +382,53 @@
         ]
       }
     },
+    "/v1/checkout:preview": {
+      "post": {
+        "tags": [
+          "checkout"
+        ],
+        "summary": "Preview",
+        "description": "Tổng tiền nếu đặt bây giờ với mã này. Không giữ hàng hay giữ lượt mã.",
+        "operationId": "preview_v1_checkout_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/checkout": {
       "post": {
         "tags": [
@@ -687,6 +734,70 @@
         }
       }
     },
+    "/v1/orders/{order_id}:complete": {
+      "post": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Complete Order",
+        "description": "Khách bấm \"Đã nhận được hàng\" (US-3.13 AC1): tiền chuyển cho người bán, nên agent không được bấm thay.",
+        "operationId": "complete_order_v1_orders__order_id__complete_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/orders/{order_id}:ship": {
       "post": {
         "tags": [
@@ -873,6 +984,1464 @@
           }
         }
       }
+    },
+    "/v1/seller/stock": {
+      "get": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "Get Stock",
+        "description": "Số thật, khác `GET /v1/stock` công khai. Biến thể của shop khác bị bỏ qua.",
+        "operationId": "get_stock_v1_seller_stock_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "variant_ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Tối đa 100 ID, cách nhau dấu phẩy",
+              "title": "Variant Ids"
+            },
+            "description": "Tối đa 100 ID, cách nhau dấu phẩy"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerStockList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/stock/{variant_id}:adjust": {
+      "post": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "Adjust Stock",
+        "operationId": "adjust_stock_v1_seller_stock__variant_id__adjust_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "variant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "Variant Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockAdjust"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerStock"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/stock/adjustments": {
+      "get": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "List Adjustments",
+        "operationId": "list_adjustments_v1_seller_stock_adjustments_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "variant_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Variant Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdjustmentList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/orders": {
+      "get": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "List Orders",
+        "operationId": "list_orders_v1_seller_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "to_ship",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Chỉ đơn đang chờ shop gửi",
+              "default": false,
+              "title": "To Ship"
+            },
+            "description": "Chỉ đơn đang chờ shop gửi"
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/orders/{order_id}": {
+      "get": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "Get Order",
+        "operationId": "get_order_v1_seller_orders__order_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/orders/{order_id}:ship": {
+      "post": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "Ship Order",
+        "description": "Shop đã gửi phần hàng của mình (US-3.7 AC2). Gọi lại không gây thêm việc gì.",
+        "operationId": "ship_order_v1_seller_orders__order_id__ship_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/sales": {
+      "get": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "Get Sales",
+        "operationId": "get_sales_v1_seller_sales_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sales"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/coupons": {
+      "post": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "Create Coupon",
+        "operationId": "create_coupon_v1_seller_coupons_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouponCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "List Coupons",
+        "operationId": "list_coupons_v1_seller_coupons_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/coupons/{coupon_id}:end": {
+      "post": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "End Coupon",
+        "description": "Dừng mã ngay. Đơn đã đặt vẫn giữ giá đã giảm.",
+        "operationId": "end_coupon_v1_seller_coupons__coupon_id__end_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "coupon_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Coupon Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/{order_id}/returns": {
+      "post": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "Create Return",
+        "operationId": "create_return_v1_orders__order_id__returns_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/returns": {
+      "get": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "My Returns",
+        "operationId": "my_returns_v1_returns_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/returns/{return_id}:cancel": {
+      "post": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "Cancel Return",
+        "description": "Khách rút lại, trước khi gửi hàng.",
+        "operationId": "cancel_return_v1_returns__return_id__cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "return_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/returns/{return_id}:send": {
+      "post": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "Send Return",
+        "description": "Khách báo đã gửi hàng lại.",
+        "operationId": "send_return_v1_returns__return_id__send_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "return_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/returns/{return_id}:escalate": {
+      "post": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "Escalate Return",
+        "description": "Khách không đồng ý bị từ chối: chuyển cho sàn xử lý.",
+        "operationId": "escalate_return_v1_returns__return_id__escalate_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "return_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/returns": {
+      "get": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "Seller Returns",
+        "operationId": "seller_returns_v1_seller_returns_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "REQUESTED",
+                    "APPROVED",
+                    "SENT",
+                    "REJECTED",
+                    "ESCALATED",
+                    "REFUNDING",
+                    "REFUNDED",
+                    "CLOSED",
+                    "CANCELLED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/returns/{return_id}:approve": {
+      "post": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "Approve Return",
+        "operationId": "approve_return_v1_seller_returns__return_id__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "return_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/returns/{return_id}:reject": {
+      "post": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "Reject Return",
+        "operationId": "reject_return_v1_seller_returns__return_id__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "return_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/returns/{return_id}:receive": {
+      "post": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "Receive Return",
+        "description": "Shop đã nhận lại hàng: hoàn tiền cho khách (US-3.15 AC2).",
+        "operationId": "receive_return_v1_seller_returns__return_id__receive_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "return_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/returns/{return_id}:dispute": {
+      "post": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "Dispute Return",
+        "description": "Hàng nhận lại không đúng: chuyển cho sàn xử lý, chưa hoàn tiền.",
+        "operationId": "dispute_return_v1_seller_returns__return_id__dispute_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "return_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/returns": {
+      "get": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "Ops Returns",
+        "operationId": "ops_returns_v1_internal_returns_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "REQUESTED",
+                "APPROVED",
+                "SENT",
+                "REJECTED",
+                "ESCALATED",
+                "REFUNDING",
+                "REFUNDED",
+                "CLOSED",
+                "CANCELLED"
+              ],
+              "type": "string",
+              "default": "ESCALATED",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/returns/{return_id}:resolve": {
+      "post": {
+        "tags": [
+          "returns"
+        ],
+        "summary": "Resolve Return",
+        "description": "Sàn phân xử khiếu nại. Giao diện ở lát 4.",
+        "operationId": "resolve_return_v1_internal_returns__return_id__resolve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "return_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Return Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -912,6 +2481,66 @@
           "province"
         ],
         "title": "Address"
+      },
+      "AdjustmentList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdjustmentOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "AdjustmentList"
+      },
+      "AdjustmentOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "variant_id": {
+            "type": "string",
+            "title": "Variant Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "on_hand_after": {
+            "type": "integer",
+            "title": "On Hand After"
+          },
+          "by_agent": {
+            "type": "boolean",
+            "title": "By Agent"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "variant_id",
+          "quantity",
+          "reason",
+          "on_hand_after",
+          "by_agent",
+          "created_at"
+        ],
+        "title": "AdjustmentOut"
       },
       "AgentCheckoutRequest": {
         "properties": {
@@ -1092,6 +2721,49 @@
         ],
         "title": "CartRestore"
       },
+      "CheckoutPreview": {
+        "properties": {
+          "subtotal_cents": {
+            "type": "integer",
+            "title": "Subtotal Cents"
+          },
+          "discount_cents": {
+            "type": "integer",
+            "title": "Discount Cents"
+          },
+          "total_cents": {
+            "type": "integer",
+            "title": "Total Cents"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "USD"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subtotal_cents",
+          "discount_cents",
+          "total_cents"
+        ],
+        "title": "CheckoutPreview"
+      },
+      "CheckoutPreviewRequest": {
+        "properties": {
+          "coupon_code": {
+            "type": "string",
+            "pattern": "^[0-9A-Za-z]{4,20}$",
+            "title": "Coupon Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "coupon_code"
+        ],
+        "title": "CheckoutPreviewRequest"
+      },
       "CheckoutRequest": {
         "properties": {
           "address": {
@@ -1123,6 +2795,18 @@
             ],
             "title": "Mandate Id",
             "description": "Giỏ do trợ lý chọn mà khách đã duyệt (chế độ 3); giỏ hoặc giá đã đổi → 409, phải duyệt lại"
+          },
+          "coupon_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9A-Za-z]{4,20}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coupon Code"
           }
         },
         "additionalProperties": false,
@@ -1149,6 +2833,7 @@
               "CONFIRMED",
               "SHIPPED",
               "DELIVERED",
+              "COMPLETED",
               "CANCELLED"
             ],
             "title": "Status"
@@ -1177,6 +2862,219 @@
           "payment_redirect_url"
         ],
         "title": "CheckoutResult"
+      },
+      "CouponCreate": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9A-Za-z]{4,20}$",
+            "title": "Code"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "percent",
+              "amount"
+            ],
+            "title": "Kind"
+          },
+          "value": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 1.0,
+            "title": "Value",
+            "description": "Phần trăm (1–90) hoặc số cent"
+          },
+          "min_order_cents": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 0.0,
+            "title": "Min Order Cents",
+            "description": "Tính trên hàng của shop. Mã trừ thẳng tiền: phải lớn hơn `value`",
+            "default": 0
+          },
+          "max_discount_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Discount Cents"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At",
+            "description": "Trống = ngay bây giờ"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "max_redemptions": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Max Redemptions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "kind",
+          "value",
+          "ends_at",
+          "max_redemptions"
+        ],
+        "title": "CouponCreate"
+      },
+      "CouponList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CouponOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CouponList"
+      },
+      "CouponOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "percent",
+              "amount"
+            ],
+            "title": "Kind"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "min_order_cents": {
+            "type": "integer",
+            "title": "Min Order Cents"
+          },
+          "max_discount_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Discount Cents"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "max_redemptions": {
+            "type": "integer",
+            "title": "Max Redemptions"
+          },
+          "redeemed_count": {
+            "type": "integer",
+            "title": "Redeemed Count"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "ACTIVE",
+              "EXHAUSTED",
+              "ENDED"
+            ],
+            "title": "Status"
+          },
+          "discount_cents": {
+            "type": "integer",
+            "title": "Discount Cents",
+            "description": "Tổng tiền đã giảm, không tính đơn hủy"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "kind",
+          "value",
+          "min_order_cents",
+          "max_discount_cents",
+          "starts_at",
+          "ends_at",
+          "max_redemptions",
+          "redeemed_count",
+          "status",
+          "discount_cents",
+          "created_at"
+        ],
+        "title": "CouponOut"
+      },
+      "DaySales": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "units": {
+            "type": "integer",
+            "title": "Units"
+          },
+          "revenue_cents": {
+            "type": "integer",
+            "title": "Revenue Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "units",
+          "revenue_cents"
+        ],
+        "title": "DaySales"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1237,13 +3135,19 @@
               "CONFIRMED",
               "SHIPPED",
               "DELIVERED",
+              "COMPLETED",
               "CANCELLED"
             ],
             "title": "Status"
           },
           "total_cents": {
             "type": "integer",
-            "title": "Total Cents"
+            "title": "Total Cents",
+            "description": "Số khách trả, đã trừ mã giảm giá"
+          },
+          "discount_cents": {
+            "type": "integer",
+            "title": "Discount Cents"
           },
           "currency": {
             "type": "string",
@@ -1346,6 +3250,27 @@
             ],
             "title": "Expires At"
           },
+          "return_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Until",
+            "description": "Hạn yêu cầu trả hàng; null khi chưa giao"
+          },
+          "returnable": {
+            "items": {
+              "$ref": "#/components/schemas/Returnable"
+            },
+            "type": "array",
+            "title": "Returnable",
+            "description": "Món còn trả được, đã trừ các yêu cầu khác"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/StatusChange"
@@ -1359,6 +3284,7 @@
           "id",
           "status",
           "total_cents",
+          "discount_cents",
           "currency",
           "item_count",
           "items",
@@ -1372,6 +3298,8 @@
           "placed_by_agent",
           "mandate_id",
           "expires_at",
+          "return_until",
+          "returnable",
           "history"
         ],
         "title": "OrderDetail"
@@ -1408,6 +3336,12 @@
           "quantity": {
             "type": "integer",
             "title": "Quantity"
+          },
+          "discount_cents": {
+            "type": "integer",
+            "title": "Discount Cents",
+            "description": "Phần giảm của cả dòng nhờ mã giảm giá",
+            "default": 0
           }
         },
         "type": "object",
@@ -1463,13 +3397,19 @@
               "CONFIRMED",
               "SHIPPED",
               "DELIVERED",
+              "COMPLETED",
               "CANCELLED"
             ],
             "title": "Status"
           },
           "total_cents": {
             "type": "integer",
-            "title": "Total Cents"
+            "title": "Total Cents",
+            "description": "Số khách trả, đã trừ mã giảm giá"
+          },
+          "discount_cents": {
+            "type": "integer",
+            "title": "Discount Cents"
           },
           "currency": {
             "type": "string",
@@ -1497,12 +3437,735 @@
           "id",
           "status",
           "total_cents",
+          "discount_cents",
           "currency",
           "item_count",
           "items",
           "created_at"
         ],
         "title": "OrderSummary"
+      },
+      "ProductSales": {
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "title": "Product Id"
+          },
+          "variant_id": {
+            "type": "string",
+            "title": "Variant Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "units": {
+            "type": "integer",
+            "title": "Units"
+          },
+          "revenue_cents": {
+            "type": "integer",
+            "title": "Revenue Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product_id",
+          "variant_id",
+          "title",
+          "units",
+          "revenue_cents"
+        ],
+        "title": "ProductSales"
+      },
+      "ReceiveRequest": {
+        "properties": {
+          "condition": {
+            "type": "string",
+            "enum": [
+              "resellable",
+              "damaged"
+            ],
+            "title": "Condition",
+            "description": "resellable: cộng lại kho; damaged: không cộng"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "condition"
+        ],
+        "title": "ReceiveRequest"
+      },
+      "Recipient": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line"
+          },
+          "province": {
+            "type": "string",
+            "title": "Province"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "line",
+          "province"
+        ],
+        "title": "Recipient",
+        "description": "Chỉ đủ để giao hàng: không số điện thoại, email hay mã khách."
+      },
+      "RejectRequest": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Note",
+            "description": "Lý do, khách sẽ thấy"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "title": "RejectRequest"
+      },
+      "ResolveRequest": {
+        "properties": {
+          "refund": {
+            "type": "boolean",
+            "title": "Refund"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "resellable",
+                  "damaged"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition",
+            "description": "Trống: không cộng kho"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "refund"
+        ],
+        "title": "ResolveRequest"
+      },
+      "ReturnCreate": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReturnLine"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "RETURN",
+              "REFUND_ONLY"
+            ],
+            "title": "Kind",
+            "description": "REFUND_ONLY: hoàn tiền, không gửi hàng lại",
+            "default": "RETURN"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "wrong_item",
+              "defective",
+              "not_as_described",
+              "missing_parts",
+              "changed_mind"
+            ],
+            "title": "Reason"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "reason"
+        ],
+        "title": "ReturnCreate"
+      },
+      "ReturnItemOut": {
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "title": "Variant Id"
+          },
+          "product_id": {
+            "type": "string",
+            "title": "Product Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "refund_cents": {
+            "type": "integer",
+            "title": "Refund Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variant_id",
+          "product_id",
+          "title",
+          "thumbnail_url",
+          "quantity",
+          "refund_cents"
+        ],
+        "title": "ReturnItemOut"
+      },
+      "ReturnLine": {
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "pattern": "^var_[0-9a-zA-Z_-]{1,36}$",
+            "title": "Variant Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Quantity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "variant_id",
+          "quantity"
+        ],
+        "title": "ReturnLine"
+      },
+      "ReturnList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReturnOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_page_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ReturnList"
+      },
+      "ReturnOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "RETURN",
+              "REFUND_ONLY"
+            ],
+            "title": "Kind"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "wrong_item",
+              "defective",
+              "not_as_described",
+              "missing_parts",
+              "changed_mind"
+            ],
+            "title": "Reason"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "null khi người gọi là agent"
+          },
+          "seller_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Note"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "APPROVED",
+              "SENT",
+              "REJECTED",
+              "ESCALATED",
+              "REFUNDING",
+              "REFUNDED",
+              "CLOSED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "resellable",
+                  "damaged"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "refund_cents": {
+            "type": "integer",
+            "title": "Refund Cents"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReturnItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "deadline_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline At",
+            "description": "Hạn của bước hiện tại"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_id",
+          "kind",
+          "reason",
+          "note",
+          "seller_note",
+          "status",
+          "condition",
+          "refund_cents",
+          "currency",
+          "items",
+          "deadline_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ReturnOut"
+      },
+      "Returnable": {
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "title": "Variant Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variant_id",
+          "quantity"
+        ],
+        "title": "Returnable"
+      },
+      "Sales": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          },
+          "units": {
+            "type": "integer",
+            "title": "Units"
+          },
+          "revenue_cents": {
+            "type": "integer",
+            "title": "Revenue Cents"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "USD"
+          },
+          "to_ship": {
+            "type": "integer",
+            "title": "To Ship",
+            "description": "Số đơn đang chờ shop gửi"
+          },
+          "by_day": {
+            "items": {
+              "$ref": "#/components/schemas/DaySales"
+            },
+            "type": "array",
+            "title": "By Day"
+          },
+          "by_product": {
+            "items": {
+              "$ref": "#/components/schemas/ProductSales"
+            },
+            "type": "array",
+            "title": "By Product",
+            "description": "Bán chạy nhất trước, tối đa 50"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "orders",
+          "units",
+          "revenue_cents",
+          "to_ship",
+          "by_day",
+          "by_product"
+        ],
+        "title": "Sales"
+      },
+      "SellerOrder": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "REJECTED",
+              "AWAITING_PAYMENT",
+              "CONFIRMED",
+              "SHIPPED",
+              "DELIVERED",
+              "COMPLETED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At",
+            "description": "Lúc shop này gửi phần hàng của mình"
+          },
+          "can_ship": {
+            "type": "boolean",
+            "title": "Can Ship"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents",
+            "description": "Tiền khách trả cho hàng của shop, đã trừ mã giảm giá"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "payment_method": {
+            "type": "string",
+            "title": "Payment Method"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "shipped_at",
+          "can_ship",
+          "amount_cents",
+          "currency",
+          "payment_method",
+          "items",
+          "created_at"
+        ],
+        "title": "SellerOrder"
+      },
+      "SellerOrderDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "REJECTED",
+              "AWAITING_PAYMENT",
+              "CONFIRMED",
+              "SHIPPED",
+              "DELIVERED",
+              "COMPLETED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At",
+            "description": "Lúc shop này gửi phần hàng của mình"
+          },
+          "can_ship": {
+            "type": "boolean",
+            "title": "Can Ship"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents",
+            "description": "Tiền khách trả cho hàng của shop, đã trừ mã giảm giá"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "payment_method": {
+            "type": "string",
+            "title": "Payment Method"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "shipping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recipient"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null khi người gọi là agent"
+          },
+          "other_shops": {
+            "type": "boolean",
+            "title": "Other Shops",
+            "description": "Đơn còn hàng của shop khác; đơn chỉ chuyển sang đã gửi khi mọi shop gửi xong"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "shipped_at",
+          "can_ship",
+          "amount_cents",
+          "currency",
+          "payment_method",
+          "items",
+          "created_at",
+          "shipping",
+          "other_shops"
+        ],
+        "title": "SellerOrderDetail"
+      },
+      "SellerOrderList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SellerOrder"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_page_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "SellerOrderList"
+      },
+      "SellerStock": {
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "title": "Variant Id"
+          },
+          "on_hand": {
+            "type": "integer",
+            "title": "On Hand"
+          },
+          "reserved": {
+            "type": "integer",
+            "title": "Reserved",
+            "description": "Đang giữ cho đơn chưa thanh toán xong"
+          },
+          "available": {
+            "type": "integer",
+            "title": "Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variant_id",
+          "on_hand",
+          "reserved",
+          "available"
+        ],
+        "title": "SellerStock"
+      },
+      "SellerStockList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SellerStock"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "SellerStockList"
       },
       "StatusChange": {
         "properties": {
@@ -1515,6 +4178,7 @@
               "CONFIRMED",
               "SHIPPED",
               "DELIVERED",
+              "COMPLETED",
               "CANCELLED"
             ],
             "title": "Status"
@@ -1543,6 +4207,33 @@
           "at"
         ],
         "title": "StatusChange"
+      },
+      "StockAdjust": {
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": -10000.0,
+            "title": "Quantity",
+            "description": "Số cộng thêm; âm là bớt đi"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "restock",
+              "correction",
+              "damaged"
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "quantity",
+          "reason"
+        ],
+        "title": "StockAdjust"
       },
       "StockLevel": {
         "properties": {

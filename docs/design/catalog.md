@@ -22,7 +22,7 @@ Trang danh mục, trang chi tiết sản phẩm (PDP) và thẻ sản phẩm dù
 |---|---|---|
 | `categories` | `id`, `parent_id`, `name`, `name_vi` (NULL được, nhãn viết tay), `slug`, `path` | Cây danh mục từ `categories` phân cấp của Amazon, cắt tối đa 3 cấp |
 | `sellers` | `id`, `name`, `logo_url`, `status` | Từ trường `store` của Amazon; lát 3 gắn tài khoản Keycloak (`seller_id`) |
-| `products` | `id` (`prd_…`), `source_id` (`parent_asin`), `seller_id`, `category_id`, `brand`, `title`, `features[]`, `description`, `rating_avg`, `rating_count`, `released_on`, `status`, `content_hash`, `version` | Tiếng Anh gốc (ADR-0015) |
+| `products` | `id` (`prd_…`), `source_id` (`parent_asin`), `seller_id`, `category_id`, `brand`, `title`, `features[]`, `description`, `rating_avg`, `rating_count`, `released_on`, `status{DRAFT|ACTIVE|HIDDEN}`, `content_hash`, `version`, `revision` | Tiếng Anh gốc (ADR-0015) |
 | `variants` | `id` (`var_…`), `product_id`, `sku`, `price_cents`, `list_price_cents`, `attributes jsonb` | Lát 1: **một variant mặc định** mỗi sản phẩm |
 | `product_attributes` | `product_id`, `key`, `value`, `source{dataset|seller|enrichment}`, `confidence` | Từ `details` của Amazon, giữ khóa gốc; `source` dùng cho enrichment lát 3 |
 | `product_images` | `product_id`, `url`, `position` | URL ảnh gốc của Amazon; ảnh vị trí 0 là thumbnail |
@@ -41,6 +41,8 @@ Job `catalog-import` (`make seed`) đọc `data/dev/catalog_subset.parquet` do `
 | `GET /v1/categories` , `GET /v1/categories/{id}/products?page_token=` | Duyệt danh mục, sắp xếp `popular|price_asc|price_desc|newest` |
 | `GET /v1/variants/{id}/price` | Giá hiện tại của một biến thể |
 | `GET /v1/variants?ids=a,b,c` | Giá, tên, ảnh theo lô (tối đa 100) — cart-order gọi cho giỏ hàng và lúc checkout |
+
+API ghi của người bán (lát 3): [seller-center](seller-center.md) 4.1.
 
 Tìm kiếm **không** ở đây (service `search`).
 

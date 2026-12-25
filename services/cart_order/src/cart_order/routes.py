@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from ecom_common.auth import AuthError, Principal, current_principal, require_role, require_scope, require_service
+from ecom_common.auth import AuthError, Principal, current_principal, require_role, require_scope, require_service, require_user_actor
 from ecom_common.delegation import require_delegation
 from ecom_common.idempotency import claim_key, idempotency_key, save_response
 from ecom_common.pagination import decode_token, encode_token
@@ -10,13 +10,13 @@ from ecom_common.problems import ProblemError, not_found
 from ecom_events.envelope import Actor
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy import select, tuple_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
-from cart_order import stock
+from cart_order import returns, stock
 from cart_order.clients import Payments, PaymentUnavailable, get_payments
 from cart_order.db import db
 from cart_order.models import OPEN, Order
-from cart_order.orders import actor_of, cancel, lock_order, transition
+from cart_order.orders import actor_of, any_shipped, cancel, lock_order, ship, transition
 from cart_order.saga import settle_order
 from cart_order.schemas import (
     MAX_QUANTITY,
@@ -26,6 +26,7 @@ from cart_order.schemas import (
     OrderItem,
     OrderList,
     OrderSummary,
+    Returnable,
     StatusChange,
     StockLevel,
     StockList,
@@ -38,9 +39,9 @@ CANCELLABLE = (*OPEN, "CONFIRMED")
 
 
 def _summary(o: Order) -> dict:
-    return {"id": o.id, "status": o.status, "total_cents": o.total_cents, "currency": o.currency,
+    return {"id": o.id, "status": o.status, "total_cents": o.total_cents, "discount_cents": sum(i.get("discount_cents", 0) for i in o.items_snapshot), "currency": o.currency,
             "item_count": sum(i["quantity"] for i in o.items_snapshot), "created_at": o.created_at,
-            "items": [OrderItem(**{k: i[k] for k in OrderItem.model_fields}) for i in o.items_snapshot]}
+            "items": [OrderItem.of(i) for i in o.items_snapshot]}
 
 
 def current_customer(principal: Principal = Depends(current_principal)) -> Principal:
@@ -56,8 +57,10 @@ def _detail(o: Order, principal: Principal) -> OrderDetail:
     return OrderDetail(
         **_summary(o), shipping=Address(**o.shipping) if private else None, payment_method=o.payment_method,
         payment_redirect_url=o.payment_url if private else None, refund_status=o.refund_status, cancel_reason=o.cancel_reason,
-        cancellable=o.status in CANCELLABLE, placed_by_agent=o.actor.get("type") == "agent",
+        cancellable=o.status in CANCELLABLE and not any_shipped(object_session(o), o.id), placed_by_agent=o.actor.get("type") == "agent",
         mandate_id=o.mandate_id, expires_at=o.expires_at,
+        return_until=returns.window_end(o),
+        returnable=[Returnable(variant_id=v, quantity=q) for v, q in returns.returnable(object_session(o), o).items()],
         history=[StatusChange(status=h.status, reason=h.reason, at=h.at) for h in o.history])
 
 
@@ -111,7 +114,7 @@ def cancel_order(order_id: str, background: BackgroundTasks, key: str = Depends(
     if claim.done:
         return claim.replay()
     order = lock_order(session, order_id)
-    if order.status in CANCELLABLE:
+    if order.status in CANCELLABLE and not any_shipped(session, order_id):  # một shop đã gửi thì không hủy được nữa
         if payment:
             order.payment_id = payment["id"]
         paid = order.payment_method != "cod" and (
@@ -129,13 +132,37 @@ def cancel_order(order_id: str, background: BackgroundTasks, key: str = Depends(
     return out
 
 
+@router.post("/orders/{order_id}:complete", response_model=OrderDetail)
+def complete_order(order_id: str, key: str = Depends(idempotency_key), principal: Principal = Depends(require_user_actor),
+                   session: Session = Depends(db.session)):
+    """Khách bấm "Đã nhận được hàng" (US-3.13 AC1): tiền chuyển cho người bán, nên agent không được bấm thay."""
+    _own(session, order_id, principal)
+    claim = claim_key(session, key, scope=f"complete:{principal.user_id}", request={"order_id": order_id})
+    if claim.done:
+        return claim.replay()
+    order = lock_order(session, order_id)
+    if order.status == "DELIVERED":
+        if returns.open_returns(session, [order_id]):
+            raise ProblemError(409, "RETURN_OPEN", "Đơn đang có yêu cầu trả hàng, chờ xử lý xong")
+        transition(session, order, "COMPLETED", actor_of(principal))
+    elif order.status != "COMPLETED":
+        raise ProblemError(409, "NOT_DELIVERED", "Đơn chưa được giao")
+    session.flush()
+    session.refresh(order)
+    out = _detail(order, principal)
+    save_response(session, claim, 200, out.model_dump(mode="json"))
+    session.commit()
+    return out
+
+
 def _fulfil(order_id: str, to: str, principal: Principal, session: Session) -> Order:
     order = lock_order(session, order_id)
     if order is None:
         raise not_found("đơn hàng")
     if order.status != to:
         try:
-            transition(session, order, to, Actor(type="user", id=principal.user_id))
+            actor = Actor(type="user", id=principal.user_id)
+            ship(session, order, actor) if to == "SHIPPED" else transition(session, order, to, actor)
         except ValueError:
             raise ProblemError(409, "INVALID_TRANSITION", f"Đơn đang ở trạng thái {order.status}") from None
         session.flush()

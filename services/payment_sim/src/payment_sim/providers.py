@@ -15,8 +15,7 @@ from typing import Literal, Protocol
 from urllib.parse import urlencode
 
 import httpx
-from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import case, func, select, update
 from sqlalchemy.orm import Session
 
 from payment_sim.db import db
@@ -51,7 +50,8 @@ class PaymentProvider(Protocol):
     def close(self, session: Session, provider_ref: str) -> Outcome:
         """Đóng giao dịch chưa trả; trả kết quả cuối (SUCCEEDED nếu khách đã kịp trả)."""
 
-    def refund(self, session: Session, payment: Payment) -> bool: ...
+    def refund(self, session: Session, payment: Payment, amount_cents: int) -> bool:
+        """Trả lại một phần hoặc toàn bộ. Người gọi giữ khóa dòng payment và không hoàn quá số đã thu."""
 
 
 def sign(params: dict, secret: str) -> str:
@@ -60,13 +60,25 @@ def sign(params: dict, secret: str) -> str:
     return hmac.new(secret.encode(), message.encode(), hashlib.sha512).hexdigest()
 
 
+def _refund_at_gateway(session: Session, payment: Payment, amount_cents: int) -> bool:
+    """Cổng tự từ chối khi hoàn quá số đã thu, không dựa vào số liệu của service."""
+    left = GatewayRecord.amount_cents - GatewayRecord.refunded_cents
+    return session.scalar(update(GatewayRecord).where(
+        GatewayRecord.provider_ref == payment.provider_ref, GatewayRecord.status == "SUCCEEDED", left >= amount_cents,
+    ).values(refunded_cents=GatewayRecord.refunded_cents + amount_cents, updated_at=func.now(),
+             status=case((left == amount_cents, "REFUNDED"), else_=GatewayRecord.status))
+        .returning(GatewayRecord.provider_ref).execution_options(synchronize_session=False)) is not None
+
+
 class CodProvider:
     """Thu tiền khi giao: cart-order chỉ tạo payment lúc đơn DELIVERED, nên tạo là đã thu."""
 
     name = "cod"
 
     def create(self, session: Session, payment: Payment) -> CreateResult:
-        return CreateResult(provider_ref=f"cod_{payment.id}", redirect_url=None, status="SUCCEEDED")
+        ref = f"cod_{payment.id}"
+        session.add(GatewayRecord(provider_ref=ref, status="SUCCEEDED", amount_cents=payment.amount_cents))
+        return CreateResult(provider_ref=ref, redirect_url=None, status="SUCCEEDED")
 
     def verify_callback(self, params: dict) -> CallbackResult:
         return CallbackResult(signature_ok=False)
@@ -76,8 +88,8 @@ class CodProvider:
 
     close = query
 
-    def refund(self, session: Session, payment: Payment) -> bool:
-        return True
+    def refund(self, session: Session, payment: Payment, amount_cents: int) -> bool:
+        return _refund_at_gateway(session, payment, amount_cents)
 
 
 class SimulatedProvider:
@@ -85,7 +97,7 @@ class SimulatedProvider:
 
     def create(self, session: Session, payment: Payment) -> CreateResult:
         ref = f"sim_{secrets.token_hex(16)}"
-        session.add(GatewayRecord(provider_ref=ref, status="PENDING"))
+        session.add(GatewayRecord(provider_ref=ref, status="PENDING", amount_cents=payment.amount_cents))
         return CreateResult(ref, f"{get_settings().public_base_url}/pay/{payment.id}")
 
     def verify_callback(self, params: dict) -> CallbackResult:
@@ -104,14 +116,12 @@ class SimulatedProvider:
 
     def close(self, session: Session, provider_ref: str) -> Outcome:
         # Một câu UPDATE có điều kiện: khách bấm trả đúng lúc này thì chỉ một bên thắng
-        session.execute(update(GatewayRecord).values(status="FAILED").where(
+        session.execute(update(GatewayRecord).values(status="FAILED", updated_at=func.now()).where(
             GatewayRecord.provider_ref == provider_ref, GatewayRecord.status == "PENDING"))
         return self.query(session, provider_ref)
 
-    def refund(self, session: Session, payment: Payment) -> bool:
-        session.execute(insert(GatewayRecord).values(provider_ref=payment.provider_ref, status="REFUNDED")
-                        .on_conflict_do_update(index_elements=["provider_ref"], set_={"status": "REFUNDED"}))
-        return True
+    def refund(self, session: Session, payment: Payment, amount_cents: int) -> bool:
+        return _refund_at_gateway(session, payment, amount_cents)
 
     # ---- phía "cổng": khách bấm nút trên trang /pay ----
 
@@ -123,7 +133,7 @@ class SimulatedProvider:
             success = False
         status = "SUCCEEDED" if success else "FAILED"
         with db.factory() as session, session.begin():
-            changed = session.scalar(update(GatewayRecord).values(status=status).where(
+            changed = session.scalar(update(GatewayRecord).values(status=status, updated_at=func.now()).where(
                 GatewayRecord.provider_ref == provider_ref, GatewayRecord.status == "PENDING",
             ).returning(GatewayRecord.provider_ref))
         if changed is None:

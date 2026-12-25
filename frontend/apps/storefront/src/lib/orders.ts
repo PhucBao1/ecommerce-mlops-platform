@@ -6,6 +6,7 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   CONFIRMED: "Đã xác nhận",
   SHIPPED: "Đang giao",
   DELIVERED: "Đã giao",
+  COMPLETED: "Hoàn thành",
   CANCELLED: "Đã hủy",
   REJECTED: "Không đặt được",
 };
@@ -23,10 +24,7 @@ export function statusTone(status: OrderStatus): string {
   return "text-success";
 }
 
-const time = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
-export const formatTime = (iso: string) => time.format(new Date(iso));
-/** Mã ngắn cho người đọc; URL và hỗ trợ vẫn dùng mã đầy đủ. */
-export const shortId = (id: string) => id.replace(/^ord_/, "").slice(0, 8).toUpperCase();
+export { formatTime, shortOrderId as shortId } from "@ecom/ui";
 
 /** Vấn đề khiến dòng này chưa đặt được; null nếu ổn. */
 export function lineIssue(line: CartLine): string | null {

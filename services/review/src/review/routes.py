@@ -96,7 +96,7 @@ def _check_purchase(orders: Orders, body: ReviewCreate, user_id: str) -> None:
         raise not_found("đơn hàng")  # đơn của người khác cũng 404, không để lộ là có đơn đó
     if body.product_id not in order["product_ids"]:
         raise ProblemError(403, "NOT_PURCHASED", "Đơn này không có sản phẩm bạn muốn đánh giá")
-    if order["status"] != "DELIVERED":
+    if order["status"] not in ("DELIVERED", "COMPLETED"):
         raise ProblemError(409, "NOT_DELIVERED", "Bạn đánh giá được sau khi nhận hàng")
 
 

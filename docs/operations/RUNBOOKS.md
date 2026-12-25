@@ -62,3 +62,11 @@ Cảnh báo: `AgentFirstTextSlow`, `AgentTurnErrorRateHigh`, `AgentAPIDown`.
 2. Mở trace của lượt chậm trên Jaeger. Một lời gọi model lâu hơn 2 giây là do nhà cung cấp. Nhiều lời gọi `search_products` liên tiếp là model tìm lại vì kết quả kém: xem câu tìm và kết quả search. Tool bình thường mất dưới 200 ms.
 3. `agent_turns_total{outcome="error"}` tăng: `docker logs agent-api | grep turn_failed`, rồi `docker logs llm-gateway`. Hết ngân sách thì theo RB-04.
 4. Vừa đổi prompt: `docker exec agent-api python -m agent_api.prompt_registry rollback`, có hiệu lực trong 30 giây.
+
+## RB-12 Sổ cái lệch
+Cảnh báo: `LedgerMismatch`, `LedgerReconcileStale`. **Không sửa hay xóa bút toán** (DB cũng từ chối); sai thì ghi bút toán đảo.
+1. Lấy mã đơn: `docker logs payment-worker | grep ledger_mismatch`. Trường `check` cho biết loại lệch.
+2. `gateway_vs_payments`: tiền ở cổng khác với bảng `payments`, thường do mất IPN. So `payments` với `simulated_gateway` theo `provider_ref`.
+3. `charge_vs_payments`: thiếu bút toán thu. Payment có từ trước lát 3 thì chạy `docker exec payment-sim python -m payment_sim.backfill_ledger`. Đơn mới mà thiếu là lỗi code.
+4. `unbalanced` hoặc chỉ `gateway_balance` lệch: có người ghi thẳng vào DB. Tìm giao dịch lạ trong `ledger_transactions` trước khi làm gì khác.
+5. Đối soát không chạy: `docker logs payment-worker | grep periodic_job_error`.

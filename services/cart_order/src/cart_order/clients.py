@@ -16,8 +16,9 @@ class PaymentUnavailable(Exception):
 
 
 class Catalog:
-    def __init__(self, http: ServiceClient):
-        self._http = http
+    def __init__(self, http: ServiceClient, internal: ServiceClient):
+        self._http = http  # API công khai, không token: checkout không phụ thuộc Keycloak
+        self._internal = internal
 
     def variants(self, ids: list[str]) -> dict[str, dict]:
         """Thông tin hiện tại; biến thể không còn bán thì không có trong kết quả."""
@@ -28,6 +29,16 @@ class Catalog:
             response.raise_for_status()
         except httpx.HTTPError as exc:
             raise ProblemError(503, "CATALOG_UNAVAILABLE", "Chưa lấy được giá sản phẩm, thử lại sau",
+                               headers={"Retry-After": "5"}) from exc
+        return {v["variant_id"]: v for v in response.json()["items"]}
+
+    def owners(self, ids: list[str]) -> dict[str, dict]:
+        """Shop của biến thể, kể cả hàng nháp và đã ẩn."""
+        try:
+            response = self._internal.request("GET", "/v1/internal/variants", params={"ids": ",".join(ids)})
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise ProblemError(503, "CATALOG_UNAVAILABLE", "Chưa kiểm được sản phẩm, thử lại sau",
                                headers={"Retry-After": "5"}) from exc
         return {v["variant_id"]: v for v in response.json()["items"]}
 
@@ -64,6 +75,11 @@ class Payments:
     def refund(self, payment_id: str, order_id: str) -> None:
         self._call("POST", f"/v1/payments/{payment_id}:refund", ok=(200,),
                    idempotency_key=self._key("refund", order_id))
+
+    def refund_part(self, payment_id: str, return_id: str, seller_id: str, amount_cents: int) -> None:
+        """Hoàn tiền một yêu cầu trả; payment-sim cũng chặn trùng theo `return_id`."""
+        self._call("POST", f"/v1/payments/{payment_id}:refund", ok=(200,), idempotency_key=self._key("refund-return", return_id),
+                   json={"amount_cents": amount_cents, "return_id": return_id, "seller_id": seller_id})
 
     def by_orders(self, order_ids: list[str]) -> dict[str, dict]:
         response = self._call("GET", "/v1/payments", ok=(200,), params={"order_ids": ",".join(order_ids)})
@@ -129,7 +145,9 @@ def get_mandates() -> Mandates:
 
 @lru_cache(maxsize=1)
 def get_catalog() -> Catalog:
-    return Catalog(ServiceClient(get_settings().catalog_url, timeout=3))
+    s = get_settings()
+    return Catalog(ServiceClient(s.catalog_url, timeout=3),
+                   ServiceClient(s.catalog_url, ServiceToken(s.svc_client_id, s.svc_client_secret), timeout=3))
 
 
 @lru_cache(maxsize=1)

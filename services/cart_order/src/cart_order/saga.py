@@ -5,17 +5,19 @@ from datetime import datetime, timedelta, timezone
 
 from ecom_common.idempotency import cleanup_keys
 from ecom_events.consumer import handler
-from ecom_events.envelope import Envelope
+from ecom_events.envelope import SIMULATED_PREFIX, Envelope
 from prometheus_client import Gauge
-from sqlalchemy import or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from cart_order import stock
 from cart_order.agent_checkout import release_mandates
 from cart_order.clients import PaymentUnavailable, get_payments
 from cart_order.db import db
-from cart_order.models import OPEN, Order
-from cart_order.orders import cancel, confirm, lock_order, transition
+from cart_order.models import OPEN, Order, Return, Shipment
+from cart_order.orders import cancel, confirm, lock_order, ship, transition
+from cart_order.returns import OPEN as OPEN_RETURN
+from cart_order.returns import RECEIVED, advance_returns, open_returns, settle_returns
 from cart_order.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -88,7 +90,7 @@ def settle_payments(limit: int = 100) -> int:
     with db.factory() as session:
         rows = session.scalars(select(Order).where(or_(
             Order.refund_status == "PENDING",
-            (Order.status == "DELIVERED") & (Order.payment_method == "cod") & Order.payment_id.is_(None),
+            Order.status.in_(RECEIVED) & (Order.payment_method == "cod") & Order.payment_id.is_(None),
         )).limit(limit)).all()
     return sum(settle_order(o.id) for o in rows)
 
@@ -101,7 +103,7 @@ def settle_order(order_id: str) -> bool:
         if order.refund_status == "PENDING":
             get_payments().refund(order.payment_id, order.id)
             changes = {"refund_status": "DONE"}
-        elif order.status == "DELIVERED" and order.payment_method == "cod" and order.payment_id is None:
+        elif order.status in RECEIVED and order.payment_method == "cod" and order.payment_id is None:
             payment = get_payments().create(order_id=order.id, user_id=order.user_id, provider="cod",
                                             amount_cents=order.total_cents)
             changes = {"payment_id": payment["id"]}
@@ -119,20 +121,45 @@ def settle_order(order_id: str) -> bool:
 
 def simulate_shipping(limit: int = 200) -> int:
     s, moved = get_settings(), 0
-    for status, to, seconds in (("SHIPPED", "DELIVERED", s.auto_deliver_seconds), ("CONFIRMED", "SHIPPED", s.auto_ship_seconds)):
-        if seconds <= 0:
-            continue
+    if s.auto_deliver_seconds > 0:
         with db.factory() as session, session.begin():
             for order in session.scalars(select(Order).where(
-                    Order.status == status, Order.updated_at < _now() - timedelta(seconds=seconds))
+                    Order.status == "SHIPPED", Order.updated_at < _now() - timedelta(seconds=s.auto_deliver_seconds))
                     .limit(limit).with_for_update(skip_locked=True)):
-                transition(session, order, to, stock.SYSTEM)
+                transition(session, order, "DELIVERED", stock.SYSTEM)
                 moved += 1
+    if s.auto_ship_seconds > 0:
+        with db.factory() as session, session.begin():
+            for order, seller_id in session.execute(select(Order, Shipment.seller_id).join(Shipment).where(
+                    Order.status == "CONFIRMED", Shipment.shipped_at.is_(None),
+                    Shipment.created_at < _now() - timedelta(seconds=s.auto_ship_seconds),
+                    Shipment.seller_id.not_in(s.manual_sellers) | Order.user_id.startswith(SIMULATED_PREFIX))
+                    .order_by(Order.id).limit(limit).with_for_update(of=Order, skip_locked=True)).all():
+                ship(session, order, stock.SYSTEM, seller_id)
+                moved += order.status == "SHIPPED"
     return moved
 
 
+def complete_orders(limit: int = 200) -> int:
+    """Khách không bấm "Đã nhận được hàng" thì tự hoàn thành sau `auto_complete_seconds` (US-3.13 AC1), trừ khi còn trả hàng (AC2)."""
+    seconds = get_settings().auto_complete_seconds
+    if seconds <= 0:
+        return 0
+    with db.factory() as session, session.begin():
+        rows = session.scalars(select(Order).where(
+            Order.status == "DELIVERED", Order.delivered_at < _now() - timedelta(seconds=seconds),
+            ~exists().where(Return.order_id == Order.id, Return.status.in_(OPEN_RETURN)))
+            .order_by(Order.delivered_at).limit(limit).with_for_update(skip_locked=True)).all()
+        blocked = open_returns(session, [o.id for o in rows])  # yêu cầu vừa tạo trong lúc chờ khóa
+        for order in rows:
+            if order.id not in blocked:
+                transition(session, order, "COMPLETED", stock.SYSTEM)
+    return len(rows) - len(blocked)
+
+
 def reconcile(days: int = 2, batch: int = 100) -> list[str]:
-    """Đối soát: đơn xác nhận phải có thanh toán thành công, đơn hủy không được còn giữ tiền."""
+    """Đối soát: đơn xác nhận phải có thanh toán thành công, đơn hủy không được còn giữ tiền,
+    tiền đã hoàn phải bằng các yêu cầu trả đã xong."""
     bad: list[str] = []
     settled = _now() - timedelta(minutes=5)  # bỏ qua đơn vừa đổi, event có thể còn trên đường
     with db.factory() as session:
@@ -142,10 +169,20 @@ def reconcile(days: int = 2, batch: int = 100) -> list[str]:
     for i in range(0, len(orders), batch):
         chunk = orders[i:i + batch]
         payments = get_payments().by_orders([o.id for o in chunk])
+        with db.factory() as session:
+            returned = dict(session.execute(select(Return.order_id, func.sum(Return.refund_cents)).where(
+                Return.order_id.in_([o.id for o in chunk]), Return.status == "REFUNDED").group_by(Return.order_id)).all())
+            refunding = set(session.scalars(select(Return.order_id).where(
+                Return.order_id.in_([o.id for o in chunk]), Return.status == "REFUNDING")))
         for o in chunk:
-            status = payments.get(o.id, {}).get("status")
-            paid = o.status in ("CONFIRMED", "SHIPPED", "DELIVERED")
-            if (status == "SUCCEEDED") != paid:
+            payment = payments.get(o.id, {})
+            status = payment.get("status")
+            paid = o.status in ("CONFIRMED", "SHIPPED", *RECEIVED)
+            back = returned.get(o.id, 0)
+            holds = status == "SUCCEEDED" or (paid and status == "REFUNDED" and back == o.total_cents)
+            wrong = paid and holds and (payment["amount_cents"] != o.total_cents or
+                                        (o.id not in refunding and payment.get("refunded_cents", 0) != back))
+            if holds != paid or wrong:
                 bad.append(o.id)
                 logger.error("order_payment_mismatch", extra={"order_id": o.id, "order_status": o.status,
                                                               "payment_status": status})
@@ -163,6 +200,9 @@ JOBS = {
     "expire-orders": (60, expire_orders),
     "settle-payments": (15, settle_payments),
     "simulate-shipping": (15, simulate_shipping),
+    "complete-orders": (60, complete_orders),
+    "advance-returns": (30, advance_returns),
+    "settle-returns": (15, settle_returns),
     "reconcile": (24 * 3600, reconcile),
     "cleanup-idempotency": (3600, cleanup),
 }

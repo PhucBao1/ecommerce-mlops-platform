@@ -1,0 +1,15 @@
+{
+  "type": "record",
+  "name": "RefundSucceededPayload",
+  "namespace": "ecom.events.payment",
+  "doc": "payment.refund.succeeded.v1 — cổng đã trả tiền lại, một phần hoặc toàn bộ",
+  "fields": [
+    {"name": "refund_id", "type": "string"},
+    {"name": "payment_id", "type": "string"},
+    {"name": "order_id", "type": "string"},
+    {"name": "return_id", "type": ["null", "string"], "default": null, "doc": "null: hoàn do hủy đơn"},
+    {"name": "seller_id", "type": ["null", "string"], "default": null},
+    {"name": "amount_cents", "type": "long"},
+    {"name": "currency", "type": "string", "default": "USD"}
+  ]
+}

@@ -65,11 +65,11 @@
 | `agent.feedback.given.v1` | agent | Iceberg, recsys | 2 |
 
 | `inventory.stock.adjusted.v1` | cart-order | search (`in_stock`), forecast, Iceberg | 1 |
-| `order.order.completed.v1` | cart-order | payment-sim (nhả tiền cho người bán), Iceberg, notification | 3 |
+| `order.order.completed.v1` | cart-order | payment-sim (nhả tiền cho người bán), Iceberg | 3 |
 | `order.return.requested.v1` / `.approved.v1` / `.rejected.v1` / `.refunded.v1` | cart-order | notification, Iceberg, recommendation (đã trả), fraud (lát 4) | 3 |
 | `payment.refund.succeeded.v1` | payment-sim | cart-order (đóng yêu cầu trả), Iceberg | 3 |
 | `payment.payout.succeeded.v1` / `.failed.v1` | payment-sim | notification, Iceberg | 3 |
-| `promotion.coupon.granted.v1` / `.redeemed.v1` | cart-order | Iceberg (dữ liệu uplift), experiment | 3 |
+| `promotion.coupon.granted.v1` (lượt dùng mã nằm trong `order.order.*`: `coupon_id`, `discount_cents` từng dòng) | cart-order | Iceberg (dữ liệu uplift), experiment | 3 |
 | `fraud.risk.flagged.v1` | fraud | review (hàng đợi kiểm duyệt), ops | 4 |
 
 **Chuyển đổi topic cũ:** `new_reviews` → `review.review.submitted.v1`; `recsys_predictions` → `recsys.recommendation.served.v1`; `agent_feedback` → `agent.feedback.given.v1`. Code của topic cũ đã gỡ ở cuối lát 2.

@@ -39,6 +39,11 @@ def test_us_1_12_ac2_only_what_you_bought(write, orders, database):
     assert events(database) == []
 
 
+def test_completed_order_can_still_be_reviewed(write, orders):
+    orders.by_id["ord_1"]["status"] = "COMPLETED"
+    assert write().status_code == 201
+
+
 def test_agent_cannot_write_for_user(write):
     assert write(azp="agent-buyer").status_code == 403
     assert write(azp="svc-review").status_code == 403

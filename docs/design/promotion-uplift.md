@@ -19,9 +19,13 @@ Câu hỏi sản phẩm: **phát mã giảm giá cho ai** để tăng doanh thu 
 
 ## 4. Kỹ thuật (lớp 2)
 ### 4.1 Mã giảm giá (cart-order)
-`coupons(id, seller_id NULL, code, type{percent|amount}, value, min_order_cents, max_discount_cents, starts_at, ends_at, max_redemptions, redeemed_count)`, `coupon_grants(coupon_id, user_id, granted_at, experiment_id, variant)`, `coupon_redemptions(coupon_id, order_id, user_id, discount_cents)`.
-- Checkout (`POST /v1/checkout`) nhận `coupon_code`; tính giảm giá ở server trong bước 1 của saga; `redeemed_count` tăng trong cùng transaction giữ hàng; đơn hủy → hoàn lượt.
-- Event mới: `promotion.coupon.granted.v1`, `promotion.coupon.redeemed.v1` (domain mới `promotion`).
+`coupons(id, seller_id, code, kind{percent|amount}, value, min_order_cents, max_discount_cents, starts_at, ends_at, max_redemptions, redeemed_count)`, `coupon_redemptions(order_id, coupon_id, user_id, discount_cents, released_at)`; `orders.coupon_id`. `coupon_grants(coupon_id, user_id, granted_at, experiment_id, variant)` thêm cùng chiến dịch phát mã (4.2).
+- **Ai chịu tiền giảm:** shop tạo mã. Mã chỉ giảm hàng của shop đó; phí sàn tính trên tiền khách thật trả.
+- **Kiểm mã** trước transaction: `COUPON_NOT_FOUND` (kể cả chưa tới ngày), `COUPON_EXPIRED`, `COUPON_EXHAUSTED`, `COUPON_ALREADY_USED`, `COUPON_NOT_APPLICABLE`, `COUPON_MIN_ORDER`. Điều kiện của mã không sửa được sau khi tạo, chỉ dừng được, nên không đổi giữa lúc kiểm và lúc đặt.
+- **Giữ lượt** trong transaction tạo đơn, sau bước giữ hàng (hủy đơn cũng khóa kho rồi mới tới mã, nên không khóa chéo). Hết lượt thì bỏ cả transaction: không có đơn, giỏ còn nguyên. Đơn hủy → trả lượt đúng một lần.
+- **Chia tiền giảm** cho từng dòng theo tỉ lệ, cộng lại đúng từng cent (`money.split`); lưu `discount_cents` trong `items_snapshot` và event `order.order.*`. Trả hàng dùng lại cách chia này.
+- **Giới hạn:** mỗi khách dùng một mã một lần; phần trăm tối đa 90, mã trừ tiền phải nhỏ hơn đơn tối thiểu, nên không có đơn 0 đồng. Trợ lý mua hàng chưa dùng mã; hạn mức và giỏ đã duyệt tính trên giá chưa giảm.
+- Không có event dùng mã riêng: event đơn hàng đã mang `coupon_id` và số tiền giảm.
 
 ### 4.2 Tạo dữ liệu ngẫu nhiên
 Thí nghiệm `coupon-random-v1` (tracking-and-experiment): đơn vị `user_id`, 50% nhận mã 10% (treatment), 50% không (control); kết quả theo dõi 14 ngày: có mua, GMV.
@@ -37,7 +41,7 @@ Thí nghiệm `coupon-random-v1` (tracking-and-experiment): đơn vị `user_id`
 2. Online: A/B ba nhánh trong simulator — (a) không phát, (b) phát ngẫu nhiên cùng ngân sách, (c) phát theo uplift. Metric chính: doanh thu ròng (GMV − giảm giá) mỗi user; guardrail: tỉ lệ hủy đơn.
 
 ### 4.5 API
-`POST /v1/seller/coupons`, `GET /v1/users/me/coupons`, `POST /v1/seller/campaigns:suggest_targets` (ngân sách → danh sách nhóm + ước tính), `POST /v1/seller/campaigns/{id}:launch` (duyệt).
+`GET|POST /v1/seller/coupons`, `POST /v1/seller/coupons/{id}:end` (scope `seller:promotion:write`), `POST /v1/checkout:preview` (tổng tiền nếu dùng mã, không giữ gì), `coupon_code` trong `POST /v1/checkout`. Còn lại làm cùng chiến dịch: `GET /v1/users/me/coupons`, `POST /v1/seller/campaigns:suggest_targets` (ngân sách → danh sách nhóm + ước tính), `POST /v1/seller/campaigns/{id}:launch` (duyệt).
 
 ## 5. ML/AI (lớp 3)
 Như 4.3–4.4. Log MLflow: learner, Qini, AUUC, chính sách, kết quả A/B. Đặc trưng user lấy từ Feast (tần suất mua, giá trung bình, độ nhạy giá ước từ lịch sử).

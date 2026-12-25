@@ -1,0 +1,25 @@
+{
+  "type": "record",
+  "name": "PayoutFailedPayload",
+  "namespace": "ecom.events.payment",
+  "doc": "payment.payout.failed.v1 — cổng từ chối, số dư giữ nguyên",
+  "fields": [
+    {
+      "name": "payout_id",
+      "type": "string"
+    },
+    {
+      "name": "seller_id",
+      "type": "string"
+    },
+    {
+      "name": "amount_cents",
+      "type": "long"
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "default": "USD"
+    }
+  ]
+}

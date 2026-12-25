@@ -108,6 +108,16 @@ def test_cancelled_says_why(deliver, listing):
     assert "Quá hạn thanh toán" in listing()["items"][0]["body"]
 
 
+def test_us_3_15_buyer_hears_about_each_return_decision(deliver, listing):
+    payload = {"return_id": "ret_1", "order_id": "ord_abc123", "seller_id": "s-1", "kind": "RETURN", "reason": "defective",
+               "refund_cents": 1999, "currency": "USD", "items": [{"variant_id": "v", "product_id": "p", "quantity": 1}]}
+    for name in ("approved", "rejected", "refunded"):
+        deliver(build_envelope(f"order.return.{name}.v1", payload, producer="cart-order", actor=USER, user_id="u1"))
+    items = listing()["items"]
+    assert {i["type"] for i in items} == {"RETURN_APPROVED", "RETURN_REJECTED", "RETURN_REFUNDED"}
+    assert all("$19.99" in i["body"] and i["link"] == "/orders/ord_abc123#returns" for i in items)
+
+
 def test_others_cannot_read_or_mark(client, as_user, deliver, listing):
     deliver(order())
     ntf = listing()["items"][0]["id"]

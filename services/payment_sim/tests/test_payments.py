@@ -5,10 +5,13 @@ import uuid
 from ecom_common.testing import assert_openapi_committed
 from ecom_events import registry
 from ecom_events.outbox import OutboxEvent
-from payment_sim.models import Payment, PaymentCallback
+from payment_sim.models import GatewayRecord, Payment, PaymentCallback
 from payment_sim.providers import sign
+from payment_sim.reconcile import reconcile
 from payment_sim.settings import get_settings
 from sqlalchemy import select
+
+CLEAN = {"unbalanced": [], "gateway_vs_payments": [], "charge_vs_payments": [], "order_vs_payments": [], "gateway_vs_payouts": [], "gateway_balance": []}
 
 
 def events(database):
@@ -110,10 +113,14 @@ def test_late_success_after_cancel_is_refunded(client, create, database, service
     """Cổng thật có thể báo thành công sau khi ta đã hủy → trả tiền, không hồi sinh đơn."""
     p = create().json()
     client.post(f"/v1/payments/by-order/{p['order_id']}:cancel", headers=service)
-    params = {"provider_ref": row(database, p["id"]).provider_ref, "amount_cents": 5000, "status": "SUCCEEDED"}
+    ref = row(database, p["id"]).provider_ref
+    with database.factory() as s, s.begin():
+        s.get(GatewayRecord, ref).status = "SUCCEEDED"
+    params = {"provider_ref": ref, "amount_cents": 5000, "status": "SUCCEEDED"}
     params["signature"] = sign(params, get_settings().sim_signing_secret)
     assert client.post("/v1/providers/simulated/ipn", json=params).json()["outcome"] == "late_refunded"
-    assert row(database, p["id"]).status == "REFUNDED" and events(database) == []
+    assert row(database, p["id"]).status == "REFUNDED" and events(database) == ["payment.refund.succeeded"]
+    assert reconcile() == CLEAN
 
 
 def test_refund_once(client, create, database, service):

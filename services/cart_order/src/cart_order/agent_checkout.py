@@ -70,7 +70,7 @@ def checkout_by_mandate(body: AgentCheckoutRequest, key: str = Depends(idempoten
         return claim.replay()  # khóa, đơn và kết quả được ghi cùng transaction nên có khóa là có kết quả
     # Mã đơn suy từ khóa: gửi lại cùng khóa thì identity nhận ra đúng đơn cũ
     order_id = f"ord_{uuid.uuid5(uuid.NAMESPACE_URL, f'ecom:agent-order:{user_id}:{key}').hex}"
-    wanted, items, total = priced_cart(session, user_id, body.expected_total_cents, catalog)
+    wanted, items, total, _ = priced_cart(session, user_id, body.expected_total_cents, catalog)
     session.execute(insert(MandateHold).values(order_id=order_id, user_id=user_id, status="PENDING").on_conflict_do_nothing())
     session.commit()
     try:

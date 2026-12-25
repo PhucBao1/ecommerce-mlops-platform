@@ -5,10 +5,11 @@ import { notFound } from "next/navigation";
 import { buttonClass, formatCents } from "@ecom/ui";
 
 import { AutoRefresh, OrderActions } from "@/components/order-actions";
+import { Returns } from "@/components/returns";
 import { ReviewForm } from "@/components/review-form";
 import { formatTime, REASON_LABEL, shortId, STATUS_LABEL, statusTone } from "@/lib/orders";
 import { getMyReviews } from "@/lib/reviews";
-import { getOrder } from "@/lib/shop";
+import { getOrder, getReturns } from "@/lib/shop";
 
 export const metadata: Metadata = { title: "Đơn hàng · Ecom Shop" };
 
@@ -18,6 +19,7 @@ const HEADLINE: Partial<Record<string, string>> = {
   PENDING: "Đơn đang được xử lý",
   SHIPPED: "Đơn đang trên đường giao",
   DELIVERED: "Đơn đã giao",
+  COMPLETED: "Đơn đã hoàn thành",
   CANCELLED: "Đơn đã hủy",
   REJECTED: "Đơn không đặt được",
 };
@@ -26,12 +28,14 @@ const REFUND: Partial<Record<string, string>> = { PENDING: "Đang hoàn tiền",
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const order = await getOrder((await params).id);
   if (!order) notFound();
-  const mine = order.status === "DELIVERED" ? await getMyReviews(order.id) : null;
+  const received = order.status === "DELIVERED" || order.status === "COMPLETED";
+  const [mine, returns] = received ? await Promise.all([getMyReviews(order.id), getReturns(order.id)]) : [null, []];
+  const returning = returns.some((r) => ["REQUESTED", "APPROVED", "SENT", "ESCALATED", "REFUNDING"].includes(r.status));
   const waiting = order.status === "AWAITING_PAYMENT" || order.status === "PENDING";
   const reason = order.cancel_reason ?? order.history.at(-1)?.reason;
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
-      {waiting || order.refund_status === "PENDING" ? <AutoRefresh /> : null}
+      {waiting || order.refund_status === "PENDING" || returns.some((r) => r.status === "REFUNDING") ? <AutoRefresh /> : null}
       <nav className="text-sm text-muted"><Link href="/orders" className="hover:underline">Đơn của tôi</Link></nav>
       <h1 className={`mt-2 text-2xl font-semibold ${statusTone(order.status)}`}>{HEADLINE[order.status]}</h1>
       <p className="mt-1 text-sm text-muted">Đơn #{shortId(order.id)}, đặt lúc {formatTime(order.created_at)}</p>
@@ -52,6 +56,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         cancellable={order.cancellable}
         paid={order.status === "CONFIRMED" && order.payment_method === "simulated"}
         retry={order.status === "CANCELLED"}
+        receivable={order.status === "DELIVERED" && !returning}
       />
       <section aria-labelledby="items" className="mt-8">
         <h2 id="items" className="text-lg font-semibold">Sản phẩm</h2>
@@ -69,9 +74,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               ) : null}
             </li>
           ))}
+          {order.discount_cents ? (
+            <li className="flex justify-between py-3"><span>Mã giảm giá</span><span className="text-success">{formatCents(-order.discount_cents)}</span></li>
+          ) : null}
           <li className="flex justify-between py-3 text-base font-semibold"><span>Tổng cộng</span><span>{formatCents(order.total_cents)}</span></li>
         </ul>
       </section>
+      {received ? <Returns order={order} items={returns} /> : null}
       <div className="mt-8 grid gap-8 text-sm sm:grid-cols-2">
         <section aria-labelledby="shipping">
           <h2 id="shipping" className="text-lg font-semibold">Giao tới</h2>

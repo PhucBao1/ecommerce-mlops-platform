@@ -13,6 +13,9 @@ const NAMES: Record<string, string> = {
   ORDER_REJECTED: "Không đặt được đơn hàng",
   ORDER_SHIPPED: "Đơn hàng đang giao",
   ORDER_DELIVERED: "Đơn hàng đã giao",
+  RETURN_APPROVED: "Yêu cầu trả hàng được chấp nhận",
+  RETURN_REJECTED: "Yêu cầu trả hàng bị từ chối",
+  RETURN_REFUNDED: "Đã hoàn tiền trả hàng",
 };
 const CHANNELS = { app: "trên trang", email: "qua email" };
 
