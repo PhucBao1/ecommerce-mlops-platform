@@ -263,3 +263,23 @@ def test_get_verifier_jwks_url_from_issuer(monkeypatch):
         assert v.jwk_client.uri == f"{ISSUER}/protocol/openid-connect/certs"
     finally:
         auth.get_verifier.cache_clear()
+
+
+def test_require_seller(client):
+    """Cần vai trò và gian hàng; agent chỉ vào được endpoint nêu rõ scope."""
+    def principal(**kw):
+        claims = {"sub": "u1", "azp": "seller", "seller_id": "s-1", "realm_access": {"roles": ["seller"]}, **kw}
+        return auth.principal_from_claims(claims)
+
+    own, shared = auth.require_seller(), auth.require_seller("seller:price:write")
+    assert own(principal()).seller_id == "s-1" and shared(principal())
+    agent = principal(azp="agent-seller", scope="seller:price:write")
+    assert shared(agent).is_agent
+    for check, who, code in ((own, agent, "USER_TOKEN_REQUIRED"),
+                             (shared, principal(azp="agent-seller"), "SCOPE_REQUIRED"),
+                             (own, principal(seller_id=None), "SELLER_REQUIRED"),
+                             (own, principal(realm_access={"roles": ["buyer"]}), "SELLER_REQUIRED"),
+                             (own, principal(azp="svc-cart-order"), "SELLER_REQUIRED")):
+        with pytest.raises(auth.AuthError) as error:
+            check(who)
+        assert error.value.code == code

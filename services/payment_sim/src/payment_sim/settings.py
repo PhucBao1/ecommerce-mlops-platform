@@ -29,6 +29,7 @@ class PaymentSettings(BaseSettings):
     sim_duplicate_ipn_rate: float = Field(default=0, ge=0, le=1)
     sim_drop_ipn_rate: float = Field(default=0, ge=0, le=1)
     sim_auto_pay: bool = False
+    sim_payout_fail_rate: float = Field(default=0, ge=0, le=1)
 
 
 @lru_cache(maxsize=1)

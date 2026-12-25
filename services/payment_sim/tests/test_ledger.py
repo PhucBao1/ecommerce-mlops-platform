@@ -13,7 +13,7 @@ from payment_sim.reconcile import reconcile
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 
-CLEAN = {"unbalanced": [], "gateway_vs_payments": [], "charge_vs_payments": [], "order_vs_payments": [], "gateway_balance": []}
+CLEAN = {"unbalanced": [], "gateway_vs_payments": [], "charge_vs_payments": [], "order_vs_payments": [], "gateway_vs_payouts": [], "gateway_balance": []}
 
 
 @pytest.fixture
