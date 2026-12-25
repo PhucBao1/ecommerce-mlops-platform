@@ -21,14 +21,14 @@ export function AutoRefresh() {
   return null;
 }
 
-type Props = { orderId: string; cancellable: boolean; paid: boolean; retry: boolean };
+type Props = { orderId: string; cancellable: boolean; paid: boolean; retry: boolean; receivable?: boolean };
 
-export function OrderActions({ orderId, cancellable, paid, retry }: Props) {
+export function OrderActions({ orderId, cancellable, paid, retry, receivable = false }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cancelKey = useRef<string>(undefined);
+  const requestKey = useRef<string>(undefined);
 
   async function run(url: string, headers: Record<string, string>, done: () => void) {
     setBusy(true);
@@ -39,7 +39,7 @@ export function OrderActions({ orderId, cancellable, paid, retry }: Props) {
     else setError(problemText(result.problem));
   }
 
-  if (!cancellable && !retry) return null;
+  if (!cancellable && !retry && !receivable) return null;
   return (
     <div className="mt-4">
       {retry ? (
@@ -47,13 +47,24 @@ export function OrderActions({ orderId, cancellable, paid, retry }: Props) {
           onClick={() => run("/api/orders/restore", {}, () => { router.push("/checkout"); router.refresh(); })}>
           Thanh toán lại
         </button>
+      ) : receivable ? (
+        <div className="text-sm">
+          <button type="button" disabled={busy} className={buttonClass.primary}
+            onClick={() => {
+              requestKey.current ??= crypto.randomUUID();
+              void run("/api/orders/complete", { "Idempotency-Key": requestKey.current }, () => router.refresh());
+            }}>
+            {busy ? "Đang lưu…" : "Đã nhận được hàng"}
+          </button>
+          <p className="mt-2 text-muted">Bấm khi hàng đã đủ và đúng. Tiền sẽ được chuyển cho người bán. Đơn tự hoàn thành sau 4 ngày.</p>
+        </div>
       ) : asking ? (
         <div role="group" aria-label="Xác nhận hủy đơn" className="flex flex-wrap items-center gap-3 text-sm">
           <span>{paid ? "Hủy đơn này và hoàn lại tiền?" : "Hủy đơn này?"}</span>
           <button type="button" disabled={busy} className={buttonClass.primary}
             onClick={() => {
-              cancelKey.current ??= crypto.randomUUID();
-              void run("/api/orders/cancel", { "Idempotency-Key": cancelKey.current }, () => { setAsking(false); router.refresh(); });
+              requestKey.current ??= crypto.randomUUID();
+              void run("/api/orders/cancel", { "Idempotency-Key": requestKey.current }, () => { setAsking(false); router.refresh(); });
             }}>
             {busy ? "Đang hủy…" : "Hủy đơn"}
           </button>

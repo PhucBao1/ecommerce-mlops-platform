@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from ecom_common.auth import AuthError, Principal, current_principal, require_role, require_scope, require_service
+from ecom_common.auth import AuthError, Principal, current_principal, require_role, require_scope, require_service, require_user_actor
 from ecom_common.delegation import require_delegation
 from ecom_common.idempotency import claim_key, idempotency_key, save_response
 from ecom_common.pagination import decode_token, encode_token
@@ -121,6 +121,27 @@ def cancel_order(order_id: str, background: BackgroundTasks, key: str = Depends(
             background.add_task(settle_order, order_id)  # lỗi thì job settle-payments làm tiếp
     elif order.status != "CANCELLED":
         raise ProblemError(409, "NOT_CANCELLABLE", "Đơn đã giao cho vận chuyển hoặc đã kết thúc")
+    session.flush()
+    session.refresh(order)
+    out = _detail(order, principal)
+    save_response(session, claim, 200, out.model_dump(mode="json"))
+    session.commit()
+    return out
+
+
+@router.post("/orders/{order_id}:complete", response_model=OrderDetail)
+def complete_order(order_id: str, key: str = Depends(idempotency_key), principal: Principal = Depends(require_user_actor),
+                   session: Session = Depends(db.session)):
+    """Khách bấm "Đã nhận được hàng" (US-3.13 AC1): tiền chuyển cho người bán, nên agent không được bấm thay."""
+    _own(session, order_id, principal)
+    claim = claim_key(session, key, scope=f"complete:{principal.user_id}", request={"order_id": order_id})
+    if claim.done:
+        return claim.replay()
+    order = lock_order(session, order_id)
+    if order.status == "DELIVERED":
+        transition(session, order, "COMPLETED", actor_of(principal))
+    elif order.status != "COMPLETED":
+        raise ProblemError(409, "NOT_DELIVERED", "Đơn chưa được giao")
     session.flush()
     session.refresh(order)
     out = _detail(order, principal)

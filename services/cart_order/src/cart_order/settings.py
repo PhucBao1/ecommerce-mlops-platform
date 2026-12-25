@@ -22,6 +22,8 @@ class OrderSettings(BaseSettings):
     # Giả lập vận chuyển: CONFIRMED → SHIPPED → DELIVERED sau từng khoảng này; 0 = tắt
     auto_ship_seconds: int = 0
     auto_deliver_seconds: int = 0
+    # DELIVERED → COMPLETED khi khách không bấm "Đã nhận được hàng"; 0 = tắt
+    auto_complete_seconds: int = 4 * 24 * 3600
 
 
 @lru_cache(maxsize=1)

@@ -69,6 +69,7 @@ class Order(Base):
     cancel_reason: Mapped[str | None]
     actor: Mapped[dict] = mapped_column(JSONB)
     expires_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    delivered_at: Mapped[datetime | None] = mapped_column(Timestamp)
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
     version: Mapped[int] = mapped_column(default=1)

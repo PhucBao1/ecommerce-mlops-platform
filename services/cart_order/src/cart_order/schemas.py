@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 MAX_QUANTITY = 10  # mỗi dòng (C4)
 MAX_LINES = 50
 Availability = Literal["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK"]
-OrderStatus = Literal["PENDING", "REJECTED", "AWAITING_PAYMENT", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"]
+OrderStatus = Literal["PENDING", "REJECTED", "AWAITING_PAYMENT", "CONFIRMED", "SHIPPED", "DELIVERED", "COMPLETED", "CANCELLED"]
 PaymentMethod = Literal["simulated", "cod"]
 VariantId = Annotated[str, StringConstraints(pattern=r"^var_[0-9a-zA-Z_-]{1,36}$")]
 Quantity = Annotated[int, Field(ge=1, le=MAX_QUANTITY, strict=True)]

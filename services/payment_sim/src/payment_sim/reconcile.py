@@ -8,7 +8,7 @@ from sqlalchemy import case, func, or_, select
 
 from payment_sim import ledger
 from payment_sim.db import db
-from payment_sim.models import GatewayRecord, LedgerAccount, LedgerEntry, LedgerTransaction, Payment
+from payment_sim.models import GatewayRecord, LedgerAccount, LedgerEntry, LedgerTransaction, OrderSettlement, Payment
 
 logger = logging.getLogger(__name__)
 MISMATCH = Gauge("ledger_mismatch", "Chênh lệch khi đối soát sổ cái", ["check"])
@@ -47,6 +47,14 @@ def ledger_mismatches(session) -> list[str]:
                                 .where(func.coalesce(charged.c.cents, 0) != expected).limit(100)))
 
 
+def settlement_mismatches(session) -> list[str]:
+    """Mã đơn mà tổng tiền hàng theo event đơn khác số tiền đã thu."""
+    return list(session.scalars(
+        select(Payment.order_id).join(OrderSettlement, OrderSettlement.order_id == Payment.order_id)
+        .where(Payment.status.in_(PAID)).group_by(Payment.id)
+        .having(func.sum(OrderSettlement.gross_cents) != Payment.amount_cents).limit(100)))
+
+
 def reconcile() -> dict[str, list]:
     with db.factory() as session:
         # Một ảnh chụp: đơn đổi trạng thái giữa hai câu truy vấn không bị báo lệch oan
@@ -58,6 +66,7 @@ def reconcile() -> dict[str, list]:
             "unbalanced": unbalanced_transactions(session),
             "gateway_vs_payments": payment_mismatches(session),
             "charge_vs_payments": ledger_mismatches(session),
+            "order_vs_payments": settlement_mismatches(session),
             "gateway_balance": [] if balances["gateway"] == in_payments else [balances["gateway"] - in_payments],
         }
     for kind, value in balances.items():

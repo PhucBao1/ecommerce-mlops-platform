@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from payment_sim import ledger
 from payment_sim.models import Payment, Refund
 from payment_sim.providers import PROVIDERS
+from payment_sim.settlements import refund_entries
 
 logger = logging.getLogger(__name__)
 SYSTEM = Actor(type="system", id="payment-sim")
@@ -87,8 +88,12 @@ def refund(session: Session, payment: Payment, amount_cents: int | None = None, 
 
 
 def _pay_back(session: Session, payment: Payment, amount: int, return_id: str | None, seller_id: str | None) -> bool:
-    if not PROVIDERS[payment.provider].refund(session, payment, amount):
+    savepoint = session.begin_nested()
+    entries = refund_entries(session, payment, amount, seller_id)
+    if entries is None or not PROVIDERS[payment.provider].refund(session, payment, amount):
+        savepoint.rollback()
         return False
+    savepoint.commit()
     row = Refund(id=f"rfd_{uuid.uuid4().hex}", payment_id=payment.id, return_id=return_id, seller_id=seller_id,
                  amount_cents=amount)
     session.add(row)
@@ -99,7 +104,7 @@ def _pay_back(session: Session, payment: Payment, amount: int, return_id: str | 
         payment.updated_at = func.now()
         payment.version += 1
     session.flush()
-    ledger.record_refund(session, payment, row.id, amount)
+    ledger.post(session, "refund", row.id, entries)
     add_event(session, build_envelope("payment.refund.succeeded.v1", {
         "refund_id": row.id, "payment_id": payment.id, "order_id": payment.order_id, "return_id": return_id,
         "seller_id": seller_id, "amount_cents": amount, "currency": payment.currency,

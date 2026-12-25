@@ -143,6 +143,7 @@ services:
       SIM_DUPLICATE_IPN_RATE: ${SIM_DUPLICATE_IPN_RATE:-0}
       SIM_DROP_IPN_RATE: ${SIM_DROP_IPN_RATE:-0}
       SIM_AUTO_PAY: ${SIM_AUTO_PAY:-false}
+      PLATFORM_FEE_BPS: ${PLATFORM_FEE_BPS:-500}
       OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
       OIDC_AUDIENCE: payment-sim
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
@@ -205,6 +206,8 @@ services:
       # Giả lập vận chuyển (giây); 0 = chỉ chuyển trạng thái bằng API của ops
       AUTO_SHIP_SECONDS: ${AUTO_SHIP_SECONDS:-120}
       AUTO_DELIVER_SECONDS: ${AUTO_DELIVER_SECONDS:-120}
+      # Khách không bấm "Đã nhận được hàng" thì đơn tự hoàn thành sau 4 ngày
+      AUTO_COMPLETE_SECONDS: ${AUTO_COMPLETE_SECONDS:-345600}
       OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
       OIDC_AUDIENCE: cart-order
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317

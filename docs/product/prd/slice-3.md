@@ -111,7 +111,7 @@ Các trang seller-center mục 3; `AgentPanel` + `ApprovalCard` dùng chung; bi�
 | Câu hỏi | Ai trả lời | Hạn |
 |---|---|---|
 | Dạng hàm phản ứng tổng hợp cho simulator | Chủ dự án | Trước US-3.11 |
-| Mức phí sàn cho demo (đề xuất 5%) | Chủ dự án | Trước US-3.13 |
+| Mức phí sàn cho demo | Chủ dự án | Đã chốt 5% (25/12/2026) |
 | Có dùng taxonomy Shopify làm khung? | Research khi làm US-3.1 | Đầu lát 3 |
 
 ## Không làm

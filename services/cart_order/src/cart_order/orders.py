@@ -20,9 +20,10 @@ TRANSITIONS = {
     "AWAITING_PAYMENT": {"CONFIRMED", "CANCELLED"},
     "CONFIRMED": {"SHIPPED", "CANCELLED"},
     "SHIPPED": {"DELIVERED"},
+    "DELIVERED": {"COMPLETED"},
 }
 EVENTS = {"PENDING": "placed", "CONFIRMED": "confirmed", "CANCELLED": "cancelled", "REJECTED": "rejected",
-          "SHIPPED": "shipped", "DELIVERED": "delivered"}
+          "SHIPPED": "shipped", "DELIVERED": "delivered", "COMPLETED": "completed"}
 
 
 def actor_of(principal: Principal) -> Actor:
@@ -56,6 +57,8 @@ def transition(session: Session, order: Order, to: str, actor: Actor, reason: st
     order.status = to
     order.version += 1
     order.updated_at = datetime.now(timezone.utc)
+    if to == "DELIVERED":
+        order.delivered_at = order.updated_at
     if to not in OPEN:
         order.expires_at = None
         order.payment_url = None

@@ -6,6 +6,7 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   CONFIRMED: "Đã xác nhận",
   SHIPPED: "Đang giao",
   DELIVERED: "Đã giao",
+  COMPLETED: "Hoàn thành",
   CANCELLED: "Đã hủy",
   REJECTED: "Không đặt được",
 };

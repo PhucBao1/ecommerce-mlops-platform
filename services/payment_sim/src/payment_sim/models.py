@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from ecom_events.consumer import ProcessedEvent  # noqa: F401  (cùng metadata)
 from ecom_events.outbox import Base
-from sqlalchemy import ForeignKey, Text, func
+from sqlalchemy import DateTime, ForeignKey, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -92,3 +92,20 @@ class LedgerEntry(Base):
     transaction_id: Mapped[int] = mapped_column(ForeignKey("ledger_transactions.id"))
     account_id: Mapped[int] = mapped_column(ForeignKey("ledger_accounts.id"))
     amount_cents: Mapped[int]
+
+
+class OrderSettlement(Base):
+    """Phần tiền của một người bán trong một đơn. `CANCELLED`: đơn hủy, không bao giờ nhả tiền."""
+
+    __tablename__ = "order_settlements"
+
+    order_id: Mapped[str] = mapped_column(primary_key=True)
+    seller_id: Mapped[str] = mapped_column(primary_key=True)
+    gross_cents: Mapped[int]
+    refunded_cents: Mapped[int] = mapped_column(default=0)
+    fee_cents: Mapped[int] = mapped_column(default=0)
+    fee_bps: Mapped[int]
+    status: Mapped[str] = mapped_column(default="HELD")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

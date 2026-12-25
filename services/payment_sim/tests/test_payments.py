@@ -11,7 +11,7 @@ from payment_sim.reconcile import reconcile
 from payment_sim.settings import get_settings
 from sqlalchemy import select
 
-CLEAN = {"unbalanced": [], "gateway_vs_payments": [], "charge_vs_payments": [], "gateway_balance": []}
+CLEAN = {"unbalanced": [], "gateway_vs_payments": [], "charge_vs_payments": [], "order_vs_payments": [], "gateway_balance": []}
 
 
 def events(database):
