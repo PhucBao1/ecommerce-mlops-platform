@@ -52,6 +52,7 @@ Tìm cụm `kiểm khi làm` và `chưa research` trong `docs/design/` — đó 
 make up PROFILES="commerce frontend"     # compose theo profile (compose-and-gateway)
 make test PKG=agent-api                # test một member uv (all = tất cả); mỗi member một môi trường
 make eval-gate ENV_FILE=data/dev/local.env   # cổng trợ lý lớp 1; stack riêng: make eval-build, eval-up LLM=bad, xong thì eval-down
+make forecast-backtest                  # bảng nhu cầu ngày + backtest (vài giờ CPU); make forecast: dự báo 14 ngày
 make e2e-agent ENV_FILE=data/dev/local.env   # E2E trợ lý với model giả
 uv run python scripts/check_docs.py --require-slices 0,1,2,3,4,5
 cd frontend && pnpm dev
