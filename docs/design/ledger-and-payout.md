@@ -21,8 +21,8 @@ Sau lát 1, hệ thống biết đơn đã trả tiền hay chưa, nhưng không
 |---|---|---|
 | `ledger_accounts` | `id`, `kind`, `owner_id` | UNIQUE (`kind`, `owner_id`) |
 | `ledger_transactions` | `id`, `kind`, `reference`, `created_at` | UNIQUE (`kind`, `reference`): cùng một việc chỉ ghi một lần |
-| `ledger_entries` | `transaction_id`, `account_id`, `amount_cents` (dương = ghi nợ, âm = ghi có) | Tổng theo `transaction_id` bằng 0, kiểm bằng constraint trigger lúc commit; cấm `UPDATE`/`DELETE` |
-| `refunds` | `id`, `payment_id`, `return_id` NULL, `amount_cents`, `status` | Tổng hoàn ≤ số đã trả |
+| `ledger_entries` | `transaction_id`, `account_id`, `amount_cents` (dương = ghi nợ, âm = ghi có) | Tổng theo `transaction_id` bằng 0, kiểm bằng constraint trigger lúc commit. Cả ba bảng sổ cái cấm `UPDATE`/`DELETE` bằng trigger |
+| `refunds` | `id`, `payment_id`, `return_id` NULL, `seller_id` NULL, `amount_cents`, `status` | `return_id` UNIQUE. Tổng hoàn ≤ số đã trả, kiểm bằng CHECK trên `payments.refunded_cents` |
 | `payouts` | `id`, `seller_id`, `amount_cents`, `status{REQUESTED\|SUCCEEDED\|FAILED}` | |
 | `order_settlements` | `order_id`, `seller_id`, `gross_cents`, `fee_cents`, `refunded_cents`, `status{HELD\|RELEASED}` | Dựng từ event đơn hàng |
 
@@ -59,21 +59,21 @@ Thêm `DELIVERED → COMPLETED`: người mua bấm, hoặc job sau `AUTO_COMPLE
 ### 4.5 Event
 `order.order.completed.v1` (cart-order), `payment.refund.succeeded.v1`, `payment.payout.succeeded.v1` / `.failed.v1` (payment-sim). Tất cả qua outbox.
 
-### 4.6 Đối soát hằng ngày
+### 4.6 Đối soát mỗi giờ
 1. Tổng mọi bút toán bằng 0.
-2. Số dư `gateway` = tổng đã thu − đã hoàn − đã trả, tính từ sổ riêng của cổng.
+2. Số dư `gateway` = tổng đã thu − đã hoàn − đã trả; từng payment khớp với sổ riêng của cổng (`simulated_gateway` giữ số tiền của nó). Cổng đã thu mà service chưa biết (mất IPN) thì chờ 30 phút mới báo.
 3. Từng đơn: số tiền đã thu khớp `orders.total_cents`.
 
 Lệch thì cảnh báo và liệt kê đơn, **không** tự sửa.
 
 ### 4.7 Đơn cũ
-Đơn tạo trước lát 3 không có bút toán. Script chạy một lần tạo bút toán từ payment đã thành công, `reference` theo mã payment nên chạy lại không ghi đôi.
+Đơn tạo trước lát 3 không có bút toán. `python -m payment_sim.backfill_ledger` tạo bút toán từ payment đã thành công, `reference` theo mã payment nên chạy lại không ghi đôi. `payment-migrate` tự chạy lệnh này sau khi di trú.
 
 ## 5. ML/AI (lớp 3)
 Không. Số dư âm và tỉ lệ hoàn theo người bán là đặc trưng cho fraud ở lát 4.
 
 ## 6. Vận hành (lớp 4)
-- Metric: số dư theo loại tài khoản, số lệch đối soát, số người bán âm, payout lỗi. Runbook viết khi cài đặt.
+- Metric: số dư theo loại tài khoản, số lệch đối soát, số người bán âm, payout lỗi. Cảnh báo `LedgerMismatch`, `LedgerReconcileStale`; runbook RB-12.
 - Test bắt buộc: event trùng không ghi đôi; hai lệnh rút cùng lúc không rút quá số dư; chuỗi việc ngẫu nhiên (trả, hoàn, hoàn thành, rút) luôn có tổng bằng 0.
 
 ## 7. Bảo mật và quyền riêng tư

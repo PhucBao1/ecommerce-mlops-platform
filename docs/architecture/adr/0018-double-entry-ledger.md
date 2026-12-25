@@ -1,6 +1,6 @@
 # ADR-0018: Sổ cái bút toán kép đặt trong `payment-sim`
 
-Trạng thái: **Proposed** · Ngày đề xuất: 24/12/2026 · Phiên bản: 1 · Người quyết định: chủ dự án (chưa duyệt)
+Trạng thái: **Accepted** · Ngày chấp nhận: 25/12/2026 · Phiên bản: 1 · Người quyết định: chủ dự án
 Liên quan: [ledger-and-payout](../../design/ledger-and-payout.md), [ADR-0008](0008-postgres-single-instance-db-per-service.md), [ADR-0009](0009-checkout-saga-orchestration-outbox.md), [ADR-0013](0013-money-in-usd.md)
 
 ## Bối cảnh

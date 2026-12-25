@@ -129,7 +129,8 @@ services:
     image: ${ECR_REGISTRY:-ecommerce-local}/payment-sim:latest
     container_name: payment-migrate
     profiles: [commerce]
-    command: ["alembic", "upgrade", "head"]
+    # Bút toán cho thanh toán có từ trước lát 3; chạy lại không ghi đôi
+    command: ["sh", "-c", "alembic upgrade head && python -m payment_sim.backfill_ledger"]
     environment: &payment-env
       <<: *kafka-env
       PAYMENT_DATABASE_URL: postgresql+psycopg://payment:${PAYMENT_DB_PASSWORD:-}@postgres-app:5432/payment_db
@@ -172,7 +173,9 @@ services:
     container_name: payment-worker
     profiles: [commerce]
     command: ["python", "-m", "payment_sim.worker"]
-    environment: *payment-env
+    environment:
+      <<: *payment-env
+      WORKER_METRICS_PORT: "9000"
     depends_on:
       payment-migrate:
         condition: service_completed_successfully
