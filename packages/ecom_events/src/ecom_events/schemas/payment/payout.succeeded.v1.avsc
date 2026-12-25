@@ -1,0 +1,25 @@
+{
+  "type": "record",
+  "name": "PayoutSucceededPayload",
+  "namespace": "ecom.events.payment",
+  "doc": "payment.payout.succeeded.v1 — đã trả tiền cho người bán",
+  "fields": [
+    {
+      "name": "payout_id",
+      "type": "string"
+    },
+    {
+      "name": "seller_id",
+      "type": "string"
+    },
+    {
+      "name": "amount_cents",
+      "type": "long"
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "default": "USD"
+    }
+  ]
+}

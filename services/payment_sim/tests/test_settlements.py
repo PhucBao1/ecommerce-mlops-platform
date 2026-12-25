@@ -1,12 +1,7 @@
 """Nhả tiền cho người bán, phí sàn, hoàn tiền trước và sau khi đơn hoàn thành (US-3.13 AC1, US-3.15 AC3)."""
 
 import random
-import uuid
-from types import SimpleNamespace
 
-import pytest
-from ecom_events.consumer import HANDLERS, EventProcessor
-from ecom_events.envelope import Actor, build_envelope
 from payment_sim import ledger
 from payment_sim.models import OrderSettlement
 from payment_sim.reconcile import reconcile
@@ -14,43 +9,6 @@ from payment_sim.settlements import release_due
 from sqlalchemy import select
 
 ORDER = "ord_00000001"
-
-
-@pytest.fixture
-def emit(database, client):
-    """Đưa event của cart-order qua đúng consumer idempotent."""
-
-    def _emit(name, sellers, order=ORDER, envelope=None):
-        items = [{"variant_id": f"v{i}", "product_id": f"p{i}", "category_id": None, "seller_id": s, "quantity": 1,
-                  "unit_price_cents": cents} for i, (s, cents) in enumerate(sellers)]
-        envelope = envelope or build_envelope(f"order.order.{name}.v1", {
-            "order_id": order, "status": name.upper(), "total_cents": sum(c for _, c in sellers), "currency": "USD",
-            "payment_method": "simulated", "reason": None, "items": items},
-            producer="cart-order", actor=Actor(type="system", id="cart-order"), user_id="u1")
-        topic = f"order.order.{name}.v1"
-        [handler] = [h for h in HANDLERS if h.topic == topic]
-        dlq = SimpleNamespace(produce=lambda *a, **k: pytest.fail(f"vào DLQ: {k}"), flush=lambda *_: 0)
-        EventProcessor(handler, SimpleNamespace(decode=lambda *_: envelope), dlq, session_factory=database.factory,
-                       backoff=()).process(topic, None, b"")
-        return envelope
-
-    return _emit
-
-
-@pytest.fixture
-def pay(client, create):
-    def _pay(amount, order=ORDER):
-        payment = create(order, amount).json()
-        client.post(f"/pay/{payment['id']}", data={"result": "success"})
-        return payment
-
-    return _pay
-
-
-@pytest.fixture
-def refund(client, service):
-    return lambda payment, **body: client.post(f"/v1/payments/{payment['id']}:refund", json=body,
-                                               headers={**service, "Idempotency-Key": str(uuid.uuid4())})
 
 
 def money(database, seller="a"):

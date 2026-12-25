@@ -143,6 +143,7 @@ services:
       SIM_DUPLICATE_IPN_RATE: ${SIM_DUPLICATE_IPN_RATE:-0}
       SIM_DROP_IPN_RATE: ${SIM_DROP_IPN_RATE:-0}
       SIM_AUTO_PAY: ${SIM_AUTO_PAY:-false}
+      SIM_PAYOUT_FAIL_RATE: ${SIM_PAYOUT_FAIL_RATE:-0}
       PLATFORM_FEE_BPS: ${PLATFORM_FEE_BPS:-500}
       OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
       OIDC_AUDIENCE: payment-sim

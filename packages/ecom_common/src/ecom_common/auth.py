@@ -194,6 +194,25 @@ def require_scope(*scopes: str):
     return dependency
 
 
+def require_seller(agent_scope: str | None = None):
+    """Người bán có gian hàng: `seller_id` lấy từ token, không bao giờ từ request.
+
+    Token agent làm thay người bán chỉ qua được khi endpoint nêu `agent_scope` và token có đúng scope đó.
+    """
+
+    def dependency(principal: Principal = Depends(current_principal)) -> Principal:
+        if "seller" not in principal.roles or not principal.seller_id or principal.actor.type == "service":
+            raise AuthError(403, "SELLER_REQUIRED", "Cần tài khoản người bán có gian hàng")
+        if principal.is_agent:
+            if agent_scope is None:
+                raise AuthError(403, "USER_TOKEN_REQUIRED", "Việc này người bán phải tự làm")
+            if agent_scope not in principal.scopes:
+                raise AuthError(403, "SCOPE_REQUIRED", f"Token agent thiếu scope: {agent_scope}")
+        return principal
+
+    return dependency
+
+
 def require_user_actor(principal: Principal = Depends(current_principal)) -> Principal:
     """Chỉ user tự gọi (không phải token agent/service) — endpoint đọc/sửa dữ liệu cá nhân,
     duyệt hành động của agent (threat A3)."""

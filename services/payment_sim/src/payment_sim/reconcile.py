@@ -8,7 +8,7 @@ from sqlalchemy import case, func, or_, select
 
 from payment_sim import ledger
 from payment_sim.db import db
-from payment_sim.models import GatewayRecord, LedgerAccount, LedgerEntry, LedgerTransaction, OrderSettlement, Payment
+from payment_sim.models import GatewayRecord, LedgerAccount, LedgerEntry, LedgerTransaction, OrderSettlement, Payment, Payout
 
 logger = logging.getLogger(__name__)
 MISMATCH = Gauge("ledger_mismatch", "Chênh lệch khi đối soát sổ cái", ["check"])
@@ -55,6 +55,14 @@ def settlement_mismatches(session) -> list[str]:
         .having(func.sum(OrderSettlement.gross_cents) != Payment.amount_cents).limit(100)))
 
 
+def payout_mismatches(session) -> list[str]:
+    """Khoản rút mà cổng ghi số khác, hoặc không ghi."""
+    return list(session.scalars(
+        select(Payout.id).join(GatewayRecord, GatewayRecord.provider_ref == Payout.id, isouter=True)
+        .where(func.coalesce(GatewayRecord.amount_cents, 0) != case((Payout.status == "SUCCEEDED", Payout.amount_cents), else_=0))
+        .limit(100)))
+
+
 def reconcile() -> dict[str, list]:
     with db.factory() as session:
         # Một ảnh chụp: đơn đổi trạng thái giữa hai câu truy vấn không bị báo lệch oan
@@ -62,12 +70,15 @@ def reconcile() -> dict[str, list]:
         balances = {kind: ledger.balance(session, kind) for kind in KINDS}
         in_payments = int(session.scalar(select(func.coalesce(func.sum(Payment.amount_cents - Payment.refunded_cents), 0))
                                          .where(Payment.status.in_(PAID))))
+        paid_out = int(session.scalar(select(func.coalesce(func.sum(Payout.amount_cents), 0)).where(Payout.status == "SUCCEEDED")))
+        left = in_payments - paid_out
         found = {
             "unbalanced": unbalanced_transactions(session),
             "gateway_vs_payments": payment_mismatches(session),
             "charge_vs_payments": ledger_mismatches(session),
             "order_vs_payments": settlement_mismatches(session),
-            "gateway_balance": [] if balances["gateway"] == in_payments else [balances["gateway"] - in_payments],
+            "gateway_vs_payouts": payout_mismatches(session),
+            "gateway_balance": [] if balances["gateway"] == left else [balances["gateway"] - left],
         }
     for kind, value in balances.items():
         BALANCE.labels(kind).set(value)
