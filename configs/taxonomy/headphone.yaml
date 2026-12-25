@@ -33,8 +33,8 @@ attributes:
     aliases: [Headphones Jack, Connector Type]
     hint: Plug of the audio cable. Not the charging port.
     values:
-      3.5 mm Jack: {vi: Jack 3,5 mm, match: [3.5 mm, 3.5mm, 3 5mm, 3.5 millimeters, "3.5"]}
-      2.5 mm Jack: {vi: Jack 2,5 mm, match: [2.5 mm, 2.5mm]}
+      3.5 mm Jack: {vi: "Jack 3,5 mm", match: [3.5 mm, 3.5mm, 3 5mm, 3.5 millimeters, "3.5"]}
+      2.5 mm Jack: {vi: "Jack 2,5 mm", match: [2.5 mm, 2.5mm]}
       USB: {vi: USB-A, match: [usb, usb type a, usb-a]}
       USB Type C: {vi: USB-C, match: [usb type c, usb type-c, type c, type-c, usb-c, usb c]}
       Lightning: {vi: Lightning, match: [lightning]}

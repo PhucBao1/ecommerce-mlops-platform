@@ -13,6 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import httpx
+import yaml
 
 from enrichment.settings import get_settings
 from enrichment.taxonomy import Attribute
@@ -141,9 +142,17 @@ def extract(attributes: list[Attribute], text: str, *, http: httpx.Client | None
     return result
 
 
+def _without_labels(node):
+    if isinstance(node, dict):
+        return {str(k): _without_labels(v) for k, v in node.items() if k not in ("vi", "name_vi")}
+    return node
+
+
+@lru_cache(maxsize=1)
 def fingerprint() -> str:
-    """Đổi prompt, khung hoặc alias thì số đo cũ hết hiệu lực."""
+    """Đổi prompt, khung hoặc alias thì số đo cũ hết hiệu lực. Nhãn tiếng Việt chỉ để hiển thị nên không tính."""
     s = get_settings()
     parts = [EXTRACT_PROMPT, s.llm_model]
-    parts += [p.read_text(encoding="utf-8") for p in sorted(Path(s.taxonomy_dir).glob("*.yaml"))]
+    parts += [json.dumps(_without_labels(yaml.safe_load(p.read_text(encoding="utf-8"))))
+              for p in sorted(Path(s.taxonomy_dir).glob("*.yaml"))]
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()[:16]

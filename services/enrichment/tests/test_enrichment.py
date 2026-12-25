@@ -306,6 +306,8 @@ def test_units_compare_by_amount():
 def test_every_value_has_vietnamese_and_survives_normalize():
     for branch in load_taxonomy().values():
         for a in branch.attributes.values():
+            for spec in [*a.values.values(), *a.units.values()]:
+                assert set(spec) <= {"vi", "match", "factor"}, (branch.id, a.id, spec)  # dấu phẩy trong nhãn phải để trong nháy
             values = list(a.values) if a.type == "enum" else [f"{0.9 * a.range[1] / u['factor']:.0f} {n}".strip() for n, u in a.units.items()]
             for value in values:
                 assert a.normalize(value) == value, (branch.id, a.id, value)
