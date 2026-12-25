@@ -47,6 +47,7 @@ scrape_configs:
           - tracking-ingest:8000
           - experiment:8000
           - cart-order-worker:9000
+          - payment-worker:9000
           - notification:8000
           - notification-worker:9000
 

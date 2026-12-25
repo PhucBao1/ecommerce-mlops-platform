@@ -136,3 +136,25 @@ groups:
         annotations:
           summary: "Email thông báo gửi không được sau 3 lần"
           description: "Xem log email_failed của notification-worker; kiểm tra SMTP và identity."
+
+  - name: ledger
+    interval: 60s
+    rules:
+
+      # US-3.12 AC4: lệch thì báo ngay, không tự sửa
+      - alert: LedgerMismatch
+        expr: max by (check) (ledger_mismatch) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Sổ cái lệch: {{ $labels.check }}"
+          description: "{{ $value }} dòng lệch. Mã đơn nằm trong log ledger_mismatch của payment-worker. Runbook RB-12."
+
+      - alert: LedgerReconcileStale
+        expr: time() - ledger_reconcile_timestamp_seconds > 10800 or absent(ledger_reconcile_timestamp_seconds)
+        for: 90m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Đối soát sổ cái không chạy hơn 3 giờ"
+          description: "Xem log payment-worker. Runbook RB-12."

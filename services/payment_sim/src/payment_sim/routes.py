@@ -36,12 +36,21 @@ class PaymentCreate(BaseModel):
     return_url: str | None = None
 
 
+class RefundRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    amount_cents: int | None = Field(default=None, gt=0, description="Bỏ trống: hoàn phần còn lại")
+    return_id: str | None = Field(default=None, max_length=40)
+    seller_id: str | None = Field(default=None, max_length=64)
+
+
 class PaymentOut(BaseModel):
     id: str
     order_id: str
     provider: str
     status: Literal["CREATED", "SUCCEEDED", "FAILED", "CANCELLED", "REFUNDED"]
     amount_cents: int
+    refunded_cents: int
     currency: str
     redirect_url: str | None
 
@@ -57,7 +66,7 @@ class IpnResult(BaseModel):
 def to_out(p: Payment) -> PaymentOut:
     redirect = f"{get_settings().public_base_url}/pay/{p.id}" if p.provider == "simulated" and p.status == "CREATED" else None
     return PaymentOut(id=p.id, order_id=p.order_id, provider=p.provider, status=p.status,
-                      amount_cents=p.amount_cents, currency=p.currency, redirect_url=redirect)
+                      amount_cents=p.amount_cents, refunded_cents=p.refunded_cents, currency=p.currency, redirect_url=redirect)
 
 
 def _check_return_url(url: str | None) -> None:
@@ -78,7 +87,7 @@ def create_payment(body: PaymentCreate, background: BackgroundTasks, key: str = 
     payment = lock(session, Payment.order_id == body.order_id)
     if payment is None:
         payment = Payment(id=f"pay_{uuid.uuid4().hex}", order_id=body.order_id, user_id=body.user_id,
-                          provider=body.provider, amount_cents=body.amount_cents, currency="USD",
+                          provider=body.provider, amount_cents=body.amount_cents, refunded_cents=0, currency="USD",
                           status="CREATED", version=1, return_url=body.return_url)
         created = PROVIDERS[body.provider].create(session, payment)
         payment.provider_ref = created.provider_ref
@@ -126,16 +135,17 @@ def cancel_payment(order_id: str, _: Principal = Depends(cart_order), session: S
 
 
 @router.post("/payments/{payment_id}:refund", response_model=PaymentOut)
-def refund_payment(payment_id: str, key: str = Depends(idempotency_key),
+def refund_payment(payment_id: str, body: RefundRequest | None = None, key: str = Depends(idempotency_key),
                    principal: Principal = Depends(cart_order), session: Session = Depends(db.session)):
-    claim = claim_key(session, key, scope=f"refund:{principal.actor.id}", request={"payment_id": payment_id})
+    claim = claim_key(session, key, scope=f"refund:{principal.actor.id}", 
+                      request={"payment_id": payment_id, **(body.model_dump(exclude_none=True) if body else {})})
     if claim.done:
         return claim.replay()
     payment = lock(session, Payment.id == payment_id)
     if payment is None:
         raise not_found("thanh toán")
-    if not refund(session, payment):
-        raise ProblemError(409, "NOT_REFUNDABLE", f"Thanh toán đang ở trạng thái {payment.status}")
+    if not refund(session, payment, **(body.model_dump() if body else {})):
+        raise ProblemError(409, "NOT_REFUNDABLE", f"Thanh toán {payment.status}, còn hoàn được {payment.amount_cents - payment.refunded_cents} cent")
     out = to_out(payment)
     save_response(session, claim, 200, out.model_dump())
     session.commit()

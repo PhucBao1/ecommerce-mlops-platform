@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from ecom_events.consumer import ProcessedEvent  # noqa: F401  (cùng metadata)
 from ecom_events.outbox import Base
-from sqlalchemy import Text, func
+from sqlalchemy import ForeignKey, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -25,6 +25,8 @@ class Payment(Base):
     provider_currency: Mapped[str | None]
     fx_rate: Mapped[Decimal | None]
     status: Mapped[str] = mapped_column(default="CREATED")
+    # Tổng đã hoàn; hoàn hết thì status mới thành REFUNDED
+    refunded_cents: Mapped[int] = mapped_column(default=0)
     provider_ref: Mapped[str | None] = mapped_column(unique=True)
     return_url: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -49,4 +51,44 @@ class GatewayRecord(Base):
 
     provider_ref: Mapped[str] = mapped_column(primary_key=True)
     status: Mapped[str]
+    amount_cents: Mapped[int] = mapped_column(default=0)
+    refunded_cents: Mapped[int] = mapped_column(default=0)
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Refund(Base):
+    __tablename__ = "refunds"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    payment_id: Mapped[str] = mapped_column(ForeignKey("payments.id"))
+    return_id: Mapped[str | None] = mapped_column(unique=True)
+    seller_id: Mapped[str | None]
+    amount_cents: Mapped[int]
+    status: Mapped[str] = mapped_column(default="SUCCEEDED")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class LedgerAccount(Base):
+    __tablename__ = "ledger_accounts"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    kind: Mapped[str]
+    owner_id: Mapped[str] = mapped_column(default="")
+
+
+class LedgerTransaction(Base):
+    __tablename__ = "ledger_transactions"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    kind: Mapped[str]
+    reference: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class LedgerEntry(Base):
+    __tablename__ = "ledger_entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("ledger_transactions.id"))
+    account_id: Mapped[int] = mapped_column(ForeignKey("ledger_accounts.id"))
+    amount_cents: Mapped[int]

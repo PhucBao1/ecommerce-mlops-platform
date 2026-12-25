@@ -251,6 +251,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RefundRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -451,6 +468,10 @@
             "type": "integer",
             "title": "Amount Cents"
           },
+          "refunded_cents": {
+            "type": "integer",
+            "title": "Refunded Cents"
+          },
           "currency": {
             "type": "string",
             "title": "Currency"
@@ -474,10 +495,55 @@
           "provider",
           "status",
           "amount_cents",
+          "refunded_cents",
           "currency",
           "redirect_url"
         ],
         "title": "PaymentOut"
+      },
+      "RefundRequest": {
+        "properties": {
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents",
+            "description": "Bỏ trống: hoàn phần còn lại"
+          },
+          "return_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Id"
+          },
+          "seller_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RefundRequest"
       },
       "ValidationError": {
         "properties": {
