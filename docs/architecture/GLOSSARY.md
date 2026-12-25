@@ -20,6 +20,9 @@
 | Biến thể | variant | Phiên bản mua được của sản phẩm (màu, cỡ); có SKU, giá, tồn kho riêng |
 | Danh mục | category | Nút trong cây danh mục |
 | Thuộc tính | attribute | Đặc tính có cấu trúc (màu, chất liệu…) theo taxonomy |
+| Khung thuộc tính | taxonomy | Thuộc tính và giá trị cho phép của một nhánh hàng (`configs/taxonomy`) |
+| Gợi ý thuộc tính | suggestion | Giá trị máy trích được kèm bằng chứng, chờ người bán quyết định |
+| Bằng chứng | evidence | Đoạn nguyên văn trong nội dung sản phẩm ghi giá trị được gợi ý |
 | Giỏ hàng | cart | Tập biến thể người mua định mua; một user có tối đa một giỏ đang mở |
 | Đơn hàng | order | Yêu cầu mua đã gửi; có vòng đời trạng thái (xem dưới) |
 | Giữ hàng | reservation | Khóa tạm số lượng tồn kho cho một đơn, có hạn (TTL) |

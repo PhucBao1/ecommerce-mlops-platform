@@ -1,0 +1,63 @@
+name_vi: Phụ kiện sạc
+categories:
+  - [Cell Phones & Accessories, Accessories, Chargers & Power Adapters]
+  - [Cell Phones & Accessories, Accessories, Cables & Adapters]
+attributes:
+  connector:
+    key: Connector Type
+    name_vi: Cổng / đầu cắm
+    type: enum
+    multi: true
+    required: true
+    aliases: [Cable Type]
+    hint: Every plug or charging port on the product. Wireless means a Qi or MagSafe charging pad.
+    values:
+      USB Type C: {vi: USB-C, match: [usb type c, usb type-c, usb-c, usb c, type c, type-c]}
+      USB Type A: {vi: USB-A, match: [usb type a, usb-a, usb a, usb]}
+      Lightning: {vi: Lightning, match: [lightning]}
+      Micro USB: {vi: Micro USB, match: [micro usb, micro-usb]}
+      Wireless: {vi: Sạc không dây, match: [wireless, magsafe, qi, magnetic]}
+  ports:
+    key: Total USB Ports
+    name_vi: Số cổng USB
+    type: number
+    required: true
+    aliases: [Number of Ports]
+    hint: Number of USB output ports on one charger.
+    range: [1, 60]
+    units: {"": {vi: cổng, factor: 1, match: [ports, port]}}
+  wattage:
+    key: Wattage
+    name_vi: Công suất
+    type: number
+    required: true
+    aliases: [Output Wattage]
+    hint: Maximum total output power stated in the text. Do not calculate it from volts and amps.
+    range: [1, 400]
+    units: {watts: {vi: W, factor: 1, match: [watts, watt, w]}}
+  battery_capacity:
+    key: Battery Capacity
+    name_vi: Dung lượng pin
+    type: number
+    aliases: []
+    hint: Only for power banks and battery cases.
+    range: [300, 100000]
+    units: {Milliamp Hours: {vi: mAh, factor: 1, match: [mah, milliamp hours, milliampere hour (mah), milliampere hour, milliamp hour]}}
+  mounting:
+    key: Mounting Type
+    name_vi: Kiểu lắp
+    type: enum
+    aliases: []
+    hint: Wall Mount means it plugs into a wall outlet. Tabletop Mount means a pad or stand on a desk.
+    values:
+      Wall Mount: {vi: Cắm tường, match: [wall mount, wall charger, wall chargers, wall]}
+      Tabletop Mount: {vi: Để bàn, match: [tabletop mount, tabletop, desktop, desk]}
+      Vent Mount: {vi: Kẹp cửa gió ô tô, match: [vent mount, vent, air vent]}
+      Dashboard Mount: {vi: Gắn táp-lô, match: [dashboard mount, dashboard]}
+  color:
+    key: Color
+    name_vi: Màu sắc
+    type: enum
+    aliases: [Color Name, Colour]
+    hint: Color of the item being sold, not a list of available colors.
+    values: _colors

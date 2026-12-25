@@ -29,6 +29,7 @@ conflicts = [[
     { package = "cart-order" },
     { package = "review" },
     { package = "notification" },
+    { package = "enrichment" },
     { package = "recommendation" },
     { package = "experiment" },
     { package = "identity" },
@@ -50,6 +51,7 @@ members = [
     "services/cart_order",
     "services/review",
     "services/notification",
+    "services/enrichment",
     "services/recommendation",
     "services/experiment",
     "services/identity",
@@ -75,7 +77,7 @@ explicit = true
 [tool.pytest.ini_options]
 testpaths = ["services", "ml", "pipelines", "packages/ecom_common/tests", "packages/ecom_events/tests"]
 # Code service chưa đóng gói → vẫn tìm qua pythonpath.
-pythonpath = [".", "packages/ecom_common/src", "packages/ecom_events/src", "services/agent/src", "services/nlp/src", "services/catalog/src", "services/search/src", "services/payment_sim/src", "services/cart_order/src", "services/review/src", "services/notification/src", "services/recommendation/src", "services/experiment/src", "services/identity/src", "services/tracking_ingest/src", "tools/simulator/src", "pipelines/spark_jobs/src", "ml/recsys/src", "ml/agent_eval/src"]
+pythonpath = [".", "packages/ecom_common/src", "packages/ecom_events/src", "services/agent/src", "services/nlp/src", "services/catalog/src", "services/search/src", "services/payment_sim/src", "services/cart_order/src", "services/review/src", "services/notification/src", "services/enrichment/src", "services/recommendation/src", "services/experiment/src", "services/identity/src", "services/tracking_ingest/src", "tools/simulator/src", "pipelines/spark_jobs/src", "ml/recsys/src", "ml/agent_eval/src"]
 
 [tool.ruff]
 target-version = "py310"

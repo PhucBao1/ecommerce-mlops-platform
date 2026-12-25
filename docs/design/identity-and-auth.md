@@ -35,7 +35,7 @@ Theo [Keycloak — Configuring and using token exchange](https://www.keycloak.or
 | `storefront`, `seller`, `ops` | confidential (BFF Next.js giữ secret phía server) | Authorization Code + PKCE |
 | `agent-buyer`, `agent-seller`, `agent-data` | confidential, bật Standard token exchange | Đổi token user → token cho agent |
 | `svc-<service>` | confidential, service account | Gọi service-to-service (client credentials) — thêm cùng service tương ứng |
-| `cart-order`, `catalog`, `review`, `recommendation`, `warehouse` | không cấp token | Chỉ làm audience cho scope nghiệp vụ |
+| `cart-order`, `catalog`, `review`, `recommendation`, `enrichment`, `warehouse` | không cấp token | Chỉ làm audience cho scope nghiệp vụ |
 | `dev-cli` | public, password grant | **Chỉ realm dev**: script và test tích hợp lấy token user; realm production không có |
 
 Vai trò realm: `buyer`, `seller`, `ops`, `admin`. `seller_id` là thuộc tính user → mapper đưa vào token.

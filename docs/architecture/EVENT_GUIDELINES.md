@@ -50,7 +50,7 @@
 |---|---|---|---|
 | `identity.user.registered.v1` | identity | notification | 0 |
 | `identity.user.deleted.v1` | identity | mọi service giữ dữ liệu cá nhân (xóa/ẩn danh — DATA_PRIVACY) | 4 |
-| `catalog.product.upserted.v1` | catalog | search (index), recommendation, agent RAG | 1 |
+| `catalog.product.upserted.v1` | catalog | search (index), recommendation, agent RAG, enrichment (lát 3; thêm `seller_id`, `description`) | 1 |
 | `search.query.served.v1` | search | Iceberg (đánh giá search, interleaving) | 1 |
 | `order.order.placed.v1` / `.confirmed.v1` / `.cancelled.v1` / `.rejected.v1` | cart-order | notification, Iceberg, fraud, recommendation (đã mua, hàng thịnh hành) | 1 |
 | `order.order.shipped.v1` / `.delivered.v1` | cart-order | notification, review (mở quyền đánh giá) | 1 |

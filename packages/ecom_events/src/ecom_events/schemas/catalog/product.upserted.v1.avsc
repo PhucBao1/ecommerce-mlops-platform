@@ -20,6 +20,8 @@
     {"name": "rating_avg", "type": "double", "default": 0.0},
     {"name": "rating_count", "type": "int", "default": 0},
     {"name": "status", "type": "string", "doc": "DRAFT | ACTIVE | HIDDEN; khách chỉ thấy ACTIVE"},
-    {"name": "version", "type": "int"}
+    {"name": "version", "type": "int"},
+    {"name": "seller_id", "type": ["null", "string"], "default": null},
+    {"name": "description", "type": "string", "default": ""}
   ]
 }

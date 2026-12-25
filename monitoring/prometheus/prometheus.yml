@@ -50,6 +50,8 @@ scrape_configs:
           - payment-worker:9000
           - notification:8000
           - notification-worker:9000
+          - enrichment:8000
+          - enrichment-worker:9000
 
   # LLM gateway (LiteLLM): request, độ trễ, chi phí theo key/model (design doc llm-gateway 4.4)
   - job_name: "llm-gateway"

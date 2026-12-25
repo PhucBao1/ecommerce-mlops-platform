@@ -1,0 +1,64 @@
+name_vi: Tai nghe
+categories:
+  - [Electronics, "Headphones, Earbuds & Accessories", Headphones & Earbuds]
+  - [Cell Phones & Accessories, Accessories, Single Ear Bluetooth Headsets]
+attributes:
+  form:
+    key: Form Factor
+    name_vi: Kiểu đeo
+    type: enum
+    required: true
+    aliases: [Headphones Form Factor, Ear Placement]
+    hint: How the headphones sit on the ear. Earbuds are In Ear. Over-the-ear is Over Ear, not On Ear.
+    values:
+      In Ear: {vi: Nhét tai, match: [in ear, in-ear, earbud, earbuds, canalphone]}
+      On Ear: {vi: Áp tai, match: [on ear, on-ear, supra-aural]}
+      Over Ear: {vi: Chụp tai, match: [over ear, over-ear, over-the-ear, over the ear, around-ear, around ear, circumaural]}
+      Open Ear: {vi: Mở tai (không bịt), match: [open ear, open-ear, bone conduction]}
+  connection:
+    key: Connectivity Technology
+    name_vi: Kết nối
+    type: enum
+    multi: true
+    required: true
+    aliases: [Connectivity technologies, Wireless Communication Technology, Wireless communication technologies]
+    hint: Wireless covers Bluetooth and RF. Give both values only if the headphones work both ways. A charging cable is not a wired connection.
+    values:
+      Wireless: {vi: Không dây, match: [wireless, bluetooth, rf, radio frequency, infrared]}
+      Wired: {vi: Có dây, match: [wired, auxiliary, 3.5 mm, 3.5mm]}
+  jack:
+    key: Audio Jack
+    name_vi: Đầu cắm
+    type: enum
+    aliases: [Headphones Jack, Connector Type]
+    hint: Plug of the audio cable. Not the charging port.
+    values:
+      3.5 mm Jack: {vi: Jack 3,5 mm, match: [3.5 mm, 3.5mm, 3 5mm, 3.5 millimeters, "3.5"]}
+      2.5 mm Jack: {vi: Jack 2,5 mm, match: [2.5 mm, 2.5mm]}
+      USB: {vi: USB-A, match: [usb, usb type a, usb-a]}
+      USB Type C: {vi: USB-C, match: [usb type c, usb type-c, type c, type-c, usb-c, usb c]}
+      Lightning: {vi: Lightning, match: [lightning]}
+  noise_control:
+    key: Noise Control
+    name_vi: Chống ồn
+    type: enum
+    aliases: []
+    hint: Active Noise Cancellation needs active or ANC in the text. A noise-cancelling microphone does not count.
+    values:
+      Active Noise Cancellation: {vi: Chống ồn chủ động, match: [active noise cancellation, active noise cancelling, active noise canceling, anc]}
+      Sound Isolation: {vi: Cách âm thụ động, match: [sound isolation, noise isolation, noise isolating, noise-isolating, passive noise cancellation]}
+  charging_time:
+    key: Charging Time
+    name_vi: Thời gian sạc
+    type: number
+    aliases: []
+    hint: Time for a full charge. Not listening time, not quick-charge time.
+    range: [0.2, 24]
+    units: {Hours: {vi: giờ, factor: 1, match: [hours, hour, hrs, hr, h]}, Minutes: {vi: phút, factor: 0.0166667, match: [minutes, minute, mins, min]}}
+  color:
+    key: Color
+    name_vi: Màu sắc
+    type: enum
+    aliases: [Color Name, Colour]
+    hint: Color of the item being sold, not a list of available colors.
+    values: _colors

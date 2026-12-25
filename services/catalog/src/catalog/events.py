@@ -38,5 +38,7 @@ def product_upserted(session: Session, product: Product, names: list[str], actor
         "rating_count": product.rating_count,
         "status": product.status,
         "version": product.version,
+        "seller_id": product.seller_id,
+        "description": product.description,
     }
     add_event(session, build_envelope(TOPIC, payload, producer="catalog", actor=actor), key=product.id)

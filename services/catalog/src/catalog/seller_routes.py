@@ -28,6 +28,7 @@ from catalog.settings import get_settings
 
 router = APIRouter(prefix="/v1", tags=["seller"])
 SELLER_EDITED = "seller"  # content_hash của sản phẩm người bán đã sửa: job import không ghi đè
+ENRICHMENT = Actor(type="system", id="svc-enrichment")
 MAX_PRICE_CHANGE = 50  # phần trăm mỗi lần
 read = require_seller("catalog:read")
 write = require_seller("seller:catalog:write")
@@ -133,7 +134,7 @@ class SellerProductList(BaseModel):
 
 
 class ActorOut(BaseModel):
-    type: Literal["user", "agent"]
+    type: Literal["user", "agent", "system"]
 
 
 class ChangeOut(BaseModel):
@@ -244,16 +245,20 @@ def _change(session: Session, product: Product, principal: Principal, action: st
     product.version += 1
     product.revision += 1
     product.updated_at = func.now()
-    _record(session, product, principal, action, {k: before[k] for k in changed}, changed, undo_of)
+    _record(session, product, _actor(principal), action, {k: before[k] for k in changed}, changed, undo_of)
 
 
-def _record(session: Session, product: Product, principal: Principal, action: str, before: dict, after: dict,
+def _actor(principal: Principal) -> Actor:
+    return Actor(**principal.actor.model_dump())
+
+
+def _record(session: Session, product: Product, actor: Actor, action: str, before: dict, after: dict,
             undo_of: int | None = None) -> None:
     session.add(AuditLog(seller_id=product.seller_id, product_id=product.id, action=action, before=before, after=after,
-                         actor=principal.actor.model_dump(), undo_of=undo_of))
+                         actor=actor.model_dump(), undo_of=undo_of))
     session.flush()
     session.refresh(product)
-    product_upserted(session, product, category_names(session, product), Actor(**principal.actor.model_dump()))
+    product_upserted(session, product, category_names(session, product), actor)
 
 
 def _commit(session: Session, product: Product) -> SellerProductDetail:
@@ -312,7 +317,7 @@ def create_product(body: ProductCreate, key: str = Depends(idempotency_key), pri
     session.add(product)
     session.flush()
     session.add(PriceHistory(variant_id=product.default_variant.id, price_cents=body.price_cents))
-    _record(session, product, principal, "create", {}, {"title": product.title, "price_cents": body.price_cents})
+    _record(session, product, _actor(principal), "create", {}, {"title": product.title, "price_cents": body.price_cents})
     save_response(session, claim, 201, _out(product).model_dump(mode="json"))
     return _commit(session, product)
 
@@ -410,6 +415,52 @@ def undo_change(change_id: int, key: str = Depends(idempotency_key), principal: 
     _change(session, product, principal, "undo", change.before, undo_of=change.id)
     save_response(session, claim, 200, _out(product).model_dump(mode="json"))
     return _commit(session, product)
+
+
+class WrittenAttribute(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    value: Value
+    confidence: float | None = Field(default=None, ge=0, le=1)
+
+
+class AttributesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    attributes: list[WrittenAttribute] = Field(min_length=1, max_length=30)
+
+
+class AttributesWritten(BaseModel):
+    written: list[str]
+
+
+@router.post("/internal/products/{product_id}/attributes", response_model=AttributesWritten,
+             dependencies=[Depends(require_service("svc-enrichment"))])
+def write_attributes(product_id: str, body: AttributesIn, session: Session = Depends(db.session)):
+    """Thêm thuộc tính máy trích được (US-3.3). Chỉ thêm khóa chưa có, và bỏ qua sản phẩm người bán đã tự sửa.
+
+    Có trong lịch sử thay đổi nên người bán hoàn tác được. Gọi lặp không ghi đôi vì khóa đã có.
+    """
+    product = session.scalar(select(Product).where(Product.id == product_id).with_for_update())
+    if product is None:
+        raise not_found("sản phẩm")
+    have = {a.key.lower() for a in product.attributes}
+    new = {a.key: a for a in body.attributes if a.key.lower() not in have}
+    if product.content_hash == SELLER_EDITED or not new:
+        return AttributesWritten(written=[])
+    before = _read(product, "attributes")
+    start = max((a.position for a in product.attributes), default=-1) + 1
+    product.attributes.extend(ProductAttribute(key=a.key, value=a.value, confidence=a.confidence, source="enrichment", position=start + i)
+                              for i, a in enumerate(new.values()))
+    product.version += 1
+    product.revision += 1
+    product.updated_at = func.now()
+    session.flush()
+    _record(session, product, ENRICHMENT, "update", {"attributes": before}, {"attributes": _read(product, "attributes")})
+    session.commit()
+    cache.drop([product.id])
+    return AttributesWritten(written=list(new))
 
 
 @router.get("/internal/variants", response_model=VariantOwnerList, dependencies=[Depends(require_service("svc-cart-order"))])

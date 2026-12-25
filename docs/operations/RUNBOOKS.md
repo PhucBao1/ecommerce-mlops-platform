@@ -70,3 +70,10 @@ Cảnh báo: `LedgerMismatch`, `LedgerReconcileStale`. **Không sửa hay xóa b
 3. `charge_vs_payments`: thiếu bút toán thu. Payment có từ trước lát 3 thì chạy `docker exec payment-sim python -m payment_sim.backfill_ledger`. Đơn mới mà thiếu là lỗi code.
 4. `unbalanced` hoặc chỉ `gateway_balance` lệch: có người ghi thẳng vào DB. Tìm giao dịch lạ trong `ledger_transactions` trước khi làm gì khác.
 5. Đối soát không chạy: `docker logs payment-worker | grep periodic_job_error`.
+
+## RB-13 Gợi ý thuộc tính chậm hoặc job dừng
+**Dấu hiệu:** người bán báo không có gợi ý; `enrichment_queue_oldest_seconds` trên 120; job `STOPPED_BUDGET` hoặc `FAILED`.
+1. `docker logs enrichment-worker`. `enrichment_retry` lặp lại là gateway lỗi: xem RB-04, RB-11.
+2. `enrichment_llm_errors_total{reason="budget"}` tăng: khóa `enrichment-jobs` hết ngân sách tháng. Gợi ý của người bán tự chạy lại khi có ngân sách; người bán vẫn điền tay được.
+3. Job `STOPPED_BUDGET`: tạo job mới khi có ngân sách, job làm tiếp phần chưa trích. `FAILED`: cả một lô đều lỗi, sửa nguyên nhân rồi tạo lại.
+4. Ghi nhầm giá trị vào catalog: dừng tự ghi (`auto_write=false`), người bán hoàn tác trong Lịch sử thay đổi. Sửa prompt hoặc khung xong phải chạy lại `make enrichment-eval` trước khi bật lại.

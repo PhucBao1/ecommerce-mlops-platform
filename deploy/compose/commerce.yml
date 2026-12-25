@@ -345,6 +345,71 @@ services:
       - ../../data/dev:/data:ro
     restart: "no"
 
+  # ------------------------------------------------------------ enrichment
+  enrichment-migrate:
+    build:
+      context: ../..
+      dockerfile: services/enrichment/Dockerfile
+    image: ${ECR_REGISTRY:-ecommerce-local}/enrichment:latest
+    container_name: enrichment-migrate
+    profiles: [commerce]
+    command: ["alembic", "upgrade", "head"]
+    environment: &enrichment-env
+      <<: *kafka-env
+      ENRICHMENT_DATABASE_URL: postgresql+psycopg://enrichment:${ENRICHMENT_DB_PASSWORD:-}@postgres-app:5432/enrichment_db
+      CATALOG_URL: http://catalog:8000
+      LLM_GATEWAY_URL: ${ENRICHMENT_LLM_GATEWAY_URL:-http://llm-gateway:4000}
+      LLM_GATEWAY_KEY: ${LITELLM_KEY_ENRICHMENT:-}
+      SVC_CLIENT_SECRET: ${KC_CLIENT_SECRET_SVC_ENRICHMENT:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      OIDC_AUDIENCE: enrichment
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    depends_on:
+      postgres-app:
+        condition: service_healthy
+    restart: "no"
+
+  # Không route qua Traefik: chỉ BFF seller gọi
+  enrichment:
+    image: ${ECR_REGISTRY:-ecommerce-local}/enrichment:latest
+    container_name: enrichment
+    profiles: [commerce]
+    environment: *enrichment-env
+    depends_on:
+      enrichment-migrate:
+        condition: service_completed_successfully
+    healthcheck: *python-health
+    restart: unless-stopped
+
+  enrichment-worker:
+    image: ${ECR_REGISTRY:-ecommerce-local}/enrichment:latest
+    container_name: enrichment-worker
+    profiles: [commerce]
+    command: ["python", "-m", "enrichment.worker"]
+    environment:
+      <<: *enrichment-env
+      WORKER_METRICS_PORT: "9000"
+    depends_on:
+      enrichment-migrate:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # make enrichment-eval: giấu `details` rồi trích lại (US-3.3 AC1)
+  enrichment-eval:
+    image: ${ECR_REGISTRY:-ecommerce-local}/enrichment:latest
+    profiles: [eval-enrichment]
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    entrypoint: ["python", "-m", "enrichment.evaluate", "--meta", "/repo/data/dev/_work/meta", "--exclude", "/repo/data/dev/catalog_subset.parquet", "--out", "/repo/data/dev/enrichment"]
+    working_dir: /repo
+    environment:
+      <<: *enrichment-env
+      PYTHONPATH: /repo/services/enrichment/src
+    volumes:
+      - ../..:/repo
+    restart: "no"
+
   # ------------------------------------------------------------ notification
   notification-migrate:
     build:

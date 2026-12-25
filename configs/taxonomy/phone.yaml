@@ -1,0 +1,81 @@
+name_vi: Điện thoại
+categories:
+  - [Cell Phones & Accessories, Cell Phones]
+attributes:
+  storage:
+    key: Memory Storage Capacity
+    name_vi: Bộ nhớ trong
+    type: number
+    required: true
+    aliases: [Digital Storage Capacity]
+    hint: Internal storage (ROM). Not RAM, not the maximum memory card size.
+    range: [1, 2048]
+    units: {GB: {vi: GB, factor: 1, match: [gb, gigabytes, g]}, TB: {vi: TB, factor: 1024, match: [tb]}}
+  ram:
+    key: RAM
+    name_vi: RAM
+    type: number
+    aliases: [RAM Memory Installed Size, Ram Memory Installed Size]
+    hint: Physical RAM. Not internal storage, not RAM plus virtual or extended RAM.
+    range: [0.25, 24]
+    units: {GB: {vi: GB, factor: 1, match: [gb, gigabytes, g]}, MB: {vi: MB, factor: 0.0009765625, match: [mb]}}
+  screen_size:
+    key: Screen Size
+    name_vi: Kích thước màn hình
+    type: number
+    required: true
+    aliases: [Standing screen display size, Standing Screen Display Size, Display Size]
+    hint: Diagonal of the main display.
+    range: [1, 9]
+    units: {Inches: {vi: inch, factor: 1, match: [inches, inch, in, '"', '”', "''"]}}
+  os:
+    key: Operating System
+    name_vi: Hệ điều hành
+    type: enum
+    required: true
+    aliases: [OS]
+    hint: Operating system that ships with the phone. Do not guess it from the brand.
+    values:
+      Android: {vi: Android, match: [android, miui, one ui, emui, coloros]}
+      iOS: {vi: iOS, match: [ios]}
+      KaiOS: {vi: KaiOS, match: [kaios]}
+  network:
+    key: Cellular Technology
+    name_vi: Mạng di động cao nhất
+    type: enum
+    highest: true
+    aliases: []
+    hint: The newest mobile network generation the phone supports. LTE is 4G.
+    values:
+      2G: {vi: 2G, match: [2g, gsm, edge]}
+      3G: {vi: 3G, match: [3g, umts, hspa, "hspa+", wcdma]}
+      4G: {vi: 4G, match: [4g, lte, volte]}
+      5G: {vi: 5G, match: [5g]}
+  carrier:
+    key: Wireless Carrier
+    name_vi: Nhà mạng
+    type: enum
+    required: true
+    aliases: []
+    hint: Carrier the phone is locked to, or Unlocked when it works with any carrier.
+    values:
+      Unlocked: {vi: Bản quốc tế (không khóa mạng), match: [unlocked, unlocked for all carriers, sim free, sim-free]}
+      T-Mobile: {vi: T-Mobile, match: [t-mobile, tmobile, metropcs, metro by t-mobile]}
+      Verizon: {vi: Verizon, match: [verizon, verizon wireless]}
+      AT&T: {vi: AT&T, match: ["at&t", att]}
+      Tracfone: {vi: Tracfone, match: [tracfone, straight talk, total wireless, simple mobile]}
+  battery_capacity:
+    key: Battery Capacity
+    name_vi: Dung lượng pin
+    type: number
+    aliases: [Battery Power Rating]
+    hint: Battery capacity of the phone itself.
+    range: [300, 25000]
+    units: {Milliamp Hours: {vi: mAh, factor: 1, match: [mah, milliamp hours, milliampere hour (mah), milliampere hour, milliamp hour]}}
+  color:
+    key: Color
+    name_vi: Màu sắc
+    type: enum
+    aliases: [Color Name, Colour]
+    hint: Color of the item being sold, not a list of available colors.
+    values: _colors
