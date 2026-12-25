@@ -4,10 +4,13 @@ Tham số là model Pydantic, vừa để sinh schema `strict` cho LLM vừa đ�
 khai `X | None` **không** có mặc định: chế độ strict của OpenAI bắt mọi trường phải có mặt.
 """
 
+import contextvars
 import json
 import logging
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from itertools import zip_longest
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
@@ -21,8 +24,12 @@ from agent_api.policies import PolicyIndex
 from agent_api.settings import get_settings
 
 logger = logging.getLogger(__name__)
-SEARCH_RESULTS = 8
-RESULT_LIMIT = 8000  # ký tự
+RECOMMENDATIONS = 8
+# Số món mỗi truy vấn, theo số truy vấn. Gộp lại không cắt bớt: cắt thì thứ hạng quyết định món nào có mặt
+SEARCH_PAGE = {1: 8, 2: 5, 3: 4}
+FEATURES, FEATURE_LENGTH = 4, 110  # 12 món vẫn nằm trong RESULT_LIMIT
+RESULT_LIMIT = 10000  # ký tự
+_POOL = ThreadPoolExecutor(max_workers=16, thread_name_prefix="tool")
 ProductId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,40}$")]
 VariantId = Annotated[str, StringConstraints(pattern=r"^var_[0-9a-zA-Z_-]{1,36}$")]
 OrderId = Annotated[str, StringConstraints(pattern=r"^ord_[A-Za-z0-9]{1,36}$")]
@@ -37,10 +44,12 @@ class NoArgs(Args):
 
 
 class SearchArgs(Args):
-    query: str = Field(description="Loại hàng và đặc điểm, bằng từ khóa tiếng Anh, ví dụ 'noise cancelling headphones'. Không đưa giá vào đây.")
+    queries: list[Annotated[str, StringConstraints(min_length=1)]] = Field(
+        min_length=1, max_length=3,
+        description="1-3 cách gọi khác nhau của CÙNG món hàng, từ khóa tiếng Anh, cụ thể nhất trước, ví dụ "
+                    "['countertop blender', 'personal smoothie blender']. Không đưa giá vào đây.")
     min_price_usd: float | None = Field(description="null nếu khách không nêu")
     max_price_usd: float | None = Field(description="null nếu khách không nêu")
-    sort: str | None = Field(description="relevance, price_asc, price_desc hoặc rating; null là relevance")
 
 
 class ProductArgs(Args):
@@ -69,7 +78,7 @@ class VariantArgs(Args):
 
 
 class CheckoutArgs(Args):
-    variant_ids: list[VariantId] = Field(description="Đúng những món khách nhờ mua lần này, phải trùng với cả giỏ")
+    variant_ids: list[VariantId] = Field(description="Đúng những món khách nhờ mua lần này; không thêm món khác đang có trong giỏ")
 
 
 @dataclass
@@ -119,23 +128,43 @@ def usd(cents: int | None) -> str | None:
     return None if cents is None else f"${cents / 100:,.2f}"
 
 
+def _parallel(run: Callable[[Any], Any], items: list) -> list:
+    """Kết quả theo thứ tự `items`; lỗi đầu tiên được ném lại."""
+    if len(items) < 2:
+        return [run(i) for i in items]
+    # copy_context: span của từng lời gọi vẫn nằm trong trace của lượt
+    jobs = [_POOL.submit(contextvars.copy_context().run, run, i) for i in items]
+    return [j.result() for j in jobs]
+
+
 def _card(p: dict) -> dict:
     return {"product_id": p["id"], "variant_id": p["default_variant_id"], "title": clean_external(p["title"], 160),
             "brand": p.get("brand"), "price": usd(p["price_cents"]), "rating": round(p["rating_avg"], 1),
             "rating_count": p["rating_count"], **({"in_stock": p["in_stock"]} if "in_stock" in p else {})}
 
 
+def _key_features(ctx: ToolContext, product_id: str) -> list[str]:
+    """Vài tính năng đầu, để câu hỏi thường gặp không cần thêm một lần gọi model cho get_product."""
+    try:
+        p = ctx.api.call("catalog", "GET", f"/v1/products/{product_id}")
+    except ToolError:
+        return []  # thiếu phần này vẫn trả lời được
+    return [clean_external(f, FEATURE_LENGTH) for f in p["features"][:FEATURES]]
+
+
 def search_products(ctx: ToolContext, a: SearchArgs) -> ToolResult:
-    params: dict[str, Any] = {"q": a.query[:200], "page_size": SEARCH_RESULTS, "in_stock": True}
+    queries = list(dict.fromkeys(a.queries))
+    params: dict[str, Any] = {"page_size": SEARCH_PAGE[len(queries)], "in_stock": True}
     for name, value in (("min_price_cents", a.min_price_usd), ("max_price_cents", a.max_price_usd)):
         if value is not None:
             params[name] = max(0, round(value * 100))
-    if a.sort in ("price_asc", "price_desc", "rating"):
-        params["sort"] = a.sort
-    found = ctx.api.call("search", "GET", "/v1/search", params=params)
-    # Giữ nguyên thứ tự của search, không thêm tiêu chí thương mại nào (US-2.11 AC2)
-    items = [_card(p) for p in found["items"]]
-    return ToolResult({"total": found["total"], "items": items}, {"count": len(items)})
+    pages = _parallel(lambda q: ctx.api.call("search", "GET", "/v1/search", params={**params, "q": q[:200]})["items"], queries)
+    # Lấy xen kẽ theo hạng của từng truy vấn. Giữ nguyên thứ tự của search, không thêm tiêu chí thương mại nào (US-2.11 AC2)
+    ranked = {p["id"]: p for row in zip_longest(*pages) for p in row if p is not None}
+    found = list(ranked.values())
+    features = _parallel(lambda p: _key_features(ctx, p["id"]), found)
+    items = [{**_card(p), "features": f} for p, f in zip(found, features)]
+    return ToolResult({"items": items}, {"count": len(items)})
 
 
 def get_product(ctx: ToolContext, a: ProductArgs) -> ToolResult:
@@ -166,7 +195,7 @@ def get_reviews(ctx: ToolContext, a: ProductArgs) -> ToolResult:
 
 
 def get_recommendations(ctx: ToolContext, a: RecommendArgs) -> ToolResult:
-    body: dict[str, Any] = {"slot": "pdp.similar" if a.similar_to else "home.for_you", "top_k": SEARCH_RESULTS}
+    body: dict[str, Any] = {"slot": "pdp.similar" if a.similar_to else "home.for_you", "top_k": RECOMMENDATIONS}
     if a.similar_to:
         body["product_id"] = a.similar_to
     found = ctx.api.call("recommendation", "POST", "/v1/recommendations", scope="recommendation:read", json=body)
@@ -305,15 +334,10 @@ def preview_checkout(ctx: ToolContext, a: CheckoutArgs) -> tuple[dict, str]:
     mandate, cart = _limits(ctx), _cart(ctx)
     if not cart["items"]:
         raise ToolError("Giỏ đang trống, thêm món khách cần trước.", "CART_EMPTY")
-    in_cart = {i["variant_id"]: i["title"] for i in cart["items"]}
-    if extra := [t[:80] for v, t in in_cart.items() if v not in a.variant_ids]:
-        # Đặt đơn là đặt cả giỏ: không mua kèm thứ khách bỏ vào từ trước mà không nhờ mua
-        raise ToolError("Giỏ còn món ngoài yêu cầu: " + clean_external("; ".join(extra), 300)
-                        + ". Hỏi khách có mua luôn không hay bỏ ra.", "CART_HAS_OTHER_ITEMS")
-    if set(a.variant_ids) - set(in_cart):
+    if set(a.variant_ids) - {i["variant_id"] for i in cart["items"]}:
         raise ToolError("Có món chưa nằm trong giỏ. Gọi view_cart để xem lại.", "NOT_IN_CART")
-    return {"items": [_line(i["title"], i["unit_price_cents"], i["quantity"], product_id=i["product_id"]) for i in cart["items"]],
-            "total_cents": cart["total_cents"]}, mandate["id"]
+    return {"items": [_line(i["title"], i["unit_price_cents"], i["quantity"], product_id=i["product_id"], variant_id=i["variant_id"])
+                      for i in cart["items"]], "total_cents": cart["total_cents"]}, mandate["id"]
 
 
 def checkout(ctx: ToolContext, _: CheckoutArgs, action: Action) -> ToolResult:
@@ -342,9 +366,9 @@ def get_order(ctx: ToolContext, a: OrderArgs) -> ToolResult:
 
 
 TOOLS = {t.name: t for t in (
-    Tool("search_products", "Tìm hàng đang bán, còn hàng. Dùng khi khách cần tìm, so sánh, hoặc hỏi giá một loại hàng.",
+    Tool("search_products", "Tìm hàng đang bán, còn hàng, xếp theo độ phù hợp, kèm giá, điểm và vài tính năng đầu. Mỗi loại hàng gọi một lần, gộp các cách gọi vào queries.",
          SearchArgs, search_products),
-    Tool("get_product", "Chi tiết một sản phẩm: tính năng, thuộc tính, các biến thể và tồn kho.", ProductArgs, get_product),
+    Tool("get_product", "Chi tiết một sản phẩm: đủ tính năng, mô tả, thuộc tính, các biến thể và tồn kho. Dùng khi kết quả tìm chưa có điều khách hỏi.", ProductArgs, get_product),
     Tool("get_reviews", "Điểm và vài đánh giá tiêu biểu (cả khen lẫn chê) của một sản phẩm.", ProductArgs, get_reviews),
     Tool("get_recommendations", "Gợi ý theo sở thích của khách, hoặc hàng tương tự một sản phẩm.", RecommendArgs, get_recommendations),
     Tool("search_policies", "Tra chính sách của sàn: đổi trả, giao hàng, hoàn tiền, thanh toán, bảo hành, dữ liệu cá nhân.",

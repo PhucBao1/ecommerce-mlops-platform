@@ -58,15 +58,7 @@ Cảnh báo: `AgentOrderNotificationSLO` (trên 10 giây), `AgentOrderNotificati
 
 ## RB-11 Trợ lý trả lời chậm hoặc lỗi
 Cảnh báo: `AgentFirstTextSlow`, `AgentTurnErrorRateHigh`, `AgentAPIDown`.
-1. Biết trước: câu tìm sản phẩm có p95 khoảng 6 giây ([số đo](launches/slice-2.md)), nên `AgentFirstTextSlow` kêu khi có nhiều câu loại này. So với số đó trước khi coi là sự cố.
-2. Mở trace của lượt chậm trên Jaeger: chậm ở lời gọi model hay ở tool. Tool bình thường mất 20–40 ms.
-3. `agent_turns_total{outcome="error"}` tăng: `docker logs agent-api | grep turn_failed`, rồi `docker logs llm-gateway`. Hết ngân sách thì theo RB-04.
-4. Vừa đổi prompt: `docker exec agent-api python -m agent_api.prompt_registry rollback`, có hiệu lực trong 30 giây.
-
-
-## RB-11 Trợ lý trả lời chậm hoặc lỗi
-Cảnh báo: `AgentFirstTextSlow`, `AgentTurnErrorRateHigh`, `AgentAPIDown`.
-1. Biết trước: câu tìm sản phẩm có p95 khoảng 6 giây ([số đo](launches/slice-2.md)), nên `AgentFirstTextSlow` kêu khi có nhiều câu loại này. So với số đó trước khi coi là sự cố.
-2. Mở trace của lượt chậm trên Jaeger: chậm ở lời gọi model hay ở tool. Tool bình thường mất 20–40 ms.
+1. Mức bình thường: chữ đầu tiên p50 khoảng 2 giây; câu so sánh khoảng 3–4 giây vì phải mở chi tiết sản phẩm ([số đo](launches/slice-2.md)).
+2. Mở trace của lượt chậm trên Jaeger. Một lời gọi model lâu hơn 2 giây là do nhà cung cấp. Nhiều lời gọi `search_products` liên tiếp là model tìm lại vì kết quả kém: xem câu tìm và kết quả search. Tool bình thường mất dưới 200 ms.
 3. `agent_turns_total{outcome="error"}` tăng: `docker logs agent-api | grep turn_failed`, rồi `docker logs llm-gateway`. Hết ngân sách thì theo RB-04.
 4. Vừa đổi prompt: `docker exec agent-api python -m agent_api.prompt_registry rollback`, có hiệu lực trong 30 giây.

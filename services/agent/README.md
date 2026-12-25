@@ -34,10 +34,10 @@ make test PKG=agent-api      # Postgres thật (Testcontainers), LLM và service
 ```
 
 ## Đổi prompt
-Thêm `prompts/buyer_v4.txt`, chạy eval ([agent-eval](../../docs/design/agent-eval.md)), rồi:
+Thêm `prompts/buyer_v5.txt`, chạy eval ([agent-eval](../../docs/design/agent-eval.md)), rồi:
 
 ```bash
-docker exec agent-api python -m agent_api.prompt_registry set v4
+docker exec agent-api python -m agent_api.prompt_registry set v5
 ```
 
 Quay lại bản trước: `… prompt_registry rollback`. Có hiệu lực sau tối đa 30 giây.

@@ -11,11 +11,11 @@ from conftest import product, review, text_of, types
 from ecom_common.testing import assert_openapi_committed
 from sqlalchemy import select, text
 
-SEARCH = ("search_products", {"query": "headphones", "min_price_usd": None, "max_price_usd": 50, "sort": None})
+SEARCH = ("search_products", {"queries": ["headphones"], "min_price_usd": None, "max_price_usd": 50})
 
 
 def test_us_2_2_ac1_search_then_answer_with_product_cards(customer, llm, shop):
-    llm.steps = [("", [SEARCH]), "Bạn xem [Headphones](/p/prd_1), còn [món bịa](/p/prd_999) nhé."]
+    llm.steps = [("", [SEARCH]), "Bạn xem [Headphones]( /p/prd_1), còn [món bịa](/p/prd_999) nhé."]
     chat = customer()
     cnv = chat.open()
     chunks = chat.say(cnv, "tìm tai nghe dưới 50 đô")

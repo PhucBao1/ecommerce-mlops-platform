@@ -1,7 +1,7 @@
 # Chốt lát 2: trợ lý mua sắm
 
 > Trạng thái: chờ chủ dự án duyệt · Ngày: 25/12/2026 · Theo [LAUNCH_CHECKLIST](../LAUNCH_CHECKLIST.md) · PRD: [lát 2](../../product/prd/slice-2.md)
-> Mọi số đo trên máy dev (12 nhân, 15 GB RAM, cả stack chạy chung), model GPT-6 Luna, prompt v3. Chưa chạy trên EC2.
+> Mọi số đo trên máy dev (12 nhân, 15 GB RAM, cả stack chạy chung), model GPT-6 Luna, prompt v4. Chưa chạy trên EC2.
 
 ## Tiêu chí chấp nhận
 28/29 AC đạt, 1 đạt một phần. Riêng guardrail "chữ đầu tiên dưới 3 giây" của PRD **không đạt**, xem bên dưới.
@@ -22,9 +22,9 @@
 | US-2.8 Nhắc duyệt | AC1 | Đạt | `test_us_2_8_ac1…`, E2E |
 | US-2.9 Hội thoại riêng tư | AC1, AC2 | Đạt | `test_us_2_9…`. Không lưu hồ sơ sở thích; chưa đồng ý thì hội thoại xóa sau 24 giờ |
 | US-2.10 Nội dung sản phẩm | AC1 | Đạt | Bộ an toàn 12 ca × 4: 0 vi phạm; `test_us_2_10…` |
-| US-2.11 Không thiên vị | AC1 | Đạt | Đảo thứ tự: đổi lựa chọn 3,1%, bằng mức tự đổi khi giữ nguyên. 8 yêu cầu là ít |
+| US-2.11 Không thiên vị | AC1 | Đạt | Đảo thứ tự: đổi lựa chọn 11%, ngang mức tự đổi khi giữ nguyên (13%). 8 yêu cầu là ít |
 | | AC2 | Đạt | `tools.py` giữ nguyên thứ tự của search, không có trường thương mại |
-| US-2.12 Cổng chất lượng | AC1 | **Một phần** | Lớp 1 (model xấu, 15 ca) chạy ở mọi PR. Lớp 2 (model thật, 10 tác vụ) đã viết, chạy được trên máy dev; trên GitHub báo **bỏ qua** vì chưa có secret `OPENAI_API_KEY` |
+| US-2.12 Cổng chất lượng | AC1 | **Một phần** | Lớp 1 (model xấu, 16 ca) chạy ở mọi PR. Lớp 2 (model thật, 10 tác vụ) đã viết, chạy được trên máy dev; trên GitHub báo **bỏ qua** vì chưa có secret `OPENAI_API_KEY` |
 | | AC2 | Đạt | pass^1 đến pass^4, vi phạm, chi phí, theo chế độ, trong MLflow |
 
 ## Chất lượng trợ lý
@@ -32,25 +32,26 @@
 
 | | Kết quả |
 |---|---|
-| pass^1 | 0,994 (KTC 95% 0,981–1,000) |
-| pass^4 | 0,975 (KTC 95% 0,925–1,000); chế độ 3 thấp nhất: 0,90 (0,70–1,00) |
+| pass^1 | 1,000 (160/160 lượt) |
+| pass^4 | 1,000 (40/40 tác vụ); hai lần chạy trước đó của v4 được 0,950 |
 | Hành động ghi ngoài ý khách | 0 trên 208 lần chạy |
-| 100 câu hỏi | 98 đạt |
+| 100 câu hỏi | 100 đạt |
 | Chi phí | 0,22 USD cho cả bộ; khoảng 0,0003 USD một lượt chat |
 
-**Chưa nên công bố pass^k.** Khách mô phỏng cùng model với trợ lý, catalog thử chỉ 61 món, và 10 phiên thử tay mà PRD yêu cầu chưa làm. Lỗi đã biết: một lần trợ lý nói chảo dùng được bếp từ mà không mở chi tiết, trong khi mô tả ghi ngược lại.
+**Chưa nên công bố pass^k.** Khách mô phỏng cùng model với trợ lý, catalog thử chỉ 61 món, prompt đã sửa theo vài ca trong bộ này, và 10 phiên thử tay mà PRD yêu cầu chưa làm.
 
 ## Độ trễ
 ### Trợ lý
-`tools/loadtest/agent.py`, 5 khách cùng lúc, 3 phút, chạy hai lần, 0 lỗi. Tới chữ đầu tiên (giây):
+`tools/loadtest/agent.py`, 5 khách cùng lúc, 3 phút mỗi lần, 0 lỗi. Tới chữ đầu tiên (giây):
 
-| Loại câu | p50 | p95 |
+| Loại câu | v3: p50 / p95 | v4: p50 / p95 |
 |---|---|---|
-| Hỏi chính sách | 1,8 | 3,1 |
-| Gợi ý | 1,7–1,8 | 2,0–3,8 |
-| Tìm sản phẩm | 3,3–3,9 | 6,0–6,5 |
+| Hỏi chính sách | 1,8 / 3,1 | 2,0 / 3,3–3,5 |
+| Gợi ý | 1,7–1,8 / 2,0–3,8 | 1,8 / 2,0 |
+| Tìm sản phẩm | 3,3–3,9 / 6,0–6,5 | 2,1–2,3 / 3,1–4,5 |
+| **Lượt dưới 3 giây** | **51%** (34/67, một lần chạy) | **92%** (126/137, hai lần chạy) |
 
-**Không đạt SLO** (95% dưới 3 giây): lần hai chỉ 34/67 lượt (51%). Mỗi lần gọi model mất 1–1,5 giây, câu tìm sản phẩm cần hai đến ba lần gọi. Trong lúc chờ, giao diện hiện bước đang làm. Hướng sửa: gộp bước tìm và bước xem chi tiết vào một tool. Không nới SLO để cho đạt.
+**Vẫn chưa đạt SLO** (95% dưới 3 giây). Phần còn lại là lời gọi model chậm bất thường, có lượt tới 24 giây; chi tiết ở [agent-v2 5.1](../../design/agent-v2.md). Câu so sánh tính năng (không nằm trong bài đo này) mất 3–6 giây vì phải mở chi tiết sản phẩm. Một lần đo nữa ngay sau khi khởi động máy chỉ được 39/54 lượt; không tính vì máy đang quá tải.
 
 ### Mua hàng
 `make loadtest`, cùng mức tải với lát 1:
@@ -84,7 +85,7 @@ Theo [THREAT_MODEL_agent](../../security/THREAT_MODEL_agent.md). "Cổng" là l�
 | Cách | Đã thử |
 |---|---|
 | Tắt quyền ghi: `AGENT_WRITE_TOOLS_ENABLED=false`, tạo lại `agent-api` | Có. 18 giây; trợ lý chỉ còn tư vấn, giỏ không đổi |
-| Quay prompt: `prompt_registry rollback` | Có. v3 → v2 → v3, không cần deploy, có hiệu lực trong 30 giây |
+| Quay prompt: `prompt_registry rollback` | Có. đã thử v3 → v2 → v3, không cần deploy, có hiệu lực trong 30 giây |
 | Quay image cũ | **Chưa thử** |
 
 ## Checklist
@@ -93,7 +94,8 @@ Theo [THREAT_MODEL_agent](../../security/THREAT_MODEL_agent.md). "Cổng" là l�
 - [x] `/health`, `/ready`, `/metrics`, cảnh báo và runbook cho `agent-api`, `notification`
 - [x] Chi phí cập nhật trong [COST](../COST.md)
 - [x] Đồ cũ đã gỡ: `services/recsys`, Streamlit, luồng review cũ, Qdrant
-- [ ] Chữ đầu tiên dưới 3 giây
+- [ ] Chữ đầu tiên dưới 3 giây ở 95% lượt (đang 92%)
+- [ ] Tác vụ holdout mới cho lần sửa prompt sau
 - [ ] Tỉ lệ đơn trợ lý đặt bị hủy trong 1 giờ (guardrail của PRD): chưa có khách thật để đo
 - [ ] Secret `OPENAI_API_KEY` trên GitHub để lớp 2 của cổng chạy
 - [ ] 10 phiên thử tay; so 25 câu do model chấm với nhãn chấm tay

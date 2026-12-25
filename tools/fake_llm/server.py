@@ -7,7 +7,7 @@ import json
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SEARCH = ("search_products", {"query": "headphones", "min_price_usd": None, "max_price_usd": None, "sort": "relevance"})
+SEARCH = ("search_products", {"queries": ["headphones"], "min_price_usd": None, "max_price_usd": None})
 
 
 def _first(pattern: str, results: list[str]) -> str:
