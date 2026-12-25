@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  ["/", "Tổng quan"], ["/products", "Sản phẩm"], ["/stock", "Tồn kho"], ["/orders", "Đơn hàng"],
+  ["/", "Tổng quan"], ["/products", "Sản phẩm"], ["/quality", "Chất lượng tin đăng"], ["/stock", "Tồn kho"], ["/orders", "Đơn hàng"],
   ["/returns", "Trả hàng"], ["/coupons", "Mã giảm giá"], ["/revenue", "Doanh thu"], ["/changes", "Lịch sử thay đổi"],
 ] as const;
 

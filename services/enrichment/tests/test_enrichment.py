@@ -1,5 +1,6 @@
 """Gợi ý thuộc tính, chất lượng listing, tự ghi (US-3.1, US-3.2, US-3.3)."""
 
+import csv
 import json
 
 import pytest
@@ -69,11 +70,11 @@ def test_us_3_1_ac2_no_evidence_no_value(call, product, llm, name, answer):
 def test_us_3_1_ac3_saved_value_labels_the_suggestion(call, product, llm, database):
     product()
     drain()
-    product(attributes={"Form Factor": "in-ear", "Color": "Pink"})
+    product(attributes={"Form Factor": "In Ear", "Color": "Midnight Black"})
     assert statuses(database) == {"form": "accepted", "color": "edited", "connection": "pending"}
     with database.factory() as s:
         row = s.scalar(select(Suggestion).where(Suggestion.attribute == "color"))
-    assert (row.value, row.final_value, row.decided_by) == ("Black", "Pink", "user-1")
+    assert (row.value, row.final_value, row.decided_by) == ("Black", "Midnight Black", "user-1")
     assert [i["key"] for i in suggestions(call)["items"]] == ["Connectivity Technology"]
 
 
@@ -186,8 +187,8 @@ def test_us_3_2_ac1_most_missing_required_first(call, product):
     product("prd_d", category_path=["Wall Art"])  # chưa có khung, nhưng nội dung quá ngắn
     product("prd_e", description=long, status="HIDDEN")
     body = call("GET", "/v1/seller/listing-quality").json()
-    assert [(i["product_id"], i["missing_required"], i["short_text"]) for i in body["items"]] == [
-        ("prd_c", ["Kiểu đeo", "Kết nối"], False), ("prd_b", ["Kết nối"], False), ("prd_d", [], True)]
+    assert [(i["product_id"], i["missing_required"], i["short_text"], i["checked"]) for i in body["items"]] == [
+        ("prd_c", ["Kiểu đeo", "Kết nối"], False, True), ("prd_b", ["Kết nối"], False, True), ("prd_d", [], True, False)]
     assert (body["checked"], body["incomplete"]) == (3, 2)
     page = call("GET", "/v1/seller/listing-quality?page_size=1").json()
     rest = call("GET", f"/v1/seller/listing-quality?page_size=5&page_token={page['next_page_token']}").json()
@@ -326,6 +327,18 @@ def test_us_3_3_ac1_committed_measurement_matches_prompt_and_taxonomy():
     body = json.loads((ROOT / "configs/taxonomy/precision.json").read_text())
     assert body["fingerprint"] == fingerprint()
     assert body["products"] >= 1000
+
+
+def test_us_3_3_ac3_vietnamese_labels():
+    """300 giá trị trên storefront, mỗi sản phẩm một giá trị. Đổi nhãn hiển thị thì phải xem lại bộ này."""
+    with (ROOT / "configs/eval/enrichment_labels.csv").open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert len({r["product_id"] for r in rows}) == 300
+    right = [r for r in rows if r["vi_ok"] == "1"]
+    assert len(right) / len(rows) >= 0.98
+    for r in right:
+        attribute = load_taxonomy()[r["branch"]].attributes[r["attribute"]]
+        assert attribute.normalize(r["value"]) == r["value"] and attribute.display(r["value"]) == r["value_vi"]
 
 
 def test_us_3_3_ac1_score_against_hidden_details():

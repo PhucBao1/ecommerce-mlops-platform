@@ -60,6 +60,7 @@ class QualityItem(BaseModel):
     missing_required: list[str]
     missing_optional: list[str]
     short_text: bool
+    checked: bool = Field(description="Ngành hàng đã có khung; false thì hai danh sách thiếu luôn rỗng")
     suggestions: int
 
 
@@ -154,6 +155,7 @@ def listing_quality(page_size: int = Query(default=20, ge=1, le=100), page_token
         lacking = [a for a in spec.values() if a.id in product.missing]
         items.append(QualityItem(
             product_id=product.id, title=product.title, status=product.status, short_text=is_short, suggestions=count,
+            checked=product.branch is not None,
             missing_required=[a.name_vi for a in lacking if a.required],
             missing_optional=[a.name_vi for a in lacking if not a.required]))
     last = rows[page_size - 1][0] if len(rows) > page_size else None

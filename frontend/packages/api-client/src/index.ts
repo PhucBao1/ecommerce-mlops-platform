@@ -7,6 +7,7 @@ import createClient from "openapi-fetch";
 import type { components as AgentComponents, paths as AgentPaths } from "./generated/agent-api";
 import type { components as OrderComponents, paths as OrderPaths } from "./generated/cart-order";
 import type { components as CatalogComponents, paths as CatalogPaths } from "./generated/catalog";
+import type { components as EnrichmentComponents, paths as EnrichmentPaths } from "./generated/enrichment";
 import type { components, paths as IdentityPaths } from "./generated/identity";
 import type { components as NotificationComponents, paths as NotificationPaths } from "./generated/notification";
 import type { components as PaymentComponents, paths as PaymentPaths } from "./generated/payment-sim";
@@ -165,6 +166,12 @@ export function sellerCatalogClient(baseUrl: string, accessToken: string) {
 
 export function paymentClient(baseUrl: string, accessToken: string) {
   return createClient<PaymentPaths>({ baseUrl, headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+}
+
+export type AttributeSuggestions = EnrichmentComponents["schemas"]["SuggestionList"];
+
+export function enrichmentClient(baseUrl: string, accessToken: string) {
+  return createClient<EnrichmentPaths>({ baseUrl, headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
 }
 
 export type CheckoutPreview = OrderSchemas["CheckoutPreview"];

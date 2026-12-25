@@ -1,6 +1,6 @@
 # Design doc: catalog-enrichment
 
-Trạng thái: Implemented (phần service; giao diện ở PR sau) · Ngày: 25/12/2026 · Lát cắt: 3 · Service: enrichment
+Trạng thái: Implemented · Ngày: 25/12/2026 · Lát cắt: 3 · Service: enrichment
 Liên quan: [PRD lát 3](../product/prd/slice-3.md), [catalog](catalog.md) mục 4.1 (`product_attributes.source/confidence`), [seller-center](seller-center.md), [search](search.md), [llm-gateway](llm-gateway.md), [EVAL_PLAN](../quality/EVAL_PLAN.md), [PRODUCT_RESEARCH mục 4](../../PRODUCT_RESEARCH.md)
 
 ## 1. Bối cảnh và phạm vi
@@ -13,7 +13,8 @@ Phạm vi lát 3: nhận ra khóa `details` đồng nghĩa theo taxonomy, trích
 
 ## 3. Sản phẩm (lớp 1)
 - Người bán tạo sản phẩm → thấy gợi ý thuộc tính có nhãn "đề xuất bởi AI", độ tin cậy, nút dùng, sửa, bỏ qua. Giá trị được dùng đi vào form, người bán lưu như sửa tay.
-- Trang "Chất lượng listing": thiếu thuộc tính nào, mô tả quá ngắn.
+- Gợi ý hiện ngay trên trang sửa sản phẩm, giao diện hỏi lại mỗi 2 giây tới khi gợi ý theo kịp bản vừa lưu; đo trên máy dev hai lần: 4,9 và 6,3 giây từ lúc lưu (`make e2e-llm`).
+- Trang "Chất lượng tin đăng": thiếu thuộc tính nào, mô tả quá ngắn.
 - Metric: độ đầy đủ thuộc tính (catalog mục 3), tỉ lệ đề xuất được chấp nhận không sửa, tỉ lệ search không có kết quả khi lọc theo thuộc tính.
 
 ## 4. Kỹ thuật (lớp 2)
@@ -34,7 +35,7 @@ Không có LLM thứ hai để kiểm tra. Đã thử trên 600 sản phẩm: pr
 
 **Ghi vào catalog:** `POST /v1/internal/products/{id}/attributes`, chỉ nhận token `svc-enrichment`. Chỉ thêm khóa chưa có, bỏ qua sản phẩm người bán đã sửa, có trong lịch sử thay đổi để người bán hoàn tác.
 
-**Kết quả của gợi ý** đọc từ event khi người bán lưu: trùng giá trị thì `accepted`, khác thì `edited` kèm giá trị cuối (US-3.1 AC3). Giá trị đã bỏ qua không gợi ý lại.
+**Kết quả của gợi ý** đọc từ event khi người bán lưu: giữ nguyên chữ thì `accepted`, khác thì `edited` kèm giá trị cuối (US-3.1 AC3). Giá trị đã bỏ qua không gợi ý lại.
 
 ### 4.3 Dữ liệu (`enrichment_db`)
 | Bảng | Nội dung |
@@ -72,7 +73,10 @@ Cận dưới khoảng tin cậy 95% của ba thuộc tính được tự ghi th
 
 **Giới hạn:** tập giữ riêng không lộ lỗi này, vì cân và đèn khò không khai "Capacity" nên không được chấm. Precision đo trên hàng **có** thuộc tính, còn job ghi vào hàng **thiếu** thuộc tính. Sau mỗi lần chạy lô lớn phải đọc tay một mẫu.
 
-- **Bộ kiểm thử tay:** 300 giá trị cho phần hiển thị tiếng Việt (US-3.3 AC3).
+**Bộ 300 sản phẩm trên storefront** (US-3.3 AC3, `configs/eval/enrichment_labels.csv`, mỗi sản phẩm một giá trị lấy ngẫu nhiên trong gợi ý và giá trị đã ghi). Đây là **nhãn máy**, chờ chủ dự án duyệt.
+- Hiển thị tiếng Việt: lần đầu 11/300 sai vì nhãn "Jack 3,5 mm" bị YAML cắt ở dấu phẩy; đã sửa, còn 0.
+- Giá trị đúng với sản phẩm: 287/300 (95,7%). Ca sai hay gặp: số món của một phần trong bộ, vật liệu hoặc hình dạng của chi tiết phụ, cổng sạc bị coi là giắc âm thanh.
+
 - Tỉ lệ người bán sửa gợi ý (`edited`) dùng làm nhãn mới; chưng cất sang model nhỏ khi có vài nghìn nhãn (*để sau*).
 
 ## 6. Vận hành (lớp 4)

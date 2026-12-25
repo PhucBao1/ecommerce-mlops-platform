@@ -18,7 +18,7 @@ TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
 CHECK_PROFILES := "" "ai" "data local-db" "obs" "commerce" "frontend" "commerce frontend obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster commerce frontend"
 
-.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results enrichment-eval rees46 simulated-users simulate loadtest seed e2e e2e-agent eval-build eval-up eval eval-gate eval-down compose-check traefik-users
+.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results enrichment-eval rees46 simulated-users simulate loadtest seed e2e e2e-llm e2e-agent eval-build eval-up eval eval-gate eval-down compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -129,7 +129,10 @@ $(TRAEFIK_USERS): $(ENV_FILE)
 E2E = (cd frontend/e2e && KC_DEV_USER_PASSWORD="$$(sed -n 's/^KC_DEV_USER_PASSWORD=//p' $(abspath $(ENV_FILE)))" pnpm e2e $(1))
 
 e2e:  ## Playwright trên stack đang chạy (commerce + frontend, đã make seed)
-	$(call E2E,--grep-invert @agent $(ARGS))
+	$(call E2E,--grep-invert '@agent|@llm' $(ARGS))
+
+e2e-llm:  ## Playwright cho phần gọi LLM thật (gợi ý thuộc tính), tốn dưới 0,001 USD
+	$(call E2E,--grep @llm $(ARGS))
 
 e2e-agent:  ## Playwright cho trợ lý: đổi model sang fake-llm, chạy xong trả lại model thật
 	AGENT_LLM_GATEWAY_URL=http://fake-llm:4000 AGENT_WRITE_TOOLS_ENABLED=true $(COMPOSE) --profile agent --profile e2e up -d --no-deps --wait fake-llm agent-api

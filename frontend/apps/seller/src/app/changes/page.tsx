@@ -26,7 +26,7 @@ export default async function ChangesPage({ searchParams }: { searchParams: Prom
               <td className={`${cellClass} whitespace-nowrap text-muted`}>{formatTime(c.created_at)}</td>
               <td className={cellClass}><Link href={`/products/${c.product_id}`} lang="en" className="line-clamp-2 hover:underline">{c.title}</Link></td>
               <td className={cellClass}>
-                <span className="font-medium">{ACTION[c.action]}</span>{c.actor.type === "agent" ? " (trợ lý, bạn đã duyệt)" : ""}
+                <span className="font-medium">{ACTION[c.action]}</span>{c.actor.type === "agent" ? " (trợ lý, bạn đã duyệt)" : c.actor.type === "system" ? " (sàn tự điền từ nội dung sản phẩm)" : ""}
                 {changeLines(c).map((l) => <span key={l} className="line-clamp-2 text-muted">{l}</span>)}
               </td>
               <td className={`${cellClass} text-right`}>

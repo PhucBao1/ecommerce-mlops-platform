@@ -10,6 +10,7 @@ x-frontend-env: &frontend-env
   AGENT_URL: http://agent-api:8003
   CATALOG_URL: http://catalog:8000
   SEARCH_URL: http://search:8000
+  ENRICHMENT_URL: http://enrichment:8000
   CART_ORDER_URL: http://cart-order:8000
   NOTIFICATION_URL: http://notification:8000
   REVIEW_URL: http://review:8000

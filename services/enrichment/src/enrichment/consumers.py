@@ -52,8 +52,7 @@ def _settle(session: Session, product: Product, person: str | None) -> None:
         if attribute and saved is None:
             continue
         if person and saved:
-            normal = attribute.normalize(saved)
-            s.status = "accepted" if normal and attribute.same(normal, s.value) else "edited"
+            s.status = "accepted" if saved.strip().casefold() == s.value.casefold() else "edited"
             s.final_value, s.decided_by = saved, person
         else:
             s.status = "superseded"

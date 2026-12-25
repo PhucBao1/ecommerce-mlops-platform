@@ -72,7 +72,7 @@ class ProductFields(BaseModel):
     brand: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
     description: str = Field(default="", max_length=10_000)
     features: list[Feature] = Field(default=[], max_length=20)
-    attributes: list[AttributeIn] = Field(default=[], max_length=30)
+    attributes: list[AttributeIn] = Field(default=[], max_length=50)
     images: list[Image] = Field(default=[], max_length=10)
 
 
@@ -91,7 +91,7 @@ class ProductPatch(BaseModel):
     brand: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
     description: str = Field(default=None, max_length=10_000)
     features: list[Feature] = Field(default=None, max_length=20)
-    attributes: list[AttributeIn] = Field(default=None, max_length=30)
+    attributes: list[AttributeIn] = Field(default=None, max_length=50)
     images: list[Image] = Field(default=None, max_length=10)
 
 
@@ -429,7 +429,7 @@ class WrittenAttribute(BaseModel):
 class AttributesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    attributes: list[WrittenAttribute] = Field(min_length=1, max_length=30)
+    attributes: list[WrittenAttribute] = Field(min_length=1, max_length=50)
 
 
 class AttributesWritten(BaseModel):

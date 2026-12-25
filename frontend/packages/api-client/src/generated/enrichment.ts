@@ -176,6 +176,11 @@ export interface components {
             missing_optional: string[];
             /** Short Text */
             short_text: boolean;
+            /**
+             * Checked
+             * @description Ngành hàng đã có khung; false thì hai danh sách thiếu luôn rỗng
+             */
+            checked: boolean;
             /** Suggestions */
             suggestions: number;
         };
