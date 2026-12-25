@@ -76,6 +76,11 @@ class Payments:
         self._call("POST", f"/v1/payments/{payment_id}:refund", ok=(200,),
                    idempotency_key=self._key("refund", order_id))
 
+    def refund_part(self, payment_id: str, return_id: str, seller_id: str, amount_cents: int) -> None:
+        """Hoàn tiền một yêu cầu trả; payment-sim cũng chặn trùng theo `return_id`."""
+        self._call("POST", f"/v1/payments/{payment_id}:refund", ok=(200,), idempotency_key=self._key("refund-return", return_id),
+                   json={"amount_cents": amount_cents, "return_id": return_id, "seller_id": seller_id})
+
     def by_orders(self, order_ids: list[str]) -> dict[str, dict]:
         response = self._call("GET", "/v1/payments", ok=(200,), params={"order_ids": ",".join(order_ids)})
         return {p["order_id"]: p for p in response.json()["items"]}

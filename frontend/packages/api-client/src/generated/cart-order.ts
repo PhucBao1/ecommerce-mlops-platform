@@ -463,6 +463,228 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{order_id}/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Return */
+        post: operations["create_return_v1_orders__order_id__returns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Returns */
+        get: operations["my_returns_v1_returns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/returns/{return_id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Return
+         * @description Khách rút lại, trước khi gửi hàng.
+         */
+        post: operations["cancel_return_v1_returns__return_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/returns/{return_id}:send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Return
+         * @description Khách báo đã gửi hàng lại.
+         */
+        post: operations["send_return_v1_returns__return_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/returns/{return_id}:escalate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escalate Return
+         * @description Khách không đồng ý bị từ chối: chuyển cho sàn xử lý.
+         */
+        post: operations["escalate_return_v1_returns__return_id__escalate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Seller Returns */
+        get: operations["seller_returns_v1_seller_returns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/returns/{return_id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Return */
+        post: operations["approve_return_v1_seller_returns__return_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/returns/{return_id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Return */
+        post: operations["reject_return_v1_seller_returns__return_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/returns/{return_id}:receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Return
+         * @description Shop đã nhận lại hàng: hoàn tiền cho khách (US-3.15 AC2).
+         */
+        post: operations["receive_return_v1_seller_returns__return_id__receive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/returns/{return_id}:dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispute Return
+         * @description Hàng nhận lại không đúng: chuyển cho sàn xử lý, chưa hoàn tiền.
+         */
+        post: operations["dispute_return_v1_seller_returns__return_id__dispute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ops Returns */
+        get: operations["ops_returns_v1_internal_returns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/returns/{return_id}:resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Return
+         * @description Sàn phân xử khiếu nại. Giao diện ở lát 4.
+         */
+        post: operations["resolve_return_v1_internal_returns__return_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -794,6 +1016,16 @@ export interface components {
             mandate_id: string | null;
             /** Expires At */
             expires_at: string | null;
+            /**
+             * Return Until
+             * @description Hạn yêu cầu trả hàng; null khi chưa giao
+             */
+            return_until: string | null;
+            /**
+             * Returnable
+             * @description Món còn trả được, đã trừ các yêu cầu khác
+             */
+            returnable: components["schemas"]["Returnable"][];
             /** History */
             history: components["schemas"]["StatusChange"][];
         };
@@ -866,6 +1098,15 @@ export interface components {
             /** Revenue Cents */
             revenue_cents: number;
         };
+        /** ReceiveRequest */
+        ReceiveRequest: {
+            /**
+             * Condition
+             * @description resellable: cộng lại kho; damaged: không cộng
+             * @enum {string}
+             */
+            condition: "resellable" | "damaged";
+        };
         /**
          * Recipient
          * @description Chỉ đủ để giao hàng: không số điện thoại, email hay mã khách.
@@ -877,6 +1118,134 @@ export interface components {
             line: string;
             /** Province */
             province: string;
+        };
+        /** RejectRequest */
+        RejectRequest: {
+            /**
+             * Note
+             * @description Lý do, khách sẽ thấy
+             */
+            note: string;
+        };
+        /** ResolveRequest */
+        ResolveRequest: {
+            /** Refund */
+            refund: boolean;
+            /**
+             * Condition
+             * @description Trống: không cộng kho
+             */
+            condition?: ("resellable" | "damaged") | null;
+        };
+        /** ReturnCreate */
+        ReturnCreate: {
+            /** Items */
+            items: components["schemas"]["ReturnLine"][];
+            /**
+             * Kind
+             * @description REFUND_ONLY: hoàn tiền, không gửi hàng lại
+             * @default RETURN
+             * @enum {string}
+             */
+            kind: "RETURN" | "REFUND_ONLY";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "wrong_item" | "defective" | "not_as_described" | "missing_parts" | "changed_mind";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** ReturnItemOut */
+        ReturnItemOut: {
+            /** Variant Id */
+            variant_id: string;
+            /** Product Id */
+            product_id: string;
+            /** Title */
+            title: string;
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Refund Cents */
+            refund_cents: number;
+        };
+        /** ReturnLine */
+        ReturnLine: {
+            /** Variant Id */
+            variant_id: string;
+            /** Quantity */
+            quantity: number;
+        };
+        /** ReturnList */
+        ReturnList: {
+            /** Items */
+            items: components["schemas"]["ReturnOut"][];
+            /** Next Page Token */
+            next_page_token?: string | null;
+        };
+        /** ReturnOut */
+        ReturnOut: {
+            /** Id */
+            id: string;
+            /** Order Id */
+            order_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "RETURN" | "REFUND_ONLY";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "wrong_item" | "defective" | "not_as_described" | "missing_parts" | "changed_mind";
+            /**
+             * Note
+             * @description null khi người gọi là agent
+             */
+            note: string | null;
+            /** Seller Note */
+            seller_note: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "REQUESTED" | "APPROVED" | "SENT" | "REJECTED" | "ESCALATED" | "REFUNDING" | "REFUNDED" | "CLOSED" | "CANCELLED";
+            /** Condition */
+            condition: ("resellable" | "damaged") | null;
+            /** Refund Cents */
+            refund_cents: number;
+            /** Currency */
+            currency: string;
+            /** Items */
+            items: components["schemas"]["ReturnItemOut"][];
+            /**
+             * Deadline At
+             * @description Hạn của bước hiện tại
+             */
+            deadline_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** Returnable */
+        Returnable: {
+            /** Variant Id */
+            variant_id: string;
+            /** Quantity */
+            quantity: number;
         };
         /** Sales */
         Sales: {
@@ -1941,6 +2310,422 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CouponOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_return_v1_orders__order_id__returns_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_returns_v1_returns_get: {
+        parameters: {
+            query?: {
+                order_id?: string | null;
+                page_size?: number;
+                page_token?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_return_v1_returns__return_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                return_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_return_v1_returns__return_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                return_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    escalate_return_v1_returns__return_id__escalate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                return_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    seller_returns_v1_seller_returns_get: {
+        parameters: {
+            query?: {
+                status?: ("REQUESTED" | "APPROVED" | "SENT" | "REJECTED" | "ESCALATED" | "REFUNDING" | "REFUNDED" | "CLOSED" | "CANCELLED") | null;
+                page_size?: number;
+                page_token?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_return_v1_seller_returns__return_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                return_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_return_v1_seller_returns__return_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                return_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_return_v1_seller_returns__return_id__receive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                return_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dispute_return_v1_seller_returns__return_id__dispute_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                return_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ops_returns_v1_internal_returns_get: {
+        parameters: {
+            query?: {
+                status?: "REQUESTED" | "APPROVED" | "SENT" | "REJECTED" | "ESCALATED" | "REFUNDING" | "REFUNDED" | "CLOSED" | "CANCELLED";
+                page_size?: number;
+                page_token?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_return_v1_internal_returns__return_id__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                return_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
                 };
             };
             /** @description Validation Error */

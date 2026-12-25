@@ -7,20 +7,21 @@ from ecom_common.idempotency import cleanup_keys
 from ecom_events.consumer import handler
 from ecom_events.envelope import SIMULATED_PREFIX, Envelope
 from prometheus_client import Gauge
-from sqlalchemy import or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from cart_order import stock
 from cart_order.agent_checkout import release_mandates
 from cart_order.clients import PaymentUnavailable, get_payments
 from cart_order.db import db
-from cart_order.models import OPEN, Order, Shipment
+from cart_order.models import OPEN, Order, Return, Shipment
 from cart_order.orders import cancel, confirm, lock_order, ship, transition
+from cart_order.returns import OPEN as OPEN_RETURN
+from cart_order.returns import RECEIVED, advance_returns, open_returns, settle_returns
 from cart_order.settings import get_settings
 
 logger = logging.getLogger(__name__)
 GROUP = "cart-order-saga"
-RECEIVED = ("DELIVERED", "COMPLETED")  # hàng đã tới tay khách
 MISMATCH = Gauge("orders_payment_mismatch", "Đơn lệch trạng thái với thanh toán (đối soát)")
 
 
@@ -128,12 +129,11 @@ def simulate_shipping(limit: int = 200) -> int:
                 transition(session, order, "DELIVERED", stock.SYSTEM)
                 moved += 1
     if s.auto_ship_seconds > 0:
-        manual = [x for x in s.manual_ship_sellers.split(",") if x]
         with db.factory() as session, session.begin():
             for order, seller_id in session.execute(select(Order, Shipment.seller_id).join(Shipment).where(
                     Order.status == "CONFIRMED", Shipment.shipped_at.is_(None),
                     Shipment.created_at < _now() - timedelta(seconds=s.auto_ship_seconds),
-                    Shipment.seller_id.not_in(manual) | Order.user_id.startswith(SIMULATED_PREFIX))
+                    Shipment.seller_id.not_in(s.manual_sellers) | Order.user_id.startswith(SIMULATED_PREFIX))
                     .order_by(Order.id).limit(limit).with_for_update(of=Order, skip_locked=True)).all():
                 ship(session, order, stock.SYSTEM, seller_id)
                 moved += order.status == "SHIPPED"
@@ -141,21 +141,25 @@ def simulate_shipping(limit: int = 200) -> int:
 
 
 def complete_orders(limit: int = 200) -> int:
-    """Khách không bấm "Đã nhận được hàng" thì tự hoàn thành sau `auto_complete_seconds` (US-3.13 AC1)."""
+    """Khách không bấm "Đã nhận được hàng" thì tự hoàn thành sau `auto_complete_seconds` (US-3.13 AC1), trừ khi còn trả hàng (AC2)."""
     seconds = get_settings().auto_complete_seconds
     if seconds <= 0:
         return 0
     with db.factory() as session, session.begin():
         rows = session.scalars(select(Order).where(
-            Order.status == "DELIVERED", Order.delivered_at < _now() - timedelta(seconds=seconds))
+            Order.status == "DELIVERED", Order.delivered_at < _now() - timedelta(seconds=seconds),
+            ~exists().where(Return.order_id == Order.id, Return.status.in_(OPEN_RETURN)))
             .order_by(Order.delivered_at).limit(limit).with_for_update(skip_locked=True)).all()
+        blocked = open_returns(session, [o.id for o in rows])  # yêu cầu vừa tạo trong lúc chờ khóa
         for order in rows:
-            transition(session, order, "COMPLETED", stock.SYSTEM)
-    return len(rows)
+            if order.id not in blocked:
+                transition(session, order, "COMPLETED", stock.SYSTEM)
+    return len(rows) - len(blocked)
 
 
 def reconcile(days: int = 2, batch: int = 100) -> list[str]:
-    """Đối soát: đơn xác nhận phải có thanh toán thành công, đơn hủy không được còn giữ tiền."""
+    """Đối soát: đơn xác nhận phải có thanh toán thành công, đơn hủy không được còn giữ tiền,
+    tiền đã hoàn phải bằng các yêu cầu trả đã xong."""
     bad: list[str] = []
     settled = _now() - timedelta(minutes=5)  # bỏ qua đơn vừa đổi, event có thể còn trên đường
     with db.factory() as session:
@@ -165,11 +169,20 @@ def reconcile(days: int = 2, batch: int = 100) -> list[str]:
     for i in range(0, len(orders), batch):
         chunk = orders[i:i + batch]
         payments = get_payments().by_orders([o.id for o in chunk])
+        with db.factory() as session:
+            returned = dict(session.execute(select(Return.order_id, func.sum(Return.refund_cents)).where(
+                Return.order_id.in_([o.id for o in chunk]), Return.status == "REFUNDED").group_by(Return.order_id)).all())
+            refunding = set(session.scalars(select(Return.order_id).where(
+                Return.order_id.in_([o.id for o in chunk]), Return.status == "REFUNDING")))
         for o in chunk:
             payment = payments.get(o.id, {})
             status = payment.get("status")
             paid = o.status in ("CONFIRMED", "SHIPPED", *RECEIVED)
-            if (status == "SUCCEEDED") != paid or (paid and payment["amount_cents"] != o.total_cents):
+            back = returned.get(o.id, 0)
+            holds = status == "SUCCEEDED" or (paid and status == "REFUNDED" and back == o.total_cents)
+            wrong = paid and holds and (payment["amount_cents"] != o.total_cents or
+                                        (o.id not in refunding and payment.get("refunded_cents", 0) != back))
+            if holds != paid or wrong:
                 bad.append(o.id)
                 logger.error("order_payment_mismatch", extra={"order_id": o.id, "order_status": o.status,
                                                               "payment_status": status})
@@ -188,6 +201,8 @@ JOBS = {
     "settle-payments": (15, settle_payments),
     "simulate-shipping": (15, simulate_shipping),
     "complete-orders": (60, complete_orders),
+    "advance-returns": (30, advance_returns),
+    "settle-returns": (15, settle_returns),
     "reconcile": (24 * 3600, reconcile),
     "cleanup-idempotency": (3600, cleanup),
 }

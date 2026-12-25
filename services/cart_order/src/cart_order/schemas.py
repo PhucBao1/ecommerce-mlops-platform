@@ -127,6 +127,11 @@ class StatusChange(BaseModel):
     at: datetime
 
 
+class Returnable(BaseModel):
+    variant_id: str
+    quantity: int
+
+
 class OrderDetail(OrderSummary):
     shipping: Address | None = Field(description="null khi người gọi là agent")
     payment_method: PaymentMethod
@@ -137,6 +142,8 @@ class OrderDetail(OrderSummary):
     placed_by_agent: bool
     mandate_id: str | None
     expires_at: datetime | None
+    return_until: datetime | None = Field(description="Hạn yêu cầu trả hàng; null khi chưa giao")
+    returnable: list[Returnable] = Field(description="Món còn trả được, đã trừ các yêu cầu khác")
     history: list[StatusChange]
 
 

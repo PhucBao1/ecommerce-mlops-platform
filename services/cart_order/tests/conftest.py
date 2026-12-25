@@ -57,6 +57,16 @@ class FakePayments:
         self.refunds.append(order_id)
         self.by_order[order_id]["status"] = "REFUNDED"
 
+    def refund_part(self, payment_id, return_id, seller_id, amount_cents):
+        self._check()
+        payment = next(p for p in self.by_order.values() if p["id"] == payment_id)
+        done = payment.setdefault("returns", {})
+        if done.setdefault(return_id, (seller_id, amount_cents)) != (seller_id, amount_cents):
+            raise AssertionError("cùng return_id, khác số tiền")
+        payment["refunded_cents"] = sum(cents for _, cents in done.values())
+        if payment["refunded_cents"] == payment["amount_cents"]:
+            payment["status"] = "REFUNDED"
+
     def by_orders(self, order_ids):
         return {o: self.by_order[o] for o in order_ids if o in self.by_order}
 
@@ -160,7 +170,7 @@ def mandates():
 
 @pytest.fixture
 def client(database, idp, catalog, payments, delegations, mandates, monkeypatch):
-    from cart_order import agent_checkout, clients, saga
+    from cart_order import agent_checkout, clients, returns, saga
     from cart_order.main import app
     from cart_order.models import Stock
     from ecom_common.delegation import get_delegations
@@ -175,6 +185,7 @@ def client(database, idp, catalog, payments, delegations, mandates, monkeypatch)
     app.dependency_overrides[clients.get_mandates] = lambda: mandates
     app.dependency_overrides[get_delegations] = lambda: delegations
     monkeypatch.setattr(saga, "get_payments", lambda: payments)
+    monkeypatch.setattr(returns, "get_payments", lambda: payments)
     monkeypatch.setattr(agent_checkout, "get_mandates", lambda: mandates)
     return TestClient(app)
 
