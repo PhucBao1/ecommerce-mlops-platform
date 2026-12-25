@@ -35,7 +35,14 @@ write_price = require_seller("seller:price:write")
 own_hands = require_seller()
 
 Status = Literal["DRAFT", "ACTIVE", "HIDDEN"]
-Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+def _line(max_length: int):
+    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)]
+
+
+# Rộng hơn nội dung dài nhất của dữ liệu Amazon, để mở ra rồi lưu lại không bị từ chối
+Title, Feature, Value = _line(500), _line(2000), _line(4000)
 Price = Annotated[int, Field(ge=1, le=100_000_000)]
 
 
@@ -53,17 +60,17 @@ class AttributeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     key: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-    value: Line
+    value: Value
 
 
 class ProductFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    title: Line
+    title: Title
     category_id: str
     brand: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
     description: str = Field(default="", max_length=10_000)
-    features: list[Line] = Field(default=[], max_length=20)
+    features: list[Feature] = Field(default=[], max_length=20)
     attributes: list[AttributeIn] = Field(default=[], max_length=30)
     images: list[Image] = Field(default=[], max_length=10)
 
@@ -78,11 +85,11 @@ class ProductPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     revision: int
-    title: Line = None
+    title: Title = None
     category_id: str = None
     brand: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
     description: str = Field(default=None, max_length=10_000)
-    features: list[Line] = Field(default=None, max_length=20)
+    features: list[Feature] = Field(default=None, max_length=20)
     attributes: list[AttributeIn] = Field(default=None, max_length=30)
     images: list[Image] = Field(default=None, max_length=10)
 

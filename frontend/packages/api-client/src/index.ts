@@ -9,6 +9,7 @@ import type { components as OrderComponents, paths as OrderPaths } from "./gener
 import type { components as CatalogComponents, paths as CatalogPaths } from "./generated/catalog";
 import type { components, paths as IdentityPaths } from "./generated/identity";
 import type { components as NotificationComponents, paths as NotificationPaths } from "./generated/notification";
+import type { components as PaymentComponents, paths as PaymentPaths } from "./generated/payment-sim";
 import type { components as RecoComponents, paths as RecoPaths } from "./generated/recommendation";
 import type { components as ReviewComponents, paths as ReviewPaths } from "./generated/review";
 import type { components as SearchComponents, paths as SearchPaths } from "./generated/search";
@@ -146,4 +147,22 @@ export type Conversation = AgentComponents["schemas"]["ConversationDetail"];
 /** Các endpoint trả JSON của agent; stream thì BFF chuyển nguyên phản hồi. */
 export function agentClient(baseUrl: string, accessToken: string) {
   return createClient<AgentPaths>({ baseUrl, headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+}
+
+type CatalogSchemas = CatalogComponents["schemas"];
+export type SellerProduct = CatalogSchemas["SellerProduct"];
+export type SellerProductDetail = CatalogSchemas["SellerProductDetail"];
+export type ProductChange = CatalogSchemas["ChangeOut"];
+export type SellerOrder = OrderSchemas["SellerOrder"];
+export type SellerStock = OrderSchemas["SellerStock"];
+export type SellerSales = OrderSchemas["Sales"];
+export type SellerBalance = PaymentComponents["schemas"]["Balance"];
+
+/** API `/v1/seller/*`: shop lấy từ token, không cache. */
+export function sellerCatalogClient(baseUrl: string, accessToken: string) {
+  return createClient<CatalogPaths>({ baseUrl, headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+}
+
+export function paymentClient(baseUrl: string, accessToken: string) {
+  return createClient<PaymentPaths>({ baseUrl, headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
 }

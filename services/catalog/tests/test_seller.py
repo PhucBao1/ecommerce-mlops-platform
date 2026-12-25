@@ -195,3 +195,11 @@ def test_variant_owner_is_internal(client, seller, idp):
     assert seller("GET", url).status_code == 403
     items = client.get(url, headers=idp.headers("svc", "catalog", azp="svc-cart-order")).json()["items"]
     assert {i["variant_id"]: i["seller_id"] for i in items} == {"var_b001": ME, "var_b003": seller_id("Other Store")}
+
+
+def test_long_dataset_content_can_be_saved_back(seller, load, client):
+    load([row(4, features=["x" * 1400], details='{"Notes": "%s"}' % ("y" * 3600))])
+    product = seller("GET", "/v1/seller/products/prd_b004").json()
+    body = {k: product[k] for k in ("title", "features", "revision", "description")} | {
+        "attributes": [{"key": a["key"], "value": a["value"]} for a in product["attributes"]]}
+    assert seller("PATCH", "/v1/seller/products/prd_b004", body).json()["revision"] == product["revision"]  # không đổi gì

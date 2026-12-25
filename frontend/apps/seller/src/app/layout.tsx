@@ -6,6 +6,7 @@ import { SignInButton, SignOutButton } from "@ecom/auth/client";
 import { AppHeader, buttonClass } from "@ecom/ui";
 
 import { APP } from "@/auth";
+import { Nav } from "@/components/nav";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "Ecom Seller" };
@@ -27,6 +28,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             )
           }
         />
+        {signedIn ? <Nav /> : null}
         {children}
       </body>
     </html>
