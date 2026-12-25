@@ -2,7 +2,7 @@
 """Đưa client và scope trong realm-ecom.json vào Keycloak đang chạy (`make idp-sync`).
 
 `--import-realm` bỏ qua realm đã có, nên thêm client/audience vào file không tự áp dụng. Script gọi
-Admin API: tạo scope còn thiếu, rồi partialImport ghi đè client cùng tên; user, vai trò và phần còn lại của realm giữ nguyên.
+Admin API: tạo scope còn thiếu, rồi partialImport ghi đè client cùng tên; tài khoản người bán mẫu được tạo nếu thiếu; user khác và phần còn lại của realm giữ nguyên.
 Chạy lại được. Đọc secret từ file env; không in giá trị.
 """
 
@@ -22,8 +22,8 @@ def read_env(path: Path) -> dict[str, str]:
     return {k: v.strip().strip('"') for k, v in lines}
 
 
-def call(url: str, data: bytes | None, headers: dict[str, str]) -> dict | list:
-    request = urllib.request.Request(url, data=data, headers=headers, method="GET" if data is None else "POST")
+def call(url: str, data: bytes | None, headers: dict[str, str], method: str | None = None) -> dict | list:
+    request = urllib.request.Request(url, data=data, headers=headers, method=method or ("GET" if data is None else "POST"))
     with urllib.request.urlopen(request, timeout=30) as response:
         body = response.read()  # tạo scope trả 201 không có nội dung
     return json.loads(body) if body else {}
@@ -35,6 +35,17 @@ def grant_roles(admin: str, headers: dict, user_id: str, wanted: dict[str, list[
         owner = call(f"{admin}/clients?clientId={client_id}", None, headers)[0]["id"]
         found = [call(f"{admin}/clients/{owner}/roles/{name}", None, headers) for name in names]
         call(f"{admin}/users/{user_id}/role-mappings/clients/{owner}", json.dumps(found).encode(), headers)
+
+
+def sync_sellers(admin: str, headers: dict, users: list[dict]) -> None:
+    """Tạo tài khoản người bán còn thiếu, gắn đúng `seller_id`. Không ghi đè cả user: `sub` đổi thì mất đơn cũ."""
+    for user in users:
+        found = call(f"{admin}/users?exact=true&username={user['username']}", None, headers)
+        if not found:
+            call(f"{admin}/partialImport", json.dumps({"ifResourceExists": "SKIP", "users": [user]}).encode(), headers)
+        elif found[0].get("attributes", {}).get("seller_id") != user["attributes"]["seller_id"]:
+            body = found[0] | {"attributes": found[0].get("attributes", {}) | user["attributes"]}
+            call(f"{admin}/users/{found[0]['id']}", json.dumps(body).encode(), headers, method="PUT")
 
 
 def main() -> None:
@@ -51,7 +62,8 @@ def main() -> None:
         return json.dumps(env[match[1]])[1:-1]
 
     realm = json.loads(REALM_FILE.read_text(encoding="utf-8"))
-    clients = json.loads(re.sub(r"\$\{(KC_[A-Z_]+)\}", fill, json.dumps(realm["clients"])))
+    clients, sellers = (json.loads(re.sub(r"\$\{(KC_[A-Z_]+)\}", fill, json.dumps(part))) for part in (
+        realm["clients"], [u for u in realm["users"] if "seller_id" in u.get("attributes", {})]))
     token = call(f"{base}/realms/master/protocol/openid-connect/token", urllib.parse.urlencode({
         "grant_type": "password", "client_id": "admin-cli",
         "username": env.get("KEYCLOAK_ADMIN_USER") or "admin", "password": env["KEYCLOAK_ADMIN_PASSWORD"],
@@ -75,6 +87,8 @@ def main() -> None:
             account = call(f"{admin}/clients/{client['id']}/service-account-user", None, headers)
             grant_roles(admin, headers, account["id"], roles.get(client["clientId"], {}))
     print({k: result.get(k) for k in ("added", "overwritten", "skipped")})
+    sync_sellers(admin, headers, sellers)
+    print({"sellers": len(sellers)})
     if args.simulated_users:
         # Chỉ client `simulator` cấp token cho chúng với `sub` = tên tài khoản, nên event nhận ra được là mô phỏng
         password = {"type": "password", "value": env["SIMULATOR_USER_PASSWORD"], "temporary": False}

@@ -8,8 +8,8 @@ from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
 from catalog import cache
-from catalog.events import product_upserted
-from catalog.models import Category, Product
+from catalog.events import category_names, product_upserted
+from catalog.models import Product
 
 logger = logging.getLogger(__name__)
 
@@ -26,9 +26,7 @@ def on_review(envelope: Envelope, session: Session) -> None:
     product.rating_avg = round(product.rating_sum / product.rating_count, 2)
     product.version += 1
     product.updated_at = func.now()
-    names = dict(session.execute(select(Category.id, Category.name)
-                                 .where(Category.id.in_(product.category.path.split("/")))).all())
     session.flush()
     session.refresh(product)
-    product_upserted(session, product, [names[i] for i in product.category.path.split("/")])
+    product_upserted(session, product, category_names(session, product))
     event.listen(session, "after_commit", lambda _: cache.drop([product_id]), once=True)

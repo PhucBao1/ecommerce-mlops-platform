@@ -27,6 +27,8 @@ services:
     profiles: [commerce]
     command: ["alembic", "upgrade", "head"]
     environment: &catalog-env
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://auth.${DOMAIN:-localhost}/realms/ecom}
+      OIDC_AUDIENCE: catalog
       CATALOG_DATABASE_URL: postgresql+psycopg://catalog:${CATALOG_DB_PASSWORD:-}@postgres-app:5432/catalog_db
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -36,7 +38,7 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # Đọc công khai, không route qua Traefik ở lát 1: chỉ BFF và service nội bộ gọi
+  # Không route qua Traefik: chỉ BFF và service nội bộ gọi
   catalog:
     image: ${ECR_REGISTRY:-ecommerce-local}/catalog:latest
     container_name: catalog

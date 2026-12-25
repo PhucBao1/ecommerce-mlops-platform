@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
-from ecom_common.testing import start_postgres, truncate_all
+from ecom_common.testing import FakeIdP, start_postgres, truncate_all
 
 
 @pytest.fixture(autouse=True)
@@ -22,6 +22,11 @@ def database():
     yield db
     db.engine.dispose()
     container.stop()
+
+
+@pytest.fixture(scope="session")
+def idp():
+    return FakeIdP()
 
 
 class FakeCache:
@@ -47,11 +52,12 @@ def cache(monkeypatch):
 
 
 @pytest.fixture
-def client(database, cache):
+def client(database, cache, idp):
     from catalog.main import app
     from fastapi.testclient import TestClient
 
     truncate_all(database.engine)
+    idp.override(app, "catalog")
     return TestClient(app)
 
 

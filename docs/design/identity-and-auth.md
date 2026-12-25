@@ -53,7 +53,7 @@ Client scope cho agent (optional, phải xin qua `scope`). Mỗi scope có mappe
 
 Client agent chỉ có scope mặc định `basic`, `roles`, `ecom-claims` → token đổi ra không mang scope nào ngoài scope đã xin. `ecom-claims` chứa mapper `seller_id` (thuộc tính user khai trong user profile, chỉ admin sửa).
 
-Realm ở `deploy/idp/realm-ecom.json`, import khi Keycloak khởi động lần đầu (`--import-realm`; realm đã có thì bỏ qua). Secret client và mật khẩu user mẫu là placeholder `${KC_...}` lấy từ env, không nằm trong git. User mẫu (chỉ dev): `buyer1`, `seller1` (`seller_id=s-0001`), `ops1`, `admin1`. User tự đăng ký có vai trò `buyer` (qua `default-roles-ecom`).
+Realm ở `deploy/idp/realm-ecom.json`, import khi Keycloak khởi động lần đầu (`--import-realm`; realm đã có thì bỏ qua). Secret client và mật khẩu user mẫu là placeholder `${KC_...}` lấy từ env, không nằm trong git. User mẫu (chỉ dev): `buyer1`, `seller1`, `seller2`, `seller3` (shop UGREEN, OXO, JETech), `ops1`, `admin1`. User tự đăng ký có vai trò `buyer` (qua `default-roles-ecom`).
 File được sinh một lần từ export mặc định của Keycloak 26.4 rồi sửa tay: phải khai đủ client scope có sẵn (`basic`, `profile`, `roles`…) vì khi file có `clientScopes`, Keycloak không tự tạo scope mặc định — thiếu `basic` thì token không có `sub`.
 
 ### 4.3 Token cho agent — thiết kế không cần claim `act`
