@@ -26,6 +26,7 @@ declare -A TESTS=(
   [tracking-ingest]="services/tracking_ingest/tests"
   [recsys-ml]="ml/recsys/tests"
   [agent-eval]="ml/agent_eval/tests"
+  [forecast-ml]="ml/forecast/tests"
   [spark-jobs]="pipelines/spark_jobs/tests"
 )
 

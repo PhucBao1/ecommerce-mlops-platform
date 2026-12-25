@@ -18,7 +18,7 @@ TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
 CHECK_PROFILES := "" "ai" "data local-db" "obs" "commerce" "frontend" "commerce frontend obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster commerce frontend"
 
-.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results rees46 simulated-users simulate loadtest seed e2e e2e-agent eval-build eval-up eval eval-gate eval-down compose-check traefik-users
+.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation forecast-backtest forecast land-events experiment-results rees46 simulated-users simulate loadtest seed e2e e2e-agent eval-build eval-up eval eval-gate eval-down compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -75,6 +75,18 @@ interactions:  ## Spark: tương tác Amazon → data/dev/gold (cần make sampl
 train-recommendation:  ## train model gợi ý trên CPU → data/models/recommendation (cần make interactions)
 	UV_PROJECT_ENVIRONMENT=.venvs/recsys-ml uv sync --frozen --package recsys-ml --quiet
 	PYTHONPATH=ml/recsys/src .venvs/recsys-ml/bin/python -u -m recsys.history.train $(ARGS)
+
+FORECAST = PYTHONPATH=ml/forecast/src .venvs/forecast-ml/bin/python -m demand_forecast
+
+forecast-backtest:  ## bảng nhu cầu ngày + backtest 8 điểm cắt → data/forecast (vài giờ CPU, cần make interactions)
+	UV_PROJECT_ENVIRONMENT=.venvs/forecast-ml uv sync --frozen --package forecast-ml --quiet
+	$(FORECAST).data --interactions data/dev/gold/fct_user_item_interactions
+	$(FORECAST).backtest run
+	$(FORECAST).backtest run --models chronos2
+	$(FORECAST).backtest report
+
+forecast:  ## dự báo 14 ngày → data/forecast/forecasts.parquet [ARGS="--run-date 2026-12-25"]
+	$(FORECAST).predict $(ARGS)
 
 rees46:  ## hành vi REES46: tải mẫu 5% người dùng (nếu chưa có) → Iceberg + báo cáo phễu
 	test -s data/dev/rees46_events.parquet || PYTHONPATH=pipelines/spark_jobs/src .venvs/spark-jobs/bin/python \

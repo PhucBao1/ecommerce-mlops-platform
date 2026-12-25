@@ -88,6 +88,8 @@ jobs:
               - ml/recsys/**
             agent-eval:
               - ml/agent_eval/**
+            forecast-ml:
+              - ml/forecast/**
             spark-jobs:
               - pipelines/spark_jobs/**
               - ml/recsys/src/**
@@ -96,7 +98,7 @@ jobs:
         env:
           CHANGES: ${{ steps.filter.outputs.changes }}
         run: |
-          all='["ecom-common","ecom-events","agent-api","nlp-api","catalog","search","payment-sim","cart-order","review","notification","recommendation","experiment","simulator","identity","tracking-ingest","recsys-ml","agent-eval","spark-jobs"]'
+          all='["ecom-common","ecom-events","agent-api","nlp-api","catalog","search","payment-sim","cart-order","review","notification","recommendation","experiment","simulator","identity","tracking-ingest","recsys-ml","agent-eval","forecast-ml","spark-jobs"]'
           if echo "$CHANGES" | jq -e 'index("shared")' > /dev/null; then
             packages="$all"
           else
