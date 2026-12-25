@@ -7,6 +7,7 @@ chung nhiều sản phẩm không khóa chéo nhau.
 from ecom_events.envelope import Actor, build_envelope
 from ecom_events.outbox import add_event
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from cart_order.models import Order, Reservation, Stock
@@ -17,10 +18,10 @@ LOW_STOCK = 5
 
 
 def emit(session: Session, event: str, variant_id: str, quantity: int, available: int, version: int,
-         order: Order | None = None) -> None:
+         order: Order | None = None, actor: Actor = SYSTEM) -> None:
     payload = {"variant_id": variant_id, "order_id": order.id if order else None, "quantity": quantity,
                "available": available, "stock_version": version}
-    add_event(session, build_envelope(f"inventory.stock.{event}.v1", payload, producer=PRODUCER, actor=SYSTEM,
+    add_event(session, build_envelope(f"inventory.stock.{event}.v1", payload, producer=PRODUCER, actor=actor,
                                       user_id=order.user_id if order else None), key=variant_id)
 
 
@@ -38,6 +39,19 @@ def _change(session: Session, event: str, order: Order, variant_id: str, quantit
         return False
     emit(session, event, variant_id, quantity, row[0], row[1], order)
     return True
+
+
+def adjust(session: Session, variant_id: str, quantity: int, actor: Actor) -> int | None:
+    """Người bán cộng/trừ tồn thực tế. Trả số tồn mới; None nếu sẽ thấp hơn số đang giữ cho đơn."""
+    session.execute(insert(Stock).values(variant_id=variant_id, on_hand=0).on_conflict_do_nothing())
+    row = session.execute(
+        update(Stock).where(Stock.variant_id == variant_id, Stock.on_hand + quantity >= Stock.reserved)
+        .values(on_hand=Stock.on_hand + quantity, version=Stock.version + 1)
+        .returning(Stock.on_hand, Stock.reserved, Stock.version).execution_options(synchronize_session=False)).one_or_none()
+    if row is None:
+        return None
+    emit(session, "adjusted", variant_id, quantity, row.on_hand - row.reserved, row.version, actor=actor)
+    return row.on_hand
 
 
 def reserve(session: Session, order: Order) -> dict[str, int]:

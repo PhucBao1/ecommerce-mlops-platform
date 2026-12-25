@@ -10,13 +10,13 @@ from ecom_common.problems import ProblemError, not_found
 from ecom_events.envelope import Actor
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy import select, tuple_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from cart_order import stock
 from cart_order.clients import Payments, PaymentUnavailable, get_payments
 from cart_order.db import db
 from cart_order.models import OPEN, Order
-from cart_order.orders import actor_of, cancel, lock_order, transition
+from cart_order.orders import actor_of, any_shipped, cancel, lock_order, ship, transition
 from cart_order.saga import settle_order
 from cart_order.schemas import (
     MAX_QUANTITY,
@@ -56,7 +56,7 @@ def _detail(o: Order, principal: Principal) -> OrderDetail:
     return OrderDetail(
         **_summary(o), shipping=Address(**o.shipping) if private else None, payment_method=o.payment_method,
         payment_redirect_url=o.payment_url if private else None, refund_status=o.refund_status, cancel_reason=o.cancel_reason,
-        cancellable=o.status in CANCELLABLE, placed_by_agent=o.actor.get("type") == "agent",
+        cancellable=o.status in CANCELLABLE and not any_shipped(object_session(o), o.id), placed_by_agent=o.actor.get("type") == "agent",
         mandate_id=o.mandate_id, expires_at=o.expires_at,
         history=[StatusChange(status=h.status, reason=h.reason, at=h.at) for h in o.history])
 
@@ -111,7 +111,7 @@ def cancel_order(order_id: str, background: BackgroundTasks, key: str = Depends(
     if claim.done:
         return claim.replay()
     order = lock_order(session, order_id)
-    if order.status in CANCELLABLE:
+    if order.status in CANCELLABLE and not any_shipped(session, order_id):  # một shop đã gửi thì không hủy được nữa
         if payment:
             order.payment_id = payment["id"]
         paid = order.payment_method != "cod" and (
@@ -156,7 +156,8 @@ def _fulfil(order_id: str, to: str, principal: Principal, session: Session) -> O
         raise not_found("đơn hàng")
     if order.status != to:
         try:
-            transition(session, order, to, Actor(type="user", id=principal.user_id))
+            actor = Actor(type="user", id=principal.user_id)
+            ship(session, order, actor) if to == "SHIPPED" else transition(session, order, to, actor)
         except ValueError:
             raise ProblemError(409, "INVALID_TRANSITION", f"Đơn đang ở trạng thái {order.status}") from None
         session.flush()

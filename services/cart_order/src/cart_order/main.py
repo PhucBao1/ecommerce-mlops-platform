@@ -2,7 +2,7 @@
 
 from ecom_common.service import create_app
 
-from cart_order import agent_checkout, carts, checkout, routes
+from cart_order import agent_checkout, carts, checkout, routes, seller_routes
 from cart_order.db import db
 
 app = create_app("cart-order", ready={"database": db.ping})
@@ -10,3 +10,4 @@ app.include_router(carts.router)
 app.include_router(checkout.router)
 app.include_router(agent_checkout.router)
 app.include_router(routes.router)
+app.include_router(seller_routes.router)

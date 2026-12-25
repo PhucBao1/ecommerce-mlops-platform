@@ -280,6 +280,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stock
+         * @description Số thật, khác `GET /v1/stock` công khai. Biến thể của shop khác bị bỏ qua.
+         */
+        get: operations["get_stock_v1_seller_stock_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/stock/{variant_id}:adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adjust Stock */
+        post: operations["adjust_stock_v1_seller_stock__variant_id__adjust_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/stock/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Adjustments */
+        get: operations["list_adjustments_v1_seller_stock_adjustments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Orders */
+        get: operations["list_orders_v1_seller_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Order */
+        get: operations["get_order_v1_seller_orders__order_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders/{order_id}:ship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ship Order
+         * @description Shop đã gửi phần hàng của mình (US-3.7 AC2). Gọi lại không gây thêm việc gì.
+         */
+        post: operations["ship_order_v1_seller_orders__order_id__ship_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sales */
+        get: operations["get_sales_v1_seller_sales_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -294,6 +419,31 @@ export interface components {
             line: string;
             /** Province */
             province: string;
+        };
+        /** AdjustmentList */
+        AdjustmentList: {
+            /** Items */
+            items: components["schemas"]["AdjustmentOut"][];
+        };
+        /** AdjustmentOut */
+        AdjustmentOut: {
+            /** Id */
+            id: number;
+            /** Variant Id */
+            variant_id: string;
+            /** Quantity */
+            quantity: number;
+            /** Reason */
+            reason: string;
+            /** On Hand After */
+            on_hand_after: number;
+            /** By Agent */
+            by_agent: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * AgentCheckoutRequest
@@ -398,6 +548,18 @@ export interface components {
             total_cents: number;
             /** Payment Redirect Url */
             payment_redirect_url: string | null;
+        };
+        /** DaySales */
+        DaySales: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Units */
+            units: number;
+            /** Revenue Cents */
+            revenue_cents: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -509,6 +671,158 @@ export interface components {
              */
             created_at: string;
         };
+        /** ProductSales */
+        ProductSales: {
+            /** Product Id */
+            product_id: string;
+            /** Variant Id */
+            variant_id: string;
+            /** Title */
+            title: string;
+            /** Units */
+            units: number;
+            /** Revenue Cents */
+            revenue_cents: number;
+        };
+        /**
+         * Recipient
+         * @description Chỉ đủ để giao hàng: không số điện thoại, email hay mã khách.
+         */
+        Recipient: {
+            /** Full Name */
+            full_name: string;
+            /** Line */
+            line: string;
+            /** Province */
+            province: string;
+        };
+        /** Sales */
+        Sales: {
+            /** Days */
+            days: number;
+            /** Orders */
+            orders: number;
+            /** Units */
+            units: number;
+            /** Revenue Cents */
+            revenue_cents: number;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /**
+             * To Ship
+             * @description Số đơn đang chờ shop gửi
+             */
+            to_ship: number;
+            /** By Day */
+            by_day: components["schemas"]["DaySales"][];
+            /**
+             * By Product
+             * @description Bán chạy nhất trước, tối đa 50
+             */
+            by_product: components["schemas"]["ProductSales"][];
+        };
+        /** SellerOrder */
+        SellerOrder: {
+            /** Id */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "COMPLETED" | "CANCELLED";
+            /**
+             * Shipped At
+             * @description Lúc shop này gửi phần hàng của mình
+             */
+            shipped_at: string | null;
+            /** Can Ship */
+            can_ship: boolean;
+            /**
+             * Amount Cents
+             * @description Tiền hàng của shop trong đơn
+             */
+            amount_cents: number;
+            /** Currency */
+            currency: string;
+            /** Payment Method */
+            payment_method: string;
+            /** Items */
+            items: components["schemas"]["OrderItem"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** SellerOrderDetail */
+        SellerOrderDetail: {
+            /** Id */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "COMPLETED" | "CANCELLED";
+            /**
+             * Shipped At
+             * @description Lúc shop này gửi phần hàng của mình
+             */
+            shipped_at: string | null;
+            /** Can Ship */
+            can_ship: boolean;
+            /**
+             * Amount Cents
+             * @description Tiền hàng của shop trong đơn
+             */
+            amount_cents: number;
+            /** Currency */
+            currency: string;
+            /** Payment Method */
+            payment_method: string;
+            /** Items */
+            items: components["schemas"]["OrderItem"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** @description null khi người gọi là agent */
+            shipping: components["schemas"]["Recipient"] | null;
+            /**
+             * Other Shops
+             * @description Đơn còn hàng của shop khác; đơn chỉ chuyển sang đã gửi khi mọi shop gửi xong
+             */
+            other_shops: boolean;
+        };
+        /** SellerOrderList */
+        SellerOrderList: {
+            /** Items */
+            items: components["schemas"]["SellerOrder"][];
+            /** Next Page Token */
+            next_page_token?: string | null;
+        };
+        /** SellerStock */
+        SellerStock: {
+            /** Variant Id */
+            variant_id: string;
+            /** On Hand */
+            on_hand: number;
+            /**
+             * Reserved
+             * @description Đang giữ cho đơn chưa thanh toán xong
+             */
+            reserved: number;
+            /** Available */
+            available: number;
+        };
+        /** SellerStockList */
+        SellerStockList: {
+            /** Items */
+            items: components["schemas"]["SellerStock"][];
+        };
         /** StatusChange */
         StatusChange: {
             /**
@@ -523,6 +837,19 @@ export interface components {
              * Format: date-time
              */
             at: string;
+        };
+        /** StockAdjust */
+        StockAdjust: {
+            /**
+             * Quantity
+             * @description Số cộng thêm; âm là bớt đi
+             */
+            quantity: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "restock" | "correction" | "damaged";
         };
         /** StockLevel */
         StockLevel: {
@@ -1074,6 +1401,234 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stock_v1_seller_stock_get: {
+        parameters: {
+            query: {
+                /** @description Tối đa 100 ID, cách nhau dấu phẩy */
+                variant_ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerStockList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adjust_stock_v1_seller_stock__variant_id__adjust_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjust"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerStock"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_adjustments_v1_seller_stock_adjustments_get: {
+        parameters: {
+            query?: {
+                variant_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_orders_v1_seller_orders_get: {
+        parameters: {
+            query?: {
+                /** @description Chỉ đơn đang chờ shop gửi */
+                to_ship?: boolean;
+                page_size?: number;
+                page_token?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_order_v1_seller_orders__order_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ship_order_v1_seller_orders__order_id__ship_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sales_v1_seller_sales_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sales"];
                 };
             };
             /** @description Validation Error */

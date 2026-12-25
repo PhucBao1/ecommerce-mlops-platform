@@ -11,9 +11,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from cart_order import stock
-from cart_order.models import OPEN, Order, OrderStatusHistory
+from cart_order.models import OPEN, Order, OrderStatusHistory, Shipment
 
 logger = logging.getLogger(__name__)
+HOUSE = "house"  # hàng không có người bán: sàn tự bán
 ORDERS = Counter("orders_total", "Đơn theo trạng thái đi qua", ["status", "reason", "simulated"])
 TRANSITIONS = {
     "PENDING": {"REJECTED", "AWAITING_PAYMENT", "CONFIRMED", "CANCELLED"},
@@ -68,6 +69,11 @@ def transition(session: Session, order: Order, to: str, actor: Actor, reason: st
 def confirm(session: Session, order: Order, actor: Actor = stock.SYSTEM) -> None:
     stock.commit(session, order)
     transition(session, order, "CONFIRMED", actor)
+    amounts: dict[str, int] = {}
+    for item in order.items_snapshot:
+        shop = item["seller_id"] or HOUSE
+        amounts[shop] = amounts.get(shop, 0) + item["unit_price_cents"] * item["quantity"]
+    session.add_all(Shipment(order_id=order.id, seller_id=shop, amount_cents=cents) for shop, cents in amounts.items())
 
 
 def cancel(session: Session, order: Order, reason: str, actor: Actor = stock.SYSTEM, *, paid: bool = False) -> None:
@@ -77,3 +83,21 @@ def cancel(session: Session, order: Order, reason: str, actor: Actor = stock.SYS
     if paid:
         order.refund_status = "PENDING"
     transition(session, order, "CANCELLED", actor, reason)
+
+
+def ship(session: Session, order: Order, actor: Actor, seller_id: str | None = None) -> None:
+    """Đánh dấu phần của một shop (hoặc mọi shop) đã gửi; đủ mọi shop thì đơn thành `SHIPPED`."""
+    if order.status != "CONFIRMED":
+        raise ValueError(f"{order.id}: không thể gửi hàng khi đơn {order.status}")
+    session.flush()
+    waiting = session.scalars(select(Shipment).where(Shipment.order_id == order.id, Shipment.shipped_at.is_(None))).all()
+    for shipment in waiting:
+        if seller_id in (None, shipment.seller_id):
+            shipment.shipped_at = datetime.now(timezone.utc)
+    if all(s.shipped_at for s in waiting):
+        transition(session, order, "SHIPPED", actor)
+
+
+def any_shipped(session: Session, order_id: str) -> bool:
+    return session.scalar(select(Shipment.order_id).where(
+        Shipment.order_id == order_id, Shipment.shipped_at.is_not(None)).limit(1)) is not None

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from cart_order import saga
-from cart_order.models import Order, Reservation
+from cart_order.models import Order, Reservation, Shipment
 from cart_order.saga import reconcile, settle_payments
 from sqlalchemy import func, select
 
@@ -286,7 +286,7 @@ def test_auto_shipping(shop, monkeypatch):
     monkeypatch.setattr(saga, "get_settings", lambda: OrderSettings(auto_ship_seconds=60, auto_deliver_seconds=60))
     for expected in ("SHIPPED", "DELIVERED"):
         with shop.database.factory() as s, s.begin():
-            s.get(Order, order_id).updated_at = datetime(2020, 1, 1, tzinfo=timezone.utc)
+            s.get(Order, order_id).updated_at = s.get(Shipment, (order_id, "s-1")).created_at = datetime(2020, 1, 1, tzinfo=timezone.utc)
         saga.simulate_shipping()
         assert shop.order(order_id)["status"] == expected
 
