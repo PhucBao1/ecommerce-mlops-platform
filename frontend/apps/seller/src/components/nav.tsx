@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   ["/", "Tổng quan"], ["/products", "Sản phẩm"], ["/stock", "Tồn kho"], ["/orders", "Đơn hàng"],
-  ["/revenue", "Doanh thu"], ["/changes", "Lịch sử thay đổi"],
+  ["/returns", "Trả hàng"], ["/coupons", "Mã giảm giá"], ["/revenue", "Doanh thu"], ["/changes", "Lịch sử thay đổi"],
 ] as const;
 
 export function Nav() {

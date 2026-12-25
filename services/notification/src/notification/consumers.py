@@ -10,7 +10,7 @@ from prometheus_client import Counter, Histogram
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from notification.content import KINDS, action_text, order_text
+from notification.content import KINDS, action_text, order_text, return_text
 from notification.models import EmailDelivery, Notification, Preference
 from notification.settings import get_settings
 
@@ -55,6 +55,15 @@ def _on_order(event: Envelope, session: Session, kind: str) -> None:
 for _name, _kind in {"confirmed": "ORDER_CONFIRMED", "cancelled": "ORDER_CANCELLED", "rejected": "ORDER_REJECTED",
                      "shipped": "ORDER_SHIPPED", "delivered": "ORDER_DELIVERED"}.items():
     handler(f"order.order.{_name}.v1", GROUP)(lambda event, session, kind=_kind: _on_order(event, session, kind))
+
+
+def _on_return(event: Envelope, session: Session, kind: str) -> None:
+    order_id = event.payload["order_id"]
+    notify(session, event, kind, *return_text(kind, event.payload), f"/orders/{order_id}#returns", order_id)
+
+
+for _name, _kind in {"approved": "RETURN_APPROVED", "rejected": "RETURN_REJECTED", "refunded": "RETURN_REFUNDED"}.items():
+    handler(f"order.return.{_name}.v1", GROUP)(lambda event, session, kind=_kind: _on_return(event, session, kind))
 
 
 @handler("agent.action.proposed.v1", GROUP)

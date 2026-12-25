@@ -166,3 +166,7 @@ export function sellerCatalogClient(baseUrl: string, accessToken: string) {
 export function paymentClient(baseUrl: string, accessToken: string) {
   return createClient<PaymentPaths>({ baseUrl, headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
 }
+
+export type CheckoutPreview = OrderSchemas["CheckoutPreview"];
+export type ReturnRequest = OrderSchemas["ReturnOut"];
+export type Coupon = OrderSchemas["CouponOut"];

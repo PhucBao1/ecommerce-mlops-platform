@@ -18,6 +18,8 @@ Phạm vi: thông báo trong app + email (môi trường dev dùng hộp thư gi
 | Có hành động chờ bạn duyệt | `agent.action.proposed.v1` khi user không còn kết nối khung chat | app | Có |
 | Đơn đã xác nhận / bị hủy / bị từ chối | `order.order.confirmed.v1`, `.cancelled.v1`, `.rejected.v1` | app + email | Email tắt được |
 | Đơn đang giao / đã giao, mời đánh giá | `order.order.shipped.v1`, `.delivered.v1` | app | Có |
+| Trả hàng được chấp nhận | `order.return.approved.v1` | app | Có |
+| Trả hàng bị từ chối / đã hoàn tiền | `order.return.rejected.v1`, `.refunded.v1` | app, email | Tắt được email |
 | Ủy quyền / mandate sắp hết hạn | job identity | app | Có |
 - Biểu tượng chuông ở header storefront, số chưa đọc, danh sách; bấm vào mở đúng đơn/hành động.
 - Thông báo "agent đã đặt đơn" có nút **Hủy đơn** ngay trong thông báo.

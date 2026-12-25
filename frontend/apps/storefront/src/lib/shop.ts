@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { orderClient, type Cart, type OrderDetail, type OrderSummary, type StockLevel } from "@ecom/api-client";
+import { orderClient, type Cart, type OrderDetail, type OrderSummary, type ReturnRequest, type StockLevel } from "@ecom/api-client";
 import { getAccessToken } from "@ecom/auth";
 
 import { APP } from "@/auth";
@@ -101,4 +101,11 @@ export async function getOrders(pageToken?: string): Promise<{ items: OrderSumma
   if (response.status === 400) return { items: [], nextPageToken: null };
   if (!data) throw new Error(`cart-order trả ${response.status}`);
   return { items: data.items, nextPageToken: data.next_page_token ?? null };
+}
+
+export async function getReturns(orderId: string): Promise<ReturnRequest[]> {
+  const client = await requireClient();
+  const { data, response } = await client.GET("/v1/returns", { params: { query: { order_id: orderId, page_size: 100 } } });
+  if (!data) throw new Error(`cart-order trả ${response.status}`);
+  return data.items;
 }

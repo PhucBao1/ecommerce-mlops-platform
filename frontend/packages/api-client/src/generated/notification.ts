@@ -139,7 +139,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "ACTION_PENDING" | "ORDER_CONFIRMED" | "ORDER_CANCELLED" | "ORDER_REJECTED" | "ORDER_SHIPPED" | "ORDER_DELIVERED";
+            type: "ACTION_PENDING" | "ORDER_CONFIRMED" | "ORDER_CANCELLED" | "ORDER_REJECTED" | "ORDER_SHIPPED" | "ORDER_DELIVERED" | "RETURN_APPROVED" | "RETURN_REJECTED" | "RETURN_REFUNDED";
             /**
              * Channel
              * @enum {string}
