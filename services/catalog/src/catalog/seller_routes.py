@@ -126,6 +126,7 @@ class SellerProductDetail(SellerProduct):
     features: list[str]
     attributes: list[AttributeOut]
     images: list[str]
+    version: int = Field(description="Tăng ở mọi thay đổi, trùng `version` trong event; để biết service khác đã theo kịp chưa")
 
 
 class SellerProductList(BaseModel):
@@ -172,7 +173,7 @@ def _out(product: Product) -> SellerProductDetail:
     variant = product.default_variant
     return SellerProductDetail(
         **{k: getattr(product, k) for k in ("id", "title", "brand", "category_id", "rating_count", "status", "revision",
-                                            "updated_at", "description", "features")},
+                                            "updated_at", "description", "features", "version")},
         default_variant_id=variant.id, price_cents=variant.price_cents, rating_avg=float(product.rating_avg),
         thumbnail_url=images[0] if images else None, images=images,
         attributes=[AttributeOut(key=a.key, value=a.value, source=a.source) for a in product.attributes])

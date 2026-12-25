@@ -1934,6 +1934,11 @@
             },
             "type": "array",
             "title": "Images"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Tăng ở mọi thay đổi, trùng `version` trong event; để biết service khác đã theo kịp chưa"
           }
         },
         "type": "object",
@@ -1953,7 +1958,8 @@
           "description",
           "features",
           "attributes",
-          "images"
+          "images",
+          "version"
         ],
         "title": "SellerProductDetail"
       },

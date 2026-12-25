@@ -248,6 +248,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/products/{product_id}/attributes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Attributes
+         * @description Thêm thuộc tính máy trích được (US-3.3). Chỉ thêm khóa chưa có, và bỏ qua sản phẩm người bán đã tự sửa.
+         *
+         *     Có trong lịch sử thay đổi nên người bán hoàn tác được. Gọi lặp không ghi đôi vì khóa đã có.
+         */
+        post: operations["write_attributes_v1_internal_products__product_id__attributes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/variants": {
         parameters: {
             query?: never;
@@ -278,7 +300,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "user" | "agent";
+            type: "user" | "agent" | "system";
         };
         /** AttributeIn */
         AttributeIn: {
@@ -295,6 +317,16 @@ export interface components {
             value: string;
             /** Source */
             source: string;
+        };
+        /** AttributesIn */
+        AttributesIn: {
+            /** Attributes */
+            attributes: components["schemas"]["WrittenAttribute"][];
+        };
+        /** AttributesWritten */
+        AttributesWritten: {
+            /** Written */
+            written: string[];
         };
         /** CategoryList */
         CategoryList: {
@@ -593,6 +625,11 @@ export interface components {
             attributes: components["schemas"]["AttributeOut"][];
             /** Images */
             images: string[];
+            /**
+             * Version
+             * @description Tăng ở mọi thay đổi, trùng `version` trong event; để biết service khác đã theo kịp chưa
+             */
+            version: number;
         };
         /** SellerProductList */
         SellerProductList: {
@@ -701,6 +738,15 @@ export interface components {
             category_id: string;
             /** Category Ids */
             category_ids: string[];
+        };
+        /** WrittenAttribute */
+        WrittenAttribute: {
+            /** Key */
+            key: string;
+            /** Value */
+            value: string;
+            /** Confidence */
+            confidence?: number | null;
         };
     };
     responses: never;
@@ -1196,6 +1242,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SellerProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_attributes_v1_internal_products__product_id__attributes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttributesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributesWritten"];
                 };
             };
             /** @description Validation Error */

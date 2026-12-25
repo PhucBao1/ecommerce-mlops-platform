@@ -528,6 +528,11 @@
             "title": "Status",
             "description": "unsupported: danh mục chưa có khung thuộc tính"
           },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Gợi ý tính trên bản này của sản phẩm; nhỏ hơn bản vừa lưu thì hỏi lại sau"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/SuggestionOut"
@@ -546,6 +551,7 @@
         "type": "object",
         "required": [
           "status",
+          "version",
           "items",
           "missing"
         ],

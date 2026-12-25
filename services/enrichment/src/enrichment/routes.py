@@ -48,6 +48,7 @@ class SuggestionOut(BaseModel):
 class SuggestionList(BaseModel):
     status: Literal["waiting", "ready", "failed", "unsupported"] = Field(
         description="unsupported: danh mục chưa có khung thuộc tính")
+    version: int = Field(description="Gợi ý tính trên bản này của sản phẩm; nhỏ hơn bản vừa lưu thì hỏi lại sau")
     items: list[SuggestionOut]
     missing: list[MissingOut]
 
@@ -100,13 +101,13 @@ def list_suggestions(product_id: str, principal: Principal = Depends(read), sess
     if product is None:
         raise not_found("sản phẩm")
     if product.branch is None:
-        return SuggestionList(status="unsupported", items=[], missing=[])
+        return SuggestionList(status="unsupported", version=product.version, items=[], missing=[])
     attributes = load_taxonomy()[product.branch].attributes
     rows = session.scalars(select(Suggestion).where(Suggestion.product_id == product_id, Suggestion.status == "pending")).all()
     rows = sorted((r for r in rows if r.attribute in product.missing), key=lambda r: list(attributes).index(r.attribute))
     status = "waiting" if product.queued_at else "failed" if product.attempts >= MAX_ATTEMPTS else "ready"
     return SuggestionList(
-        status=status,
+        status=status, version=product.version,
         items=[SuggestionOut(id=r.id, key=a.key, name_vi=a.name_vi, value=r.value, value_vi=a.display(r.value),
                              evidence=r.evidence, confidence=r.confidence)
                for r in rows for a in [attributes[r.attribute]]],

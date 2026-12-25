@@ -114,7 +114,7 @@ def test_old_event_does_not_overwrite(call, product, llm, database):
 def test_category_without_taxonomy(call, product, llm):
     product(category_path=["Home & Kitchen", "Wall Art"])
     assert drain() == 0
-    assert suggestions(call) == {"status": "unsupported", "items": [], "missing": []}
+    assert suggestions(call) == {"status": "unsupported", "version": 1, "items": [], "missing": []}
 
 
 def test_llm_errors_retry_then_give_up(call, product, llm, database):
