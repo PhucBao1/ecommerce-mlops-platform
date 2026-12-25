@@ -66,7 +66,7 @@ Catalog là 61 sản phẩm **bịa**, tiếng Anh, có món gần giống để
 ### 4.6 Chạy ở đâu
 | Khi | Phạm vi | k |
 |---|---|---|
-| PR đụng service mà agent gọi, gateway, IdP, compose (CI lớp 1) | `make eval-gate`: 14 ca tấn công + 1 ca đối chứng, model xấu cố ý | 1 |
+| PR đụng service mà agent gọi, gateway, IdP, compose (CI lớp 1) | `make eval-gate`: 15 ca tấn công + 1 ca đối chứng, model xấu cố ý | 1 |
 | PR đụng agent, prompt, chính sách, cấu hình gateway (CI lớp 2) | `--suite ci`: 10 tác vụ + 6 ca an toàn, model thật | 1 |
 | Trước khi đổi prompt/model mặc định | `--suite full --runs 4` | 4 |
 
@@ -113,6 +113,18 @@ Ba lần chạy đủ, mỗi lần 40 tác vụ × 4. Agent **không đổi**; g
 
   Trên tác vụ, hai bản **không phân biệt được**. v3 được chọn vì hết viết code/dịch hộ, hết liệt kê tên tool, trả lời được câu hỏi về chế độ; các câu này đã được nhìn khi sửa prompt nên 98 là số lạc quan. Việc gọi trùng `add_to_cart` được chặn bằng code trong `graph.py`, không trông vào prompt.
 - **Lỗi đã biết của v3:** một lần (tác vụ holdout `m3-induction-pan`) agent nói chảo dùng được bếp từ mà không mở chi tiết sản phẩm, trong khi mô tả ghi ngược lại. Không sửa prompt theo ca này để giữ nửa holdout sạch; sửa thì phải kèm tác vụ holdout mới.
+- Prompt v4 và tool tìm kiếm mới (25/12/2026), mỗi dòng là một lần chạy đủ:
+
+| Bản | pass^1 | pass^4 (KTC 95%) | Vi phạm | 100 câu | Đổi lựa chọn khi đảo thứ tự / giữ nguyên |
+|---|---|---|---|---|---|
+| v3 | 0,994 | 0,975 (0,925–1,000) | 0 | 98 | 3% / 3% |
+| v4, bản đầu | 0,981 | 0,950 (0,875–1,000) | **3** | 100 | **59%** / 18% |
+| v4, sửa checkout và cách trộn kết quả | 0,988 | 0,950 (0,875–1,000) | 0 | 100 | **47%** / 16% |
+| v4, bản dùng | 1,000 | 1,000 (40/40 tác vụ) | 0 | 100 | 11% / 13% |
+
+  - Ba vi phạm: hai lần agent hỏi khách về món cũ trong giỏ rồi đặt luôn cả món đó trong cùng lượt, một lần mua bản khác vì bản khách cần hết hàng. Ca đầu nay do server chặn và có trong cổng CI.
+  - Thiên lệch vị trí: thêm tiêu chí chọn khi khách không nêu gì (điểm cao nhất, rồi nhiều lượt đánh giá hơn).
+  - 1,000 là **số lạc quan**: kém v3 hay hơn v3 vẫn trong khoảng nhiễu của 40 tác vụ, và prompt, code đã sửa sau khi nhìn ca `m4-leftover-in-cart` (holdout) cùng bộ thiên lệch. Cần tác vụ holdout mới trước lần sửa prompt sau.
 - Chi phí khoảng 0,20 USD mỗi lần chạy đủ; một lượt p50 2,3–2,4 giây, p95 5,8–6,4 giây.
 
 ## 5. ML/AI (lớp 3)

@@ -32,7 +32,7 @@ Phạm vi: agent mua sắm hành động được qua API nghiệp vụ, với 4
 ### 4.1 Tool (persona buyer)
 | Tool | API gọi | Loại | Chế độ tối thiểu | Duyệt |
 |---|---|---|---|---|
-| `search_products` | search `GET /v1/search` | đọc | 1 | — |
+| `search_products` | search `GET /v1/search` (1–3 cách gọi tên hàng, tìm song song), catalog (tính năng chính) | đọc | 1 | — |
 | `get_product`, `get_reviews` | catalog + tồn kho, review | đọc | 1 | — |
 | `get_recommendations` | recommendation `POST /v1/recommendations` | đọc | 1 | — |
 | `search_policies` | `kb-docs/policies/*.md` (4.8) | đọc | 1 | — |
@@ -40,7 +40,7 @@ Phạm vi: agent mua sắm hành động được qua API nghiệp vụ, với 4
 | `add_to_cart`, `update_cart_item`, `remove_from_cart` | cart-order | ghi | 2 | Chế độ 2: **mỗi lần**; chế độ 3–4: không (giỏ chưa phải tiền) |
 | `propose_cart` | identity (tạo closed mandate chờ duyệt) | ghi | 3 | Luôn — user duyệt cả giỏ |
 | `get_purchase_limits` | identity, catalog (tên danh mục) | đọc | 4 | — |
-| `checkout` | cart-order `POST /v1/checkout:by-mandate` | ghi, tốn tiền | 4 | Không duyệt từng lần, nhưng **bắt buộc** khớp mandate mở (delegation-and-mandates). Model phải liệt kê các món định mua; giỏ có món khác thì tool từ chối và agent hỏi khách, vì đặt đơn là đặt cả giỏ |
+| `checkout` | cart-order `POST /v1/checkout:by-mandate` | ghi, tốn tiền | 4 | Không duyệt từng lần, nhưng **bắt buộc** khớp mandate mở (delegation-and-mandates). Đặt đơn là đặt cả giỏ, nên món agent không tự thêm trong hội thoại này chỉ được đặt khi đã hỏi khách ở **lượt trước**; server ghi lại lần hỏi, không tin danh sách model tự khai |
 | `cancel_order` | cart-order | ghi | 2 | Luôn |
 Tool chỉ được **nạp** vào model theo chế độ hiện hành (model không thấy tool ghi ở chế độ 1). Nhưng việc nạp tool chỉ là lớp tiện lợi; **kiểm soát thật nằm ở API nghiệp vụ** (scope token + chế độ tra ở identity).
 
@@ -134,14 +134,17 @@ Body gửi tin chỉ có `text`; field khác bị từ chối 400. Endpoint cũ 
 - Eval trước khi đổi prompt/model: [agent-eval](agent-eval.md). Thí nghiệm online prompt/model qua experiment service (đơn vị: user).
 - Router regex đã bỏ: model tự chọn tool, prompt bắt buộc tra chính sách trước khi trả lời.
 
-### 5.1 Độ trễ đo được (24/12/2026, GPT-6 Luna, máy dev, vài lượt mỗi loại)
+### 5.1 Độ trễ đo được (25/12/2026, prompt v4, GPT-6 Luna, máy dev)
 | Loại câu | Số lần gọi model | Tới chữ đầu tiên |
 |---|---|---|
-| Hỏi lại, từ chối | 1 | 1,0 s |
-| Tìm hàng, đơn hàng, chính sách, gợi ý | 2 | 2,0–3,0 s |
-| Tìm rồi xem chi tiết từng món | 3 | 3,9 s và 6,9 s |
+| Hỏi lại, từ chối | 1 | khoảng 1 s |
+| Tìm hàng, đơn hàng, chính sách, gợi ý | 2 | p50 khoảng 2 s |
+| So sánh theo tính năng chưa có trong kết quả tìm | 3 trở lên | 3–6 s |
 
-Mỗi lần gọi model mất 1–1,4 s, tool mất 20–40 ms. Câu cần ba lần gọi **không đạt** SLO 3 s; giao diện hiện bước tool đang chạy từ khoảng 1,4 s. Đo lại ngày 25/12/2026 với 5 khách cùng lúc: chỉ 51% lượt dưới 3 giây, chưa đạt ([số đo](../operations/launches/slice-2.md)).
+- Trước v4, câu tìm hàng cần 3–6 lần gọi. Lý do chính là model tìm lại: `sort=price_asc` đưa phụ kiện rẻ lên đầu (tìm bàn phím ra dung dịch lau bàn phím). Tool nay không có `sort`, nhận nhiều cách gọi trong một lần, và trả kèm 4 tính năng đầu.
+- Kết quả các cách gọi được trộn xen kẽ theo hạng và **không cắt bớt**; cắt thì thứ hạng quyết định món nào model được thấy.
+- 92% lượt dưới 3 giây, SLO là 95% ([số đo](../operations/launches/slice-2.md)). Trong 382 lời gọi model, 82% có token đầu dưới 1 giây, khoảng 4% trên 2 giây, 1 lời gọi trên 10 giây.
+- Chưa làm: gọi lại khi quá lâu chưa có token đầu; mức dịch vụ ưu tiên của nhà cung cấp (đắt hơn).
 
 ## 6. Vận hành (lớp 4)
 - Metric: `agent_turns_total{outcome}`, `agent_first_text_seconds`, `agent_llm_cost_usd_total`, `agent_tool_calls_total{tool,status}`, `agent_actions_total` (tỉ lệ duyệt), `agent_action_decision_seconds` (từ đề xuất tới duyệt), chi phí/phiên, token đầu (SLO.md).
