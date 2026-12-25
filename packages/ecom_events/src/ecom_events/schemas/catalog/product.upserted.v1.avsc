@@ -6,7 +6,7 @@
   "fields": [
     {"name": "product_id", "type": "string"},
     {"name": "variant_id", "type": "string", "doc": "Biến thể mặc định"},
-    {"name": "source_id", "type": "string", "doc": "parent_asin của Amazon Reviews 2023"},
+    {"name": "source_id", "type": "string", "doc": "parent_asin của Amazon Reviews 2023, hoặc seller:… khi người bán tự đăng"},
     {"name": "title", "type": "string"},
     {"name": "brand", "type": ["null", "string"], "default": null},
     {"name": "category_id", "type": "string"},
@@ -19,7 +19,7 @@
     {"name": "thumbnail_url", "type": ["null", "string"], "default": null},
     {"name": "rating_avg", "type": "double", "default": 0.0},
     {"name": "rating_count", "type": "int", "default": 0},
-    {"name": "status", "type": "string", "doc": "ACTIVE | HIDDEN"},
+    {"name": "status", "type": "string", "doc": "DRAFT | ACTIVE | HIDDEN; khách chỉ thấy ACTIVE"},
     {"name": "version", "type": "int"}
   ]
 }

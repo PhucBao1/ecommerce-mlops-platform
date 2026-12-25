@@ -115,10 +115,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Products */
+        get: operations["list_products_v1_seller_products_get"];
+        put?: never;
+        /**
+         * Create Product
+         * @description Tạo bản nháp: khách chưa thấy, đăng bằng `:publish`.
+         */
+        post: operations["create_product_v1_seller_products_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Own Product */
+        get: operations["get_own_product_v1_seller_products__product_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Product */
+        patch: operations["update_product_v1_seller_products__product_id__patch"];
+        trace?: never;
+    };
+    "/v1/seller/products/{product_id}:publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish Product */
+        post: operations["publish_product_v1_seller_products__product_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/products/{product_id}:archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Product
+         * @description Ẩn khỏi sàn. Đơn cũ giữ bản chụp riêng nên không ảnh hưởng.
+         */
+        post: operations["archive_product_v1_seller_products__product_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/variants/{variant_id}/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Price
+         * @description Chặn đổi quá ±50% một lần (US-3.6 AC1). Bản nháp chưa ai thấy nên sửa tự do.
+         */
+        patch: operations["change_price_v1_seller_variants__variant_id__price_patch"];
+        trace?: never;
+    };
+    "/v1/seller/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Changes */
+        get: operations["list_changes_v1_seller_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/changes/{change_id}:undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Change
+         * @description Trả các trường về giá trị trước thay đổi (US-3.6 AC2). Không áp giới hạn ±50%: đây là giá đã từng dùng.
+         */
+        post: operations["undo_change_v1_seller_changes__change_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Variant Owners
+         * @description Biến thể thuộc shop nào, kể cả nháp và đã ẩn — cart-order kiểm quyền trước khi sửa tồn kho.
+         */
+        get: operations["variant_owners_v1_internal_variants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActorOut */
+        ActorOut: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "user" | "agent";
+        };
+        /** AttributeIn */
+        AttributeIn: {
+            /** Key */
+            key: string;
+            /** Value */
+            value: string;
+        };
         /** AttributeOut */
         AttributeOut: {
             /** Key */
@@ -159,10 +327,83 @@ export interface components {
             /** Name Vi */
             name_vi: string | null;
         };
+        /** ChangeList */
+        ChangeList: {
+            /** Items */
+            items: components["schemas"]["ChangeOut"][];
+            /** Next Page Token */
+            next_page_token?: string | null;
+        };
+        /** ChangeOut */
+        ChangeOut: {
+            /** Id */
+            id: number;
+            /** Product Id */
+            product_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "create" | "update" | "price" | "publish" | "archive" | "undo";
+            /** Before */
+            before: Record<string, never>;
+            /** After */
+            after: Record<string, never>;
+            actor: components["schemas"]["ActorOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Undone */
+            undone: boolean;
+            /** Can Undo */
+            can_undo: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** PriceIn */
+        PriceIn: {
+            /** Revision */
+            revision: number;
+            /** Price Cents */
+            price_cents: number;
+        };
+        /** ProductCreate */
+        ProductCreate: {
+            /** Title */
+            title: string;
+            /** Category Id */
+            category_id: string;
+            /** Brand */
+            brand?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Features
+             * @default []
+             */
+            features: string[];
+            /**
+             * Attributes
+             * @default []
+             */
+            attributes: components["schemas"]["AttributeIn"][];
+            /**
+             * Images
+             * @default []
+             */
+            images: string[];
+            /** Price Cents */
+            price_cents: number;
         };
         /** ProductDetail */
         ProductDetail: {
@@ -216,6 +457,28 @@ export interface components {
             /** Next Page Token */
             next_page_token?: string | null;
         };
+        /**
+         * ProductPatch
+         * @description Chỉ trường có gửi mới đổi. `revision` là bản người bán đang nhìn.
+         */
+        ProductPatch: {
+            /** Revision */
+            revision: number;
+            /** Title */
+            title?: string;
+            /** Category Id */
+            category_id?: string;
+            /** Brand */
+            brand?: string | null;
+            /** Description */
+            description?: string;
+            /** Features */
+            features?: string[];
+            /** Attributes */
+            attributes?: components["schemas"]["AttributeIn"][];
+            /** Images */
+            images?: string[];
+        };
         /** ProductSummary */
         ProductSummary: {
             /** Id */
@@ -241,6 +504,102 @@ export interface components {
             rating_avg: number;
             /** Rating Count */
             rating_count: number;
+        };
+        /** RevisionIn */
+        RevisionIn: {
+            /** Revision */
+            revision: number;
+        };
+        /** SellerProduct */
+        SellerProduct: {
+            /** Id */
+            id: string;
+            /** Default Variant Id */
+            default_variant_id: string;
+            /** Title */
+            title: string;
+            /** Brand */
+            brand: string | null;
+            /** Category Id */
+            category_id: string;
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /** Price Cents */
+            price_cents: number;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /** Rating Avg */
+            rating_avg: number;
+            /** Rating Count */
+            rating_count: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "DRAFT" | "ACTIVE" | "HIDDEN";
+            /** Revision */
+            revision: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** SellerProductDetail */
+        SellerProductDetail: {
+            /** Id */
+            id: string;
+            /** Default Variant Id */
+            default_variant_id: string;
+            /** Title */
+            title: string;
+            /** Brand */
+            brand: string | null;
+            /** Category Id */
+            category_id: string;
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /** Price Cents */
+            price_cents: number;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /** Rating Avg */
+            rating_avg: number;
+            /** Rating Count */
+            rating_count: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "DRAFT" | "ACTIVE" | "HIDDEN";
+            /** Revision */
+            revision: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Description */
+            description: string;
+            /** Features */
+            features: string[];
+            /** Attributes */
+            attributes: components["schemas"]["AttributeOut"][];
+            /** Images */
+            images: string[];
+        };
+        /** SellerProductList */
+        SellerProductList: {
+            /** Items */
+            items: components["schemas"]["SellerProduct"][];
+            /** Next Page Token */
+            next_page_token?: string | null;
         };
         /** SellerRef */
         SellerRef: {
@@ -282,6 +641,27 @@ export interface components {
             attributes: {
                 [key: string]: string;
             };
+        };
+        /** VariantOwner */
+        VariantOwner: {
+            /** Variant Id */
+            variant_id: string;
+            /** Product Id */
+            product_id: string;
+            /** Seller Id */
+            seller_id: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "DRAFT" | "ACTIVE" | "HIDDEN";
+        };
+        /** VariantOwnerList */
+        VariantOwnerList: {
+            /** Items */
+            items: components["schemas"]["VariantOwner"][];
         };
         /** VariantPrice */
         VariantPrice: {
@@ -510,6 +890,344 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VariantPrice"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_products_v1_seller_products_get: {
+        parameters: {
+            query?: {
+                status?: ("DRAFT" | "ACTIVE" | "HIDDEN") | null;
+                q?: string;
+                page_size?: number;
+                page_token?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerProductList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_product_v1_seller_products_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_own_product_v1_seller_products__product_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_product_v1_seller_products__product_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_product_v1_seller_products__product_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_product_v1_seller_products__product_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_price_v1_seller_variants__variant_id__price_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_changes_v1_seller_changes_get: {
+        parameters: {
+            query?: {
+                product_id?: string | null;
+                page_size?: number;
+                page_token?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_change_v1_seller_changes__change_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                change_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    variant_owners_v1_internal_variants_get: {
+        parameters: {
+            query: {
+                /** @description Tối đa 100 ID */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantOwnerList"];
                 };
             };
             /** @description Validation Error */

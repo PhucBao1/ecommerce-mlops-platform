@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from ecom_events.consumer import ProcessedEvent  # noqa: F401  (cùng metadata)
 from ecom_events.outbox import Base, OutboxEvent  # noqa: F401
-from sqlalchemy import ForeignKey, Numeric, Text, func
+from sqlalchemy import DateTime, ForeignKey, Numeric, Text, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -49,7 +49,8 @@ class Product(Base):
     released_on: Mapped[date | None]
     status: Mapped[str] = mapped_column(server_default="ACTIVE")
     content_hash: Mapped[str]
-    version: Mapped[int] = mapped_column(server_default="1")
+    version: Mapped[int] = mapped_column(server_default="1")  # mọi thay đổi, để consumer bỏ event cũ
+    revision: Mapped[int] = mapped_column(server_default="1")  # chỉ khi nội dung bị sửa, để khóa lạc quan
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -96,3 +97,28 @@ class ProductImage(Base):
     product_id: Mapped[str] = mapped_column(ForeignKey("products.id"), primary_key=True)
     position: Mapped[int] = mapped_column(primary_key=True)
     url: Mapped[str] = mapped_column(Text)
+
+
+class PriceHistory(Base):
+    __tablename__ = "price_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    variant_id: Mapped[str] = mapped_column(ForeignKey("variants.id"))
+    price_cents: Mapped[int]
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AuditLog(Base):
+    """Nhật ký thay đổi của người bán. `before`/`after` chỉ chứa trường đã đổi, đủ để hoàn tác."""
+
+    __tablename__ = "seller_audit_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    seller_id: Mapped[str]
+    product_id: Mapped[str] = mapped_column(ForeignKey("products.id"))
+    action: Mapped[str]
+    before: Mapped[dict] = mapped_column(JSONB)
+    after: Mapped[dict] = mapped_column(JSONB)
+    actor: Mapped[dict] = mapped_column(JSONB)
+    undo_of: Mapped[int | None] = mapped_column(ForeignKey("seller_audit_log.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

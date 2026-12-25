@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session, selectinload
 from catalog import cache
 from catalog.db import db
 from catalog.events import product_upserted
-from catalog.models import Category, Product, ProductAttribute, ProductImage, Seller, Variant
+from catalog.models import Category, PriceHistory, Product, ProductAttribute, ProductImage, Seller, Variant
 from catalog.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -103,14 +103,16 @@ def upsert_batch(session: Session, rows: list[dict]) -> list[str]:
         .options(selectinload(Product.variants), selectinload(Product.attributes),
                  selectinload(Product.images)))}
     changed: list[tuple[Product, list[str]]] = []
+    new_prices: list[Product] = []
     for row in rows:
         source = row["parent_asin"]
         details = json.loads(row["details"])
         content = {k: v for k, v in row.items() if k not in ("selected_rank", "rating_avg", "rating_count")}
         content_hash = _digest(json.dumps(content, sort_keys=True, default=str), length=64)
         product = existing.get(source)
-        if product is not None and product.content_hash == content_hash:
+        if product is not None and product.content_hash in (content_hash, "seller"):  # người bán đã sửa thì giữ bản của họ
             continue
+        old_price = product.default_variant.price_cents if product else None
         if product is None:
             # Điểm sao chỉ lấy từ Amazon lần đầu; sau đó do review service cập nhật (4.5)
             product = Product(id=f"prd_{source.lower()}", source_id=source, version=0, status="ACTIVE",
@@ -125,6 +127,7 @@ def upsert_batch(session: Session, rows: list[dict]) -> list[str]:
             product.images.clear()
             session.flush()  # xóa dòng cũ trước khi chèn cùng khóa
             product.updated_at = func.now()
+            product.revision += 1
         product.seller_id = seller_id(row["store"]) if row["store"] else None
         product.category_id = category_ids(row["category_path"])[-1]
         product.brand = row["brand"]
@@ -139,7 +142,10 @@ def upsert_batch(session: Session, rows: list[dict]) -> list[str]:
                               for i, (k, v) in enumerate(dict(pairs).items())]
         product.images = [ProductImage(position=i, url=u) for i, u in enumerate(row["images"])]
         changed.append((product, row["category_path"]))
+        if old_price != row["price_cents"]:
+            new_prices.append(product)
     session.flush()
+    session.add_all(PriceHistory(variant_id=p.default_variant.id, price_cents=p.default_variant.price_cents) for p in new_prices)
     for product, path in changed:
         product_upserted(session, product, path)
     return [p.id for p, _ in changed]
