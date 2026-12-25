@@ -973,7 +973,7 @@
           },
           "value": {
             "type": "string",
-            "maxLength": 500,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Value"
           }
@@ -1272,7 +1272,7 @@
           "features": {
             "items": {
               "type": "string",
-              "maxLength": 500,
+              "maxLength": 2000,
               "minLength": 1
             },
             "type": "array",
@@ -1529,7 +1529,7 @@
           "features": {
             "items": {
               "type": "string",
-              "maxLength": 500,
+              "maxLength": 2000,
               "minLength": 1
             },
             "type": "array",

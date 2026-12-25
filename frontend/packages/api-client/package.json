@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": { ".": "./src/index.ts", "./browser": "./src/browser.ts" },
   "scripts": {
     "gen": "for s in agent-api cart-order catalog identity notification payment-sim recommendation review search tracking-ingest; do openapi-typescript ../../../docs/reference/openapi/$s.json -o src/generated/$s.ts || exit 1; done",
     "typecheck": "tsc --noEmit"
