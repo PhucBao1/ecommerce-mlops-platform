@@ -1,0 +1,25 @@
+[project]
+name = "forecast-ml"
+version = "0.1.0"
+description = "Bảng nhu cầu ngày, backtest và dự báo 14 ngày theo sản phẩm (US-3.5)"
+requires-python = "==3.10.*"
+dependencies = [
+    "numpy>=1.26,<3",
+    "pyarrow>=16",
+    "scipy>=1.11",
+    "lightgbm==4.7.0",
+    # Bản 2.x còn chạy Python 3.10 cùng Chronos-2; Chronos-3 (3.x) chưa đánh giá
+    "chronos-forecasting==2.3.2",
+    "torch>=2.4",
+    # Bản ghi trong config của amazon/chronos-2; không đặt sàn thì uv giải về 4.41
+    "transformers>=4.49,<5",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==8.3.4",
+]
+
+[tool.uv]
+# Chạy tại chỗ bằng PYTHONPATH=ml/forecast/src (make forecast), không đóng gói
+package = false
