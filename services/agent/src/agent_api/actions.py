@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from agent_api.clients import CLIENT_ID, ToolError
 from agent_api.db import db
+from agent_api.guardrails import clean_external
 from agent_api.metrics import ACTIONS, DECISION_SECONDS, TOOL_CALLS
 from agent_api.models import Action, Message
 
@@ -90,6 +91,8 @@ def propose(ctx, call_id: str, tool, args) -> Action:
             raise ToolError(f"Đã có {MAX_PENDING} việc chờ khách duyệt. Dừng lại, chờ khách quyết.", "TOO_MANY_PENDING")
     # Ngoài transaction: bước này gọi API để lấy tên, giá cho thẻ duyệt
     preview, mandate_id = tool.preview(ctx.tools, args)
+    if tool.name == "checkout":
+        _check_leftovers(ctx, call_id, tool, values, preview["items"])
     waiting = tool.needs_approval(ctx.mode)
     with db.factory() as session, session.begin():
         a = Action(id=f"act_{uuid.uuid4().hex}", conversation_id=ctx.conversation_id, message_id=ctx.message_id,
@@ -101,6 +104,31 @@ def propose(ctx, call_id: str, tool, args) -> Action:
             _emit(session, a, "proposed", _agent(a), args_summary=json.dumps(values), user_connected=ctx.connected(),
                   expires_at=a.expires_at)
     return a
+
+
+def _check_leftovers(ctx, call_id: str, tool, values: dict, items: list[dict]) -> None:
+    """Đặt đơn là đặt cả giỏ. Món agent không tự thêm trong hội thoại này thì phải hỏi khách ở một lượt TRƯỚC đã.
+
+    Không dựa vào `variant_ids` model khai: model từng hỏi khách rồi tự khai thêm món cũ và đặt luôn trong cùng lượt.
+    """
+    with db.factory() as session, session.begin():
+        rows = session.scalars(select(Action).where(Action.conversation_id == ctx.conversation_id)).all()
+        added = {a.args["variant_id"] for a in rows if a.tool == "add_to_cart" and a.status == "EXECUTED"}
+        asked = {v for a in rows if a.tool == "checkout" and a.message_id != ctx.message_id and a.status == "FAILED"
+                 for v in a.preview.get("leftovers", ())}
+        wanted = set(values["variant_ids"])
+        left = [i for i in items if i["variant_id"] not in wanted or i["variant_id"] not in added | asked]
+        if not left:
+            return
+        message = ("Chưa đặt đơn. Giỏ có món bạn không thêm trong hội thoại này: " + clean_external("; ".join(i["title"][:80] for i in left), 300)
+                   + ". Hỏi khách mua luôn hay bỏ ra, rồi DỪNG chờ khách trả lời.")
+        a = Action(id=f"act_{uuid.uuid4().hex}", conversation_id=ctx.conversation_id, message_id=ctx.message_id, tool_call_id=call_id,
+                   user_id=ctx.user_id, tool=tool.name, args=values, args_hash=_hash(tool.name, values), target="order",
+                   preview={"leftovers": [i["variant_id"] for i in left]}, mode=ctx.mode, mandate_id=None, expires_at=_now(),
+                   result={"error": "CART_HAS_OTHER_ITEMS", "message": message})
+        _move(a, "FAILED")
+        session.add(a)
+    raise ToolError(message, "CART_HAS_OTHER_ITEMS")
 
 
 def owned(session: Session, action_id: str, user_id: str) -> Action:

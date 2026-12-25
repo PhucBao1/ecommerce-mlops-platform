@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 BUSY = timedelta(minutes=3)
 KEEP_WITH_CONSENT, KEEP_WITHOUT = timedelta(days=30), timedelta(hours=24)  # DATA_PRIVACY mục 4
 MAX_CARDS = 6
-PRODUCT_LINK = re.compile(r"\]\(/p/([A-Za-z0-9_-]{1,40})\)")
+PRODUCT_LINK = re.compile(r"\]\(\s*/p/([A-Za-z0-9_-]{1,40})\)")
 MODES = {1: "chỉ tư vấn", 2: "làm theo chỉ dẫn, khách duyệt từng việc", 3: "chọn hộ, khách duyệt cả giỏ",
          4: "mua trong hạn mức khách đã duyệt"}
 

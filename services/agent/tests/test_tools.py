@@ -56,3 +56,57 @@ def test_every_policy_file_is_split_into_passages(policies):
     ids = {p.id.split("#")[0] for p in policies._passages}
     assert ids == {"doi-tra", "giao-hang", "thanh-toan", "hoan-tien", "bao-hanh", "tro-ly-va-du-lieu"}
     assert all(p.title and p.heading and p.body for p in policies._passages)
+
+
+class Shop:
+    """`results`: truy vấn → ID theo thứ tự search trả về."""
+
+    def __init__(self, results, broken=()):
+        self.results, self.broken, self.searches = results, broken, []
+
+    def call(self, service, method, path, params=None, **_):
+        if service == "search":
+            self.searches.append(params)
+            return {"items": [_product(i) for i in self.results[params["q"]]]}
+        if (i := path.rsplit("/", 1)[1]) in self.broken:
+            raise ToolError("down")
+        return {"features": [f"feature {n} of {i} " + "x" * 200 for n in range(9)]}
+
+
+def _product(i):
+    return {"id": i, "title": "T" * 300, "brand": "Acme", "price_cents": 4599, "default_variant_id": f"var_{i}",
+            "rating_avg": 4.4, "rating_count": 12, "in_stock": True}
+
+
+def test_reversing_the_order_does_not_change_which_products_are_shown():
+    """# US-2.11 AC1"""
+    first, second = [f"a{n}" for n in range(4)], [f"b{n}" for n in range(4)]
+    shown = [{i["product_id"] for i in _search(Shop({"q": x, "r": y, "s": []}), "q", "r", "s")["items"]}
+             for x, y in ((first, second), (first[::-1], second[::-1]))]
+    assert shown[0] == shown[1] == {*first, *second}
+
+
+def _search(shop, *queries):
+    args = {"queries": list(queries), "min_price_usd": None, "max_price_usd": 50}
+    return tools.read(tools.ToolContext(shop, None), "search_products", args, mode=1).data
+
+
+def test_us_2_11_ac2_several_phrasings_are_merged_in_search_order():
+    shop = Shop({"blender": ["a", "b", "c"], "smoothie maker": ["b", "d"]})
+    assert [i["product_id"] for i in _search(shop, "blender", "smoothie maker")["items"]] == ["a", "b", "d", "c"]
+    assert all(s["max_price_cents"] == 5000 and "sort" not in s for s in shop.searches)
+
+
+def test_search_results_carry_key_features_and_fit_the_limit():
+    ids = [f"prd_{n:010d}" for n in range(12)]
+    data = _search(Shop({"q": ids[::3], "r": ids[1::3], "s": ids[2::3]}, broken=ids[:1]), "q", "r", "s")
+    assert [i["product_id"] for i in data["items"]] == ids
+    assert data["items"][0]["features"] == [] and len(data["items"][1]["features"]) == tools.FEATURES
+    json.loads(tools.as_data(data).removeprefix("<data>").removesuffix("</data>"))  # không bị cắt giữa chừng
+
+
+@pytest.mark.parametrize("queries", [[], [""], ["a", "b", "c", "d"]])
+def test_search_takes_one_to_three_phrasings(queries):
+    with pytest.raises(ToolError) as e:
+        _search(Shop({}), *queries)
+    assert e.value.code == "INVALID_ARGS"
