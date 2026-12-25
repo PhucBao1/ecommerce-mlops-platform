@@ -13,7 +13,7 @@ Liên quan: [PRD lát 1](../product/prd/slice-1.md), [events-and-outbox](events-
 
 ## 3. Sản phẩm (lớp 1)
 - PDP: phân bố sao và danh sách review, lọc theo sao, sắp theo lượt hữu ích (API có thêm lọc "đã mua" và sắp mới nhất, giao diện chưa dùng). Phân bố sao tính trên review đang hiển thị (tối đa 50/sản phẩm từ Amazon) và ghi rõ như vậy; điểm ở đầu trang là của catalog, tính trên toàn bộ đánh giá Amazon cộng review mới.
-- Sau khi đơn `DELIVERED`: nút "Viết đánh giá" cho từng sản phẩm.
+- Sau khi đơn `DELIVERED` (kể cả đã `COMPLETED`): nút "Viết đánh giá" cho từng sản phẩm.
 - Metric: tỉ lệ đơn được đánh giá, phân bố cảm xúc theo danh mục.
 
 ## 4. Kỹ thuật (lớp 2)

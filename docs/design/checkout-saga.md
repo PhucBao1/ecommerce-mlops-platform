@@ -28,6 +28,7 @@ stateDiagram-v2
   AWAITING_PAYMENT --> CANCELLED: payment.failed / hết hạn 15 phút / user hủy
   CONFIRMED --> SHIPPED
   SHIPPED --> DELIVERED
+  DELIVERED --> COMPLETED: khách bấm đã nhận / quá 4 ngày
   CONFIRMED --> CANCELLED: user hủy trước khi giao (hoàn tiền)
 ```
 **Thêm trạng thái `AWAITING_PAYMENT`** so với GLOSSARY (thanh toán có bước chuyển hướng như cổng thật, xem payment-sim) → cập nhật GLOSSARY.
@@ -51,8 +52,9 @@ Mỗi bước ghi event vào outbox trong cùng transaction (`order.*`, `invento
 | `POST /v1/checkout` | **Bắt buộc `Idempotency-Key`**; body: `address`, `payment_method{simulated|cod}`, `expected_total_cents`, `mandate_id` (tùy chọn, giỏ do trợ lý chọn); trả `order_id`, `status`, `payment_redirect_url` |
 | `GET /v1/orders`, `GET /v1/orders/{id}` | Chỉ đơn của mình (C6) |
 | `POST /v1/orders/{id}:cancel` | Idempotency-Key; trước `SHIPPED` |
+| `POST /v1/orders/{id}:complete` | Idempotency-Key; khách bấm "Đã nhận được hàng", token agent bị từ chối ([ledger-and-payout](ledger-and-payout.md) 4.3) |
 | Nội bộ: `POST /v1/orders/{id}:ship`, `:deliver` | Vai trò ops/admin; ngoài ra job giả lập vận chuyển theo `AUTO_SHIP_SECONDS`, `AUTO_DELIVER_SECONDS` |
-| Nội bộ (làm cùng review): `GET /v1/internal/orders/{id}/items?user_id=` | Service account `svc-review`: kiểm đơn thuộc user, đã `DELIVERED`, có sản phẩm (dùng cho review "đã mua") |
+| Nội bộ (làm cùng review): `GET /v1/internal/orders/{id}/items?user_id=` | Service account `svc-review`: kiểm đơn thuộc user, đã `DELIVERED` hoặc `COMPLETED`, có sản phẩm (dùng cho review "đã mua") |
 
 COD: bỏ bước 3, đơn `CONFIRMED` ngay sau giữ hàng, thanh toán ghi nhận khi `DELIVERED`.
 

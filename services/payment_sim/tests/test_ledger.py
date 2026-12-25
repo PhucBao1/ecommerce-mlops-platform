@@ -13,7 +13,7 @@ from payment_sim.reconcile import reconcile
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 
-CLEAN = {"unbalanced": [], "gateway_vs_payments": [], "charge_vs_payments": [], "gateway_balance": []}
+CLEAN = {"unbalanced": [], "gateway_vs_payments": [], "charge_vs_payments": [], "order_vs_payments": [], "gateway_balance": []}
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def balances(database, order="ord_00000001"):
         return ledger.balance(s, "gateway"), ledger.balance(s, "held", order)
 
 
-def test_us_3_12_ac1_payment_and_refund_are_balanced_entries(paid, refund, database):
+def test_us_3_12_payment_and_refund_are_balanced_entries(paid, refund, database):
     p = paid()
     assert balances(database) == (10000, -10000)
     assert refund(p).json()["status"] == "REFUNDED"
@@ -50,13 +50,13 @@ def test_us_3_12_ac1_payment_and_refund_are_balanced_entries(paid, refund, datab
         assert [t.kind for t in s.scalars(select(LedgerTransaction).order_by(LedgerTransaction.id))] == ["charge", "refund"]
 
 
-def test_us_3_12_ac1_cod_is_charged_when_collected(create, database):
+def test_us_3_12_cod_is_charged_when_collected(create, database):
     create(provider="cod", amount=700)
     assert balances(database) == (700, -700)
     assert reconcile() == CLEAN
 
 
-def test_us_3_12_ac2_same_thing_is_recorded_once(client, create, database, chaos):
+def test_us_3_12_ac1_same_thing_is_recorded_once(client, create, database, chaos):
     chaos(SIM_DUPLICATE_IPN_RATE=1)
     p = create().json()
     client.post(f"/pay/{p['id']}", data={"result": "success"})
@@ -65,7 +65,7 @@ def test_us_3_12_ac2_same_thing_is_recorded_once(client, create, database, chaos
     assert balances(database) == (5000, -5000)
 
 
-def test_us_3_12_ac3_database_refuses_changes(paid, database):
+def test_us_3_12_ac2_database_refuses_changes(paid, database):
     paid()
     for sql in ("UPDATE ledger_entries SET amount_cents = 1", "DELETE FROM ledger_entries",
                 "UPDATE ledger_transactions SET reference = 'x'", "DELETE FROM ledger_transactions",
@@ -116,7 +116,7 @@ def test_us_3_12_random_history_always_sums_to_zero(paid, refund, database):
     assert reconcile() == CLEAN
 
 
-def test_us_3_12_ac4_reconcile_names_the_order(paid, database):
+def test_us_3_12_ac3_reconcile_names_the_order(paid, database):
     p = paid()
     with database.factory() as s, s.begin():
         ref = s.get(Payment, p["id"]).provider_ref
@@ -124,7 +124,7 @@ def test_us_3_12_ac4_reconcile_names_the_order(paid, database):
     assert reconcile()["gateway_vs_payments"] == ["ord_00000001"]
 
 
-def test_us_3_12_ac4_lost_ipn_is_reported_only_after_the_order_should_have_settled(client, create, database, chaos):
+def test_us_3_12_ac3_lost_ipn_is_reported_only_after_the_order_should_have_settled(client, create, database, chaos):
     chaos(SIM_DROP_IPN_RATE=1)
     p = create().json()
     client.post(f"/pay/{p['id']}", data={"result": "success"})

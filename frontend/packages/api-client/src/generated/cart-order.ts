@@ -186,6 +186,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{order_id}:complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Order
+         * @description Khách bấm "Đã nhận được hàng" (US-3.13 AC1): tiền chuyển cho người bán, nên agent không được bấm thay.
+         */
+        post: operations["complete_order_v1_orders__order_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders/{order_id}:ship": {
         parameters: {
             query?: never;
@@ -373,7 +393,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+            status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "COMPLETED" | "CANCELLED";
             /** Total Cents */
             total_cents: number;
             /** Payment Redirect Url */
@@ -403,7 +423,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+            status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "COMPLETED" | "CANCELLED";
             /** Total Cents */
             total_cents: number;
             /** Currency */
@@ -474,7 +494,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+            status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "COMPLETED" | "CANCELLED";
             /** Total Cents */
             total_cents: number;
             /** Currency */
@@ -495,7 +515,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+            status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "COMPLETED" | "CANCELLED";
             /** Reason */
             reason: string | null;
             /**
@@ -877,6 +897,39 @@ export interface operations {
         };
     };
     cancel_order_v1_orders__order_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_order_v1_orders__order_id__complete_post: {
         parameters: {
             query?: never;
             header?: {

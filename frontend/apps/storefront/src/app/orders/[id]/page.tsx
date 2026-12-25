@@ -18,6 +18,7 @@ const HEADLINE: Partial<Record<string, string>> = {
   PENDING: "Đơn đang được xử lý",
   SHIPPED: "Đơn đang trên đường giao",
   DELIVERED: "Đơn đã giao",
+  COMPLETED: "Đơn đã hoàn thành",
   CANCELLED: "Đơn đã hủy",
   REJECTED: "Đơn không đặt được",
 };
@@ -26,7 +27,7 @@ const REFUND: Partial<Record<string, string>> = { PENDING: "Đang hoàn tiền",
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const order = await getOrder((await params).id);
   if (!order) notFound();
-  const mine = order.status === "DELIVERED" ? await getMyReviews(order.id) : null;
+  const mine = order.status === "DELIVERED" || order.status === "COMPLETED" ? await getMyReviews(order.id) : null;
   const waiting = order.status === "AWAITING_PAYMENT" || order.status === "PENDING";
   const reason = order.cancel_reason ?? order.history.at(-1)?.reason;
   return (
@@ -52,6 +53,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         cancellable={order.cancellable}
         paid={order.status === "CONFIRMED" && order.payment_method === "simulated"}
         retry={order.status === "CANCELLED"}
+        receivable={order.status === "DELIVERED"}
       />
       <section aria-labelledby="items" className="mt-8">
         <h2 id="items" className="text-lg font-semibold">Sản phẩm</h2>

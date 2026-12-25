@@ -19,6 +19,8 @@ class PaymentSettings(BaseSettings):
     # Không có giá trị mặc định: thiếu secret thì service không chạy
     sim_signing_secret: str = Field(min_length=16)
 
+    # Phí sàn, phần vạn: 500 = 5%
+    platform_fee_bps: int = Field(default=500, ge=0, le=10_000)
     reconcile_seconds: int = Field(default=3600, gt=0)
 
     # Chaos (design doc 4.4)

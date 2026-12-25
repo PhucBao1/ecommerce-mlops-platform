@@ -687,6 +687,70 @@
         }
       }
     },
+    "/v1/orders/{order_id}:complete": {
+      "post": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Complete Order",
+        "description": "Khách bấm \"Đã nhận được hàng\" (US-3.13 AC1): tiền chuyển cho người bán, nên agent không được bấm thay.",
+        "operationId": "complete_order_v1_orders__order_id__complete_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/orders/{order_id}:ship": {
       "post": {
         "tags": [
@@ -1149,6 +1213,7 @@
               "CONFIRMED",
               "SHIPPED",
               "DELIVERED",
+              "COMPLETED",
               "CANCELLED"
             ],
             "title": "Status"
@@ -1237,6 +1302,7 @@
               "CONFIRMED",
               "SHIPPED",
               "DELIVERED",
+              "COMPLETED",
               "CANCELLED"
             ],
             "title": "Status"
@@ -1463,6 +1529,7 @@
               "CONFIRMED",
               "SHIPPED",
               "DELIVERED",
+              "COMPLETED",
               "CANCELLED"
             ],
             "title": "Status"
@@ -1515,6 +1582,7 @@
               "CONFIRMED",
               "SHIPPED",
               "DELIVERED",
+              "COMPLETED",
               "CANCELLED"
             ],
             "title": "Status"

@@ -3,9 +3,11 @@
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
+from cart_order import saga
 from cart_order.models import Order, Reservation
 from cart_order.saga import reconcile, settle_payments
 from sqlalchemy import func, select
@@ -303,3 +305,52 @@ def test_reservations_follow_order(shop):
     shop.cancel(order_id)
     with shop.database.factory() as s:
         assert s.scalars(select(Reservation.status)).all() == ["RELEASED"]
+
+
+def fulfil(shop, order_id):
+    ops = shop.auth("ops-1", roles=("ops",))
+    for step in ("ship", "deliver"):
+        assert shop.client.post(f"/v1/orders/{order_id}:{step}", headers=ops).status_code == 200
+
+
+def complete(shop, order_id, key=None, **auth):
+    return shop.client.post(f"/v1/orders/{order_id}:complete",
+                            headers={**shop.auth(**auth), "Idempotency-Key": key or str(uuid.uuid4())})
+
+
+def test_us_3_13_ac1_customer_confirms_receipt(shop):
+    order_id = shop.buy()
+    shop.pay(order_id)
+    assert complete(shop, order_id).json()["code"] == "NOT_DELIVERED"
+    fulfil(shop, order_id)
+    assert complete(shop, order_id, user="u2").status_code == 404
+    assert complete(shop, order_id, azp="agent-buyer").json()["code"] == "USER_TOKEN_REQUIRED"
+    key = str(uuid.uuid4())
+    assert complete(shop, order_id, key).json()["status"] == "COMPLETED"
+    assert complete(shop, order_id, key).headers["idempotent-replayed"] == "true"
+    assert complete(shop, order_id).json()["status"] == "COMPLETED"
+    [event] = shop.events("order.order.completed")
+    assert event["payload"]["items"][0]["seller_id"] == "s-1"
+    with shop.database.factory() as s, s.begin():
+        s.get(Order, order_id).updated_at = datetime(2020, 1, 1, tzinfo=timezone.utc)
+    assert reconcile() == []
+
+
+def test_us_3_13_ac1_order_completes_after_four_days(shop):
+    order_id = shop.buy(method="cod")
+    fulfil(shop, order_id)
+    for days, moved in ((3.9, 0), (4.1, 1)):
+        with shop.database.factory() as s, s.begin():
+            s.get(Order, order_id).delivered_at = datetime.now(timezone.utc) - timedelta(days=days)
+        assert saga.complete_orders() == moved
+    assert shop.order(order_id)["status"] == "COMPLETED"
+
+
+def test_cod_money_is_recorded_even_if_the_order_completed_first(shop):
+    order_id = shop.buy(method="cod")
+    shop.payments.down = True
+    fulfil(shop, order_id)
+    assert complete(shop, order_id).status_code == 200
+    shop.payments.down = False
+    assert settle_payments() == 1
+    assert shop.payments.by_order[order_id]["status"] == "SUCCEEDED"

@@ -20,6 +20,7 @@ from cart_order.settings import get_settings
 
 logger = logging.getLogger(__name__)
 GROUP = "cart-order-saga"
+RECEIVED = ("DELIVERED", "COMPLETED")  # hàng đã tới tay khách
 MISMATCH = Gauge("orders_payment_mismatch", "Đơn lệch trạng thái với thanh toán (đối soát)")
 
 
@@ -88,7 +89,7 @@ def settle_payments(limit: int = 100) -> int:
     with db.factory() as session:
         rows = session.scalars(select(Order).where(or_(
             Order.refund_status == "PENDING",
-            (Order.status == "DELIVERED") & (Order.payment_method == "cod") & Order.payment_id.is_(None),
+            Order.status.in_(RECEIVED) & (Order.payment_method == "cod") & Order.payment_id.is_(None),
         )).limit(limit)).all()
     return sum(settle_order(o.id) for o in rows)
 
@@ -101,7 +102,7 @@ def settle_order(order_id: str) -> bool:
         if order.refund_status == "PENDING":
             get_payments().refund(order.payment_id, order.id)
             changes = {"refund_status": "DONE"}
-        elif order.status == "DELIVERED" and order.payment_method == "cod" and order.payment_id is None:
+        elif order.status in RECEIVED and order.payment_method == "cod" and order.payment_id is None:
             payment = get_payments().create(order_id=order.id, user_id=order.user_id, provider="cod",
                                             amount_cents=order.total_cents)
             changes = {"payment_id": payment["id"]}
@@ -131,6 +132,20 @@ def simulate_shipping(limit: int = 200) -> int:
     return moved
 
 
+def complete_orders(limit: int = 200) -> int:
+    """Khách không bấm "Đã nhận được hàng" thì tự hoàn thành sau `auto_complete_seconds` (US-3.13 AC1)."""
+    seconds = get_settings().auto_complete_seconds
+    if seconds <= 0:
+        return 0
+    with db.factory() as session, session.begin():
+        rows = session.scalars(select(Order).where(
+            Order.status == "DELIVERED", Order.delivered_at < _now() - timedelta(seconds=seconds))
+            .order_by(Order.delivered_at).limit(limit).with_for_update(skip_locked=True)).all()
+        for order in rows:
+            transition(session, order, "COMPLETED", stock.SYSTEM)
+    return len(rows)
+
+
 def reconcile(days: int = 2, batch: int = 100) -> list[str]:
     """Đối soát: đơn xác nhận phải có thanh toán thành công, đơn hủy không được còn giữ tiền."""
     bad: list[str] = []
@@ -143,9 +158,10 @@ def reconcile(days: int = 2, batch: int = 100) -> list[str]:
         chunk = orders[i:i + batch]
         payments = get_payments().by_orders([o.id for o in chunk])
         for o in chunk:
-            status = payments.get(o.id, {}).get("status")
-            paid = o.status in ("CONFIRMED", "SHIPPED", "DELIVERED")
-            if (status == "SUCCEEDED") != paid:
+            payment = payments.get(o.id, {})
+            status = payment.get("status")
+            paid = o.status in ("CONFIRMED", "SHIPPED", *RECEIVED)
+            if (status == "SUCCEEDED") != paid or (paid and payment["amount_cents"] != o.total_cents):
                 bad.append(o.id)
                 logger.error("order_payment_mismatch", extra={"order_id": o.id, "order_status": o.status,
                                                               "payment_status": status})
@@ -163,6 +179,7 @@ JOBS = {
     "expire-orders": (60, expire_orders),
     "settle-payments": (15, settle_payments),
     "simulate-shipping": (15, simulate_shipping),
+    "complete-orders": (60, complete_orders),
     "reconcile": (24 * 3600, reconcile),
     "cleanup-idempotency": (3600, cleanup),
 }

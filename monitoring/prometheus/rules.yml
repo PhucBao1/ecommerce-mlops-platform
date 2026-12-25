@@ -141,7 +141,7 @@ groups:
     interval: 60s
     rules:
 
-      # US-3.12 AC4: lệch thì báo ngay, không tự sửa
+      # US-3.12 AC3: lệch thì báo ngay, không tự sửa
       - alert: LedgerMismatch
         expr: max by (check) (ledger_mismatch) > 0
         labels:

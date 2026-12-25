@@ -24,7 +24,7 @@ Sau lát 1, hệ thống biết đơn đã trả tiền hay chưa, nhưng không
 | `ledger_entries` | `transaction_id`, `account_id`, `amount_cents` (dương = ghi nợ, âm = ghi có) | Tổng theo `transaction_id` bằng 0, kiểm bằng constraint trigger lúc commit. Cả ba bảng sổ cái cấm `UPDATE`/`DELETE` bằng trigger |
 | `refunds` | `id`, `payment_id`, `return_id` NULL, `seller_id` NULL, `amount_cents`, `status` | `return_id` UNIQUE. Tổng hoàn ≤ số đã trả, kiểm bằng CHECK trên `payments.refunded_cents` |
 | `payouts` | `id`, `seller_id`, `amount_cents`, `status{REQUESTED\|SUCCEEDED\|FAILED}` | |
-| `order_settlements` | `order_id`, `seller_id`, `gross_cents`, `fee_cents`, `refunded_cents`, `status{HELD\|RELEASED}` | Dựng từ event đơn hàng |
+| `order_settlements` | `order_id`, `seller_id`, `gross_cents`, `fee_cents`, `fee_bps` (mức phí lúc tạo), `refunded_cents`, `status{HELD\|RELEASED\|CANCELLED}`, `completed_at`, `released_at` | Dựng từ event đơn hàng (`confirmed`, `cancelled`, `completed`); tới sai thứ tự vẫn đúng. Sản phẩm không có người bán ghi cho `house` (sàn tự bán) |
 
 Loại tài khoản: `gateway` (tiền sàn đang có ở cổng), `held` (tiền giữ hộ, theo đơn), `seller` (phải trả người bán), `fee` (phí sàn thu được).
 
@@ -46,7 +46,7 @@ Ví dụ đơn $100, phí 5%, trả lại món $40:
 - Ghi bút toán nằm cùng transaction với việc đổi trạng thái payment/refund/payout.
 
 ### 4.3 Hoàn thành đơn (cart-order)
-Thêm `DELIVERED → COMPLETED`: người mua bấm, hoặc job sau `AUTO_COMPLETE_DAYS` (mặc định 4; bản demo dùng giây). Còn yêu cầu trả đang mở thì chưa hoàn thành. Phát `order.order.completed.v1`; payment-sim nhận và nhả tiền giữ.
+Thêm `DELIVERED → COMPLETED`: người mua bấm, hoặc job sau `AUTO_COMPLETE_SECONDS` (mặc định 345600, tức 4 ngày, tính từ `orders.delivered_at`; 0 là tắt). Còn yêu cầu trả đang mở thì chưa hoàn thành. Phát `order.order.completed.v1`; payment-sim nhận và nhả tiền giữ. Đơn COD hoàn thành trước khi tiền được ghi nhận thì job `release-settlements` nhả sau.
 
 ### 4.4 API
 | Service | Endpoint | Ghi chú |
@@ -54,7 +54,7 @@ Thêm `DELIVERED → COMPLETED`: người mua bấm, hoặc job sau `AUTO_COMPLE
 | cart-order | `POST /v1/orders/{id}:complete` | Chủ đơn; `Idempotency-Key`; agent không được gọi thay |
 | payment-sim | `GET /v1/seller/balance`, `GET /v1/seller/settlements` | `seller_id` từ token |
 | payment-sim | `POST /v1/seller/payouts` | `Idempotency-Key`; khóa dòng tài khoản rồi mới kiểm số dư; chỉ người, không cho agent |
-| payment-sim | `POST /v1/payments/{id}:refund` | Thêm `amount_cents`; bỏ trống là hoàn phần còn lại |
+| payment-sim | `POST /v1/payments/{id}:refund` | Thêm `amount_cents`; bỏ trống là hoàn phần còn lại. Hoàn một phần, hoặc hoàn sau khi đơn hoàn thành, phải kèm `seller_id` |
 
 ### 4.5 Event
 `order.order.completed.v1` (cart-order), `payment.refund.succeeded.v1`, `payment.payout.succeeded.v1` / `.failed.v1` (payment-sim). Tất cả qua outbox.
@@ -62,7 +62,7 @@ Thêm `DELIVERED → COMPLETED`: người mua bấm, hoặc job sau `AUTO_COMPLE
 ### 4.6 Đối soát mỗi giờ
 1. Tổng mọi bút toán bằng 0.
 2. Số dư `gateway` = tổng đã thu − đã hoàn − đã trả; từng payment khớp với sổ riêng của cổng (`simulated_gateway` giữ số tiền của nó). Cổng đã thu mà service chưa biết (mất IPN) thì chờ 30 phút mới báo.
-3. Từng đơn: số tiền đã thu khớp `orders.total_cents`.
+3. Từng đơn: số tiền đã thu khớp tổng tiền hàng theo event đơn. Job `reconcile` của cart-order kiểm thêm với `orders.total_cents`.
 
 Lệch thì cảnh báo và liệt kê đơn, **không** tự sửa.
 
@@ -85,7 +85,7 @@ Không. Số dư âm và tỉ lệ hoàn theo người bán là đặc trưng ch
 - Service `ledger` riêng: xem [ADR-0018](../architecture/adr/0018-double-entry-ledger.md).
 
 ## 9. Câu hỏi mở
-- Mức phí sàn cho demo: đề xuất 5%, đặt bằng cấu hình.
+- Mức phí sàn: 5% (`PLATFORM_FEE_BPS=500`), chốt 25/12/2026.
 - Một đơn nhiều người bán: hoàn thành theo cả đơn. Muốn nhả tiền từng người bán thì phải tách kiện, chưa làm.
 
 ## 10. Nguồn
