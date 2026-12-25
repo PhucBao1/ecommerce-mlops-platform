@@ -11,6 +11,7 @@ Availability = Literal["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK"]
 OrderStatus = Literal["PENDING", "REJECTED", "AWAITING_PAYMENT", "CONFIRMED", "SHIPPED", "DELIVERED", "COMPLETED", "CANCELLED"]
 PaymentMethod = Literal["simulated", "cod"]
 VariantId = Annotated[str, StringConstraints(pattern=r"^var_[0-9a-zA-Z_-]{1,36}$")]
+CouponCode = Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[0-9A-Za-z]{4,20}$")]
 Quantity = Annotated[int, Field(ge=1, le=MAX_QUANTITY, strict=True)]
 
 
@@ -67,6 +68,18 @@ class CheckoutRequest(Input):
     expected_total_cents: int = Field(ge=0, description="Tổng tiền khách đang thấy; lệch với server → 409 PRICE_CHANGED")
     mandate_id: Annotated[str, StringConstraints(pattern=r"^mnd_[0-9a-f]{32}$")] | None = Field(
         default=None, description="Giỏ do trợ lý chọn mà khách đã duyệt (chế độ 3); giỏ hoặc giá đã đổi → 409, phải duyệt lại")
+    coupon_code: CouponCode | None = None
+
+
+class CheckoutPreviewRequest(Input):
+    coupon_code: CouponCode
+
+
+class CheckoutPreview(BaseModel):
+    subtotal_cents: int
+    discount_cents: int
+    total_cents: int
+    currency: str = "USD"
 
 
 class AgentCheckoutRequest(Input):
@@ -90,12 +103,18 @@ class OrderItem(BaseModel):
     thumbnail_url: str | None
     unit_price_cents: int
     quantity: int
+    discount_cents: int = Field(default=0, description="Phần giảm của cả dòng nhờ mã giảm giá")
+
+    @classmethod
+    def of(cls, item: dict) -> "OrderItem":
+        return cls(**{k: item[k] for k in cls.model_fields if k in item})
 
 
 class OrderSummary(BaseModel):
     id: str
     status: OrderStatus
-    total_cents: int
+    total_cents: int = Field(description="Số khách trả, đã trừ mã giảm giá")
+    discount_cents: int
     currency: str
     item_count: int
     items: list[OrderItem]

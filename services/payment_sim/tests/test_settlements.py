@@ -38,6 +38,12 @@ def test_each_seller_gets_their_own_part_and_fee_rounds_down(pay, emit, database
     assert money(database, "house")[1] == 7 and clean()
 
 
+def test_us_3_9_shop_pays_for_its_own_coupon_and_fee_is_on_money_received(pay, emit, database):
+    pay(900 + 2000)
+    emit("completed", [("a", 1000), ("b", 2000)], discounts=[100])
+    assert money(database, "a")[1] == 900 - 45 and money(database, "b")[1] == 1900 and clean()
+
+
 def test_cod_money_arriving_after_completion_is_released_by_the_job(create, emit, database):
     emit("completed", [("a", 1000)])
     assert release_due() == 0

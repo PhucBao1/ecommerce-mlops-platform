@@ -56,8 +56,9 @@ class Order(Base):
     user_id: Mapped[str]
     checkout_key: Mapped[str]
     mandate_id: Mapped[str | None]  # mandate đóng, chỉ đơn do agent đặt
+    coupon_id: Mapped[str | None] = mapped_column(ForeignKey("coupons.id"))
     status: Mapped[str]
-    total_cents: Mapped[int]
+    total_cents: Mapped[int]  # khách trả, đã trừ mã giảm giá
     currency: Mapped[str] = mapped_column(default="USD")
     items_snapshot: Mapped[list[dict]] = mapped_column(JSONB)
     # Địa chỉ giao hàng: dữ liệu cá nhân, chỉ ở cột này — không vào event, log
@@ -122,3 +123,34 @@ class StockAdjustment(Base):
     on_hand_after: Mapped[int]
     actor: Mapped[dict] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
+
+
+class Coupon(Base):
+    """Điều kiện không sửa được sau khi tạo; muốn dừng thì kéo `ends_at` về hiện tại."""
+
+    __tablename__ = "coupons"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    seller_id: Mapped[str]
+    code: Mapped[str]
+    kind: Mapped[str]
+    value: Mapped[int]
+    min_order_cents: Mapped[int]
+    max_discount_cents: Mapped[int | None]
+    starts_at: Mapped[datetime] = mapped_column(Timestamp)
+    ends_at: Mapped[datetime] = mapped_column(Timestamp)
+    max_redemptions: Mapped[int]
+    redeemed_count: Mapped[int] = mapped_column(server_default="0")
+    actor: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
+
+
+class CouponRedemption(Base):
+    __tablename__ = "coupon_redemptions"
+
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), primary_key=True)
+    coupon_id: Mapped[str] = mapped_column(ForeignKey("coupons.id"))
+    user_id: Mapped[str]
+    discount_cents: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
+    released_at: Mapped[datetime | None] = mapped_column(Timestamp)

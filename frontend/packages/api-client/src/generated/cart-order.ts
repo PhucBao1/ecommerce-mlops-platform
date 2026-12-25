@@ -98,6 +98,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/checkout:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description Tổng tiền nếu đặt bây giờ với mã này. Không giữ hàng hay giữ lượt mã.
+         */
+        post: operations["preview_v1_checkout_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/checkout": {
         parameters: {
             query?: never;
@@ -405,6 +425,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Coupons */
+        get: operations["list_coupons_v1_seller_coupons_get"];
+        put?: never;
+        /** Create Coupon */
+        post: operations["create_coupon_v1_seller_coupons_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/coupons/{coupon_id}:end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Coupon
+         * @description Dừng mã ngay. Đơn đã đặt vẫn giữ giá đã giảm.
+         */
+        post: operations["end_coupon_v1_seller_coupons__coupon_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -516,6 +574,25 @@ export interface components {
             /** Order Id */
             order_id: string;
         };
+        /** CheckoutPreview */
+        CheckoutPreview: {
+            /** Subtotal Cents */
+            subtotal_cents: number;
+            /** Discount Cents */
+            discount_cents: number;
+            /** Total Cents */
+            total_cents: number;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+        };
+        /** CheckoutPreviewRequest */
+        CheckoutPreviewRequest: {
+            /** Coupon Code */
+            coupon_code: string;
+        };
         /** CheckoutRequest */
         CheckoutRequest: {
             address: components["schemas"]["Address"];
@@ -534,6 +611,8 @@ export interface components {
              * @description Giỏ do trợ lý chọn mà khách đã duyệt (chế độ 3); giỏ hoặc giá đã đổi → 409, phải duyệt lại
              */
             mandate_id?: string | null;
+            /** Coupon Code */
+            coupon_code?: string | null;
         };
         /** CheckoutResult */
         CheckoutResult: {
@@ -548,6 +627,93 @@ export interface components {
             total_cents: number;
             /** Payment Redirect Url */
             payment_redirect_url: string | null;
+        };
+        /** CouponCreate */
+        CouponCreate: {
+            /** Code */
+            code: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "percent" | "amount";
+            /**
+             * Value
+             * @description Phần trăm (1–90) hoặc số cent
+             */
+            value: number;
+            /**
+             * Min Order Cents
+             * @description Tính trên hàng của shop. Mã trừ thẳng tiền: phải lớn hơn `value`
+             * @default 0
+             */
+            min_order_cents: number;
+            /** Max Discount Cents */
+            max_discount_cents?: number | null;
+            /**
+             * Starts At
+             * @description Trống = ngay bây giờ
+             */
+            starts_at?: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Max Redemptions */
+            max_redemptions: number;
+        };
+        /** CouponList */
+        CouponList: {
+            /** Items */
+            items: components["schemas"]["CouponOut"][];
+        };
+        /** CouponOut */
+        CouponOut: {
+            /** Id */
+            id: string;
+            /** Code */
+            code: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "percent" | "amount";
+            /** Value */
+            value: number;
+            /** Min Order Cents */
+            min_order_cents: number;
+            /** Max Discount Cents */
+            max_discount_cents: number | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Max Redemptions */
+            max_redemptions: number;
+            /** Redeemed Count */
+            redeemed_count: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "SCHEDULED" | "ACTIVE" | "EXHAUSTED" | "ENDED";
+            /**
+             * Discount Cents
+             * @description Tổng tiền đã giảm, không tính đơn hủy
+             */
+            discount_cents: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** DaySales */
         DaySales: {
@@ -586,8 +752,13 @@ export interface components {
              * @enum {string}
              */
             status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "COMPLETED" | "CANCELLED";
-            /** Total Cents */
+            /**
+             * Total Cents
+             * @description Số khách trả, đã trừ mã giảm giá
+             */
             total_cents: number;
+            /** Discount Cents */
+            discount_cents: number;
             /** Currency */
             currency: string;
             /** Item Count */
@@ -640,6 +811,12 @@ export interface components {
             unit_price_cents: number;
             /** Quantity */
             quantity: number;
+            /**
+             * Discount Cents
+             * @description Phần giảm của cả dòng nhờ mã giảm giá
+             * @default 0
+             */
+            discount_cents: number;
         };
         /** OrderList */
         OrderList: {
@@ -657,8 +834,13 @@ export interface components {
              * @enum {string}
              */
             status: "PENDING" | "REJECTED" | "AWAITING_PAYMENT" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "COMPLETED" | "CANCELLED";
-            /** Total Cents */
+            /**
+             * Total Cents
+             * @description Số khách trả, đã trừ mã giảm giá
+             */
             total_cents: number;
+            /** Discount Cents */
+            discount_cents: number;
             /** Currency */
             currency: string;
             /** Item Count */
@@ -742,7 +924,7 @@ export interface components {
             can_ship: boolean;
             /**
              * Amount Cents
-             * @description Tiền hàng của shop trong đơn
+             * @description Tiền khách trả cho hàng của shop, đã trừ mã giảm giá
              */
             amount_cents: number;
             /** Currency */
@@ -775,7 +957,7 @@ export interface components {
             can_ship: boolean;
             /**
              * Amount Cents
-             * @description Tiền hàng của shop trong đơn
+             * @description Tiền khách trả cho hàng của shop, đã trừ mã giảm giá
              */
             amount_cents: number;
             /** Currency */
@@ -1077,6 +1259,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_v1_checkout_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutPreview"];
                 };
             };
             /** @description Validation Error */
@@ -1629,6 +1844,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Sales"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_coupons_v1_seller_coupons_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_coupon_v1_seller_coupons_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CouponCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_coupon_v1_seller_coupons__coupon_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponOut"];
                 };
             };
             /** @description Validation Error */

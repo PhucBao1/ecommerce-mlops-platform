@@ -83,11 +83,11 @@ def emit(database, client):
     from ecom_events.envelope import Actor, build_envelope
     from payment_sim import settlements  # noqa: F401  (đăng ký handler)
 
-    def _emit(name, sellers, order="ord_00000001", envelope=None):
+    def _emit(name, sellers, order="ord_00000001", envelope=None, discounts=()):
         items = [{"variant_id": f"v{i}", "product_id": f"p{i}", "category_id": None, "seller_id": s, "quantity": 1,
-                  "unit_price_cents": cents} for i, (s, cents) in enumerate(sellers)]
+                  "unit_price_cents": cents, "discount_cents": dict(enumerate(discounts)).get(i, 0)} for i, (s, cents) in enumerate(sellers)]
         envelope = envelope or build_envelope(f"order.order.{name}.v1", {
-            "order_id": order, "status": name.upper(), "total_cents": sum(c for _, c in sellers), "currency": "USD",
+            "order_id": order, "status": name.upper(), "total_cents": sum(c for _, c in sellers) - sum(discounts), "currency": "USD",
             "payment_method": "simulated", "reason": None, "items": items},
             producer="cart-order", actor=Actor(type="system", id="cart-order"), user_id="u1")
         topic = f"order.order.{name}.v1"

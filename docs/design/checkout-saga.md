@@ -49,7 +49,7 @@ Mỗi bước ghi event vào outbox trong cùng transaction (`order.*`, `invento
 | `GET /v1/carts/me`, `POST /v1/carts/me/items`, `PATCH/DELETE /v1/carts/me/items/{variant_id}` | Giỏ hiển thị giá hiện tại từ catalog. Khách chưa đăng nhập: BFF gọi bằng service account `svc-storefront` + header `X-Anonymous-Id` |
 | `POST /v1/carts/me:merge`, `POST /v1/carts/me:restore` | Gộp giỏ khách khi đăng nhập (US-1.6); đưa hàng của đơn hủy về giỏ cho "Thanh toán lại" (US-1.10) |
 | `GET /v1/stock?variant_ids=` | Công khai; số còn lại chặn trên ở 10 để không lộ tồn kho |
-| `POST /v1/checkout` | **Bắt buộc `Idempotency-Key`**; body: `address`, `payment_method{simulated|cod}`, `expected_total_cents`, `mandate_id` (tùy chọn, giỏ do trợ lý chọn); trả `order_id`, `status`, `payment_redirect_url` |
+| `POST /v1/checkout` | **Bắt buộc `Idempotency-Key`**; body: `address`, `payment_method{simulated|cod}`, `expected_total_cents`, `mandate_id` (tùy chọn, giỏ do trợ lý chọn), `coupon_code` (tùy chọn, xem [promotion-uplift](promotion-uplift.md) 4.1); trả `order_id`, `status`, `payment_redirect_url` |
 | `GET /v1/orders`, `GET /v1/orders/{id}` | Chỉ đơn của mình (C6) |
 | `POST /v1/orders/{id}:cancel` | Idempotency-Key; trước `SHIPPED` |
 | `POST /v1/orders/{id}:complete` | Idempotency-Key; khách bấm "Đã nhận được hàng", token agent bị từ chối ([ledger-and-payout](ledger-and-payout.md) 4.3) |
