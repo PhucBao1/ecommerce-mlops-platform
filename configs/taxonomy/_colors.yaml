@@ -1,0 +1,20 @@
+# Dùng chung cho mọi nhánh. Từ khớp dài được xét trước, nên "rose gold" không thành "gold".
+Black: {vi: Đen, match: [black, onyx]}
+White: {vi: Trắng, match: [white, ivory, pearl]}
+Gray: {vi: Xám, match: [gray, grey, charcoal, graphite, gunmetal]}
+Silver: {vi: Bạc, match: [silver, sliver]}
+Gold: {vi: Vàng kim, match: [gold, golden, champagne]}
+Rose Gold: {vi: Vàng hồng, match: [rose gold, rosegold]}
+Red: {vi: Đỏ, match: [red, crimson, burgundy]}
+Orange: {vi: Cam, match: [orange, coral]}
+Yellow: {vi: Vàng, match: [yellow]}
+Green: {vi: Xanh lá, match: [green, olive]}
+Blue: {vi: Xanh dương, match: [blue, navy, teal, turquoise, aqua, cyan, indigo]}
+Purple: {vi: Tím, match: [purple, lavender, violet]}
+Pink: {vi: Hồng, match: [pink]}
+Brown: {vi: Nâu, match: [brown, tan, espresso]}
+Beige: {vi: Be, match: [beige, cream]}
+Copper: {vi: Đồng, match: [copper, bronze]}
+Clear: {vi: Trong suốt, match: [clear, transparent]}
+Stainless Steel: {vi: Màu thép không gỉ, match: [stainless steel, stainless]}
+Multicolor: {vi: Nhiều màu, match: [multicolor, multi-color, multicolored, multi-colored, multi color, multi, assorted, rainbow]}

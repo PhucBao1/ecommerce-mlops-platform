@@ -1,0 +1,661 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "enrichment",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/v1/seller/products/{product_id}/suggestions": {
+      "get": {
+        "tags": [
+          "enrichment"
+        ],
+        "summary": "List Suggestions",
+        "operationId": "list_suggestions_v1_seller_products__product_id__suggestions_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Product Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/suggestions/{suggestion_id}:reject": {
+      "post": {
+        "tags": [
+          "enrichment"
+        ],
+        "summary": "Reject Suggestion",
+        "description": "Bỏ gợi ý; đúng giá trị này sẽ không được gợi ý lại. Bấm lặp không sao.",
+        "operationId": "reject_suggestion_v1_seller_suggestions__suggestion_id__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "suggestion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Suggestion Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/listing-quality": {
+      "get": {
+        "tags": [
+          "enrichment"
+        ],
+        "summary": "Listing Quality",
+        "description": "Sản phẩm cần bổ sung, thiếu nhiều thuộc tính bắt buộc nhất lên đầu (US-3.2 AC1).",
+        "operationId": "listing_quality_v1_seller_listing_quality_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs": {
+      "post": {
+        "tags": [
+          "enrichment"
+        ],
+        "summary": "Create Job",
+        "description": "Trích cho hàng đang bán còn thiếu thuộc tính. Chạy lại là làm tiếp phần chưa trích.",
+        "operationId": "create_job_v1_jobs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "enrichment"
+        ],
+        "summary": "Get Job",
+        "operationId": "get_job_v1_jobs__job_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "JobIn": {
+        "properties": {
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "max_products": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Products"
+          },
+          "auto_write": {
+            "type": "boolean",
+            "title": "Auto Write",
+            "description": "Ghi thẳng các thuộc tính đã đạt ngưỡng precision",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "JobIn"
+      },
+      "JobOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "max_products": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Products"
+          },
+          "auto_write": {
+            "type": "boolean",
+            "title": "Auto Write"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "DONE",
+              "STOPPED_BUDGET",
+              "FAILED"
+            ],
+            "title": "Status"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "suggested": {
+            "type": "integer",
+            "title": "Suggested"
+          },
+          "written": {
+            "type": "integer",
+            "title": "Written"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "branch",
+          "max_products",
+          "auto_write",
+          "status",
+          "done",
+          "failed",
+          "suggested",
+          "written",
+          "cost_usd",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "JobOut"
+      },
+      "MissingOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name_vi": {
+            "type": "string",
+            "title": "Name Vi"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name_vi",
+          "required"
+        ],
+        "title": "MissingOut"
+      },
+      "QualityItem": {
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "title": "Product Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "missing_required": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Required"
+          },
+          "missing_optional": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Optional"
+          },
+          "short_text": {
+            "type": "boolean",
+            "title": "Short Text"
+          },
+          "suggestions": {
+            "type": "integer",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product_id",
+          "title",
+          "status",
+          "missing_required",
+          "missing_optional",
+          "short_text",
+          "suggestions"
+        ],
+        "title": "QualityItem"
+      },
+      "QualityList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QualityItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "checked": {
+            "type": "integer",
+            "title": "Checked",
+            "description": "Số sản phẩm thuộc ngành hàng đã có khung"
+          },
+          "incomplete": {
+            "type": "integer",
+            "title": "Incomplete",
+            "description": "Số sản phẩm thiếu ít nhất một thuộc tính bắt buộc"
+          },
+          "next_page_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "checked",
+          "incomplete"
+        ],
+        "title": "QualityList"
+      },
+      "SuggestionList": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "ready",
+              "failed",
+              "unsupported"
+            ],
+            "title": "Status",
+            "description": "unsupported: danh mục chưa có khung thuộc tính"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Gợi ý tính trên bản này của sản phẩm; nhỏ hơn bản vừa lưu thì hỏi lại sau"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingOut"
+            },
+            "type": "array",
+            "title": "Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "items",
+          "missing"
+        ],
+        "title": "SuggestionList"
+      },
+      "SuggestionOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Tên khóa để lưu vào sản phẩm"
+          },
+          "name_vi": {
+            "type": "string",
+            "title": "Name Vi"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "description": "Giá trị để lưu vào sản phẩm"
+          },
+          "value_vi": {
+            "type": "string",
+            "title": "Value Vi"
+          },
+          "evidence": {
+            "type": "string",
+            "title": "Evidence",
+            "description": "Đoạn nguyên văn trong nội dung sản phẩm"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence",
+            "description": "Tỉ lệ đúng đo được của thuộc tính này; null khi chưa đủ dữ liệu để đo"
+          },
+          "source": {
+            "type": "string",
+            "const": "ai",
+            "title": "Source",
+            "default": "ai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "name_vi",
+          "value",
+          "value_vi",
+          "evidence",
+          "confidence"
+        ],
+        "title": "SuggestionOut"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

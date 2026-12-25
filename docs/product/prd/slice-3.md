@@ -112,7 +112,7 @@ Các trang seller-center mục 3; `AgentPanel` + `ApprovalCard` dùng chung; bi�
 |---|---|---|
 | Dạng hàm phản ứng tổng hợp cho simulator | Chủ dự án | Trước US-3.11 |
 | Mức phí sàn cho demo | Chủ dự án | Đã chốt 5% (25/12/2026) |
-| Có dùng taxonomy Shopify làm khung? | Research khi làm US-3.1 | Đầu lát 3 |
+| Có dùng taxonomy Shopify làm khung? | Research khi làm US-3.1 | Đã chốt: mượn cấu trúc, giá trị lấy theo dữ liệu Amazon (25/12/2026) |
 
 ## Không làm
 Nhiều nhân viên một shop; ngân hàng, thuế, hóa đơn thật; đổi hàng và phí ship trả hàng; giao diện ops cho tranh chấp trả hàng (lát 4); thuộc tính từ ảnh; gom sản phẩm trùng; giá động; combo/mua X tặng Y.

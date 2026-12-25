@@ -893,6 +893,64 @@
         }
       }
     },
+    "/v1/internal/products/{product_id}/attributes": {
+      "post": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "Write Attributes",
+        "description": "Thêm thuộc tính máy trích được (US-3.3). Chỉ thêm khóa chưa có, và bỏ qua sản phẩm người bán đã tự sửa.\n\nCó trong lịch sử thay đổi nên người bán hoàn tác được. Gọi lặp không ghi đôi vì khóa đã có.",
+        "operationId": "write_attributes_v1_internal_products__product_id__attributes_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Product Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttributesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttributesWritten"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/internal/variants": {
       "get": {
         "tags": [
@@ -952,7 +1010,8 @@
             "type": "string",
             "enum": [
               "user",
-              "agent"
+              "agent",
+              "system"
             ],
             "title": "Type"
           }
@@ -1008,6 +1067,41 @@
           "source"
         ],
         "title": "AttributeOut"
+      },
+      "AttributesIn": {
+        "properties": {
+          "attributes": {
+            "items": {
+              "$ref": "#/components/schemas/WrittenAttribute"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Attributes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "attributes"
+        ],
+        "title": "AttributesIn"
+      },
+      "AttributesWritten": {
+        "properties": {
+          "written": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Written"
+          }
+        },
+        "type": "object",
+        "required": [
+          "written"
+        ],
+        "title": "AttributesWritten"
       },
       "CategoryList": {
         "properties": {
@@ -1840,6 +1934,11 @@
             },
             "type": "array",
             "title": "Images"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Tăng ở mọi thay đổi, trùng `version` trong event; để biết service khác đã theo kịp chưa"
           }
         },
         "type": "object",
@@ -1859,7 +1958,8 @@
           "description",
           "features",
           "attributes",
-          "images"
+          "images",
+          "version"
         ],
         "title": "SellerProductDetail"
       },
@@ -2159,6 +2259,42 @@
         ],
         "title": "VariantSummary",
         "description": "Đủ để hiện một dòng giỏ hàng và chụp vào đơn."
+      },
+      "WrittenAttribute": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Key"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Value"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "value"
+        ],
+        "title": "WrittenAttribute"
       }
     },
     "securitySchemes": {

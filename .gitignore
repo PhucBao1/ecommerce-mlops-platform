@@ -59,6 +59,7 @@ src/feature_store/feature_repo/data/
 !deploy/idp/*.json
 !docs/reference/openapi/*.json
 !frontend/**/*.json
+!configs/taxonomy/precision.json
 !frontend/apps/*/src/lib/
 *.xlsx
 *.db

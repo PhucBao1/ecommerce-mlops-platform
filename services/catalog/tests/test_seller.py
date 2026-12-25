@@ -203,3 +203,45 @@ def test_long_dataset_content_can_be_saved_back(seller, load, client):
     body = {k: product[k] for k in ("title", "features", "revision", "description")} | {
         "attributes": [{"key": a["key"], "value": a["value"]} for a in product["attributes"]]}
     assert seller("PATCH", "/v1/seller/products/prd_b004", body).json()["revision"] == product["revision"]  # không đổi gì
+
+
+# ------------------------------------------------------------------ enrichment ghi thuộc tính (US-3.3)
+
+@pytest.fixture
+def enrich(client, seller, idp):
+    def _enrich(product_id="prd_b001", azp="svc-enrichment", **values):
+        body = {"attributes": [{"key": k.replace("_", " "), "value": v, "confidence": 0.95} for k, v in values.items()]}
+        return client.post(f"/v1/internal/products/{product_id}/attributes", json=body,
+                           headers=idp.headers("svc", "catalog", azp=azp, roles=()))
+    return _enrich
+
+
+def test_us_3_3_enrichment_only_adds_missing_keys(enrich, seller, database):
+    assert enrich(Material="Plastic", color="Red").json() == {"written": ["Material"]}
+    assert enrich(Material="Plastic").json() == {"written": []}
+    attributes = {a["key"]: (a["value"], a["source"]) for a in seller("GET", PRODUCT).json()["attributes"]}
+    assert attributes["Color"] == ("Black", "dataset") and attributes["Material"] == ("Plastic", "enrichment")
+    event = last_event(database)
+    assert event["actor"]["type"] == "system" and event["payload"]["attributes"]["Material"] == "Plastic"
+    assert event["payload"]["description"] == "Nice" and event["payload"]["seller_id"] == ME
+
+
+def test_us_3_3_seller_can_undo_enrichment_and_it_stays_away(enrich, seller):
+    enrich(Material="Plastic")
+    change = changes(seller)[0]
+    assert change["actor"] == {"type": "system"} and change["can_undo"]
+    assert undo(seller, change).status_code == 200
+    assert enrich(Material="Plastic").json() == {"written": []}  # người bán đã đụng vào: máy không ghi nữa
+
+
+def test_only_enrichment_may_write_attributes(enrich):
+    assert enrich(azp="svc-review", Material="Plastic").status_code == 403
+    assert enrich(product_id="prd_none", Material="Plastic").status_code == 404
+
+
+def test_republish_keeps_versions(client, load, database):
+    from catalog.republish import republish
+
+    load([row(1), row(2)])
+    assert republish() == 2
+    assert last_event(database)["payload"]["version"] == 1

@@ -25,6 +25,7 @@ KEYS = [
      ["chat-default", "chat-cheap", "chat-local"]),
     ("eval", "LITELLM_KEY_EVAL", "LLM_BUDGET_EVAL_USD", 5.0,
      ["chat-default", "chat-cheap", "judge", "chat-reasoning"]),
+    ("enrichment-jobs", "LITELLM_KEY_ENRICHMENT", "LLM_BUDGET_ENRICHMENT_USD", 5.0, ["chat-default"]),
 ]
 BUDGET_DURATION = os.getenv("LLM_BUDGET_DURATION", "1mo")
 

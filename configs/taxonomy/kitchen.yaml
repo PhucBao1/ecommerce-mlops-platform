@@ -1,0 +1,100 @@
+name_vi: Thiết bị nhà bếp
+categories:
+  - [Home & Kitchen, Kitchen & Dining, Small Appliances]
+  - [Home & Kitchen, Kitchen & Dining, Cookware]
+  - [Home & Kitchen, Kitchen & Dining, Bakeware]
+  - [Home & Kitchen, Kitchen & Dining, Kitchen Utensils & Gadgets]
+  - [Home & Kitchen, Kitchen & Dining, "Coffee, Tea & Espresso"]
+attributes:
+  material:
+    key: Material
+    name_vi: Chất liệu
+    type: enum
+    multi: true
+    required: true
+    aliases: [Material Type]
+    hint: Main material of the product body, at most two. Ignore coatings, handles and packaging.
+    values:
+      Stainless Steel: {vi: Thép không gỉ, match: [stainless steel, stainless, "18/8 steel", "18/10 steel"]}
+      Carbon Steel: {vi: Thép carbon, match: [carbon steel, high carbon steel]}
+      Aluminum: {vi: Nhôm, match: [aluminum, aluminium, aluminized steel]}
+      Cast Iron: {vi: Gang, match: [cast iron]}
+      Copper: {vi: Đồng, match: [copper]}
+      Silicone: {vi: Silicone, match: [silicone]}
+      Plastic: {vi: Nhựa, match: [plastic, polypropylene, abs, acrylonitrile butadiene styrene, polycarbonate, acrylic, nylon, melamine, tritan]}
+      Glass: {vi: Thủy tinh, match: [glass, borosilicate glass]}
+      Ceramic: {vi: Gốm sứ, match: [ceramic, porcelain, stoneware, earthenware]}
+      Wood: {vi: Gỗ, match: [wood, wooden, acacia, beech]}
+      Bamboo: {vi: Tre, match: [bamboo]}
+      Paper: {vi: Giấy, match: [paper, parchment]}
+      Cotton: {vi: Vải cotton, match: [cotton]}
+  dishwasher_safe:
+    key: Is Dishwasher Safe
+    name_vi: Rửa được bằng máy
+    type: enum
+    required: true
+    aliases: []
+    hint: "No when the text says hand wash only. If only some parts are dishwasher safe, answer Yes."
+    evidence: [dishwasher, dish washer, hand wash, washed by hand, handwash]
+    values:
+      "Yes": {vi: Có, match: ["yes", "true"]}
+      "No": {vi: Không, match: ["no", "false"]}
+  capacity:
+    key: Capacity
+    name_vi: Dung tích
+    type: number
+    aliases: []
+    hint: Volume the product holds. For a set, skip it.
+    range: [5, 60000]
+    units:
+      Quarts: {vi: quart, factor: 946.35, match: [quarts, quart, qt]}
+      Liters: {vi: lít, factor: 1000, match: [liters, liter, litre, litres, l]}
+      Milliliters: {vi: ml, factor: 1, match: [milliliters, milliliter, ml]}
+      Ounces: {vi: oz, factor: 29.57, match: [fluid ounces, fluid ounce, fl oz, ounces, ounce, oz]}
+      Cups: {vi: cốc, factor: 236.6, match: [cups, cup]}
+      Gallons: {vi: gallon, factor: 3785.4, match: [gallons, gallon]}
+  pieces:
+    key: Number of Pieces
+    name_vi: Số món trong bộ
+    type: number
+    aliases: [Number of pieces]
+    hint: How many items the buyer receives, only when the text states the number. Not how many things it can make or hold.
+    range: [1, 1000]
+    units: {"": {vi: món, factor: 1, match: [pieces, piece, pcs, pack, count, set]}}
+  shape:
+    key: Shape
+    name_vi: Hình dạng
+    type: enum
+    aliases: [Item Shape]
+    hint: Shape of the pan, mold or container.
+    values:
+      Round: {vi: Tròn, match: [round, circular]}
+      Rectangular: {vi: Chữ nhật, match: [rectangular, rectangle]}
+      Square: {vi: Vuông, match: [square]}
+      Oval: {vi: Bầu dục, match: [oval]}
+      Heart: {vi: Trái tim, match: [heart]}
+  wattage:
+    key: Wattage
+    name_vi: Công suất
+    type: number
+    aliases: []
+    hint: Electric power of the appliance.
+    range: [1, 5000]
+    units: {watts: {vi: W, factor: 1, match: [watts, watt, w]}}
+  nonstick:
+    key: Has Nonstick Coating
+    name_vi: Phủ chống dính
+    type: enum
+    aliases: []
+    hint: "Yes when the text says nonstick. No only when the text says it has no coating."
+    evidence: [stick, coating]
+    values:
+      "Yes": {vi: Có, match: ["yes", "true"]}
+      "No": {vi: Không, match: ["no", "false"]}
+  color:
+    key: Color
+    name_vi: Màu sắc
+    type: enum
+    aliases: [Color Name, Colour]
+    hint: Color of the item being sold, not a list of available colors. Main body only, not handles, glass or lids.
+    values: _colors

@@ -18,7 +18,7 @@ TRAEFIK_USERS := deploy/traefik/users.htpasswd
 # Tổ hợp profile kiểm trong CI (compose-check)
 CHECK_PROFILES := "" "ai" "data local-db" "obs" "commerce" "frontend" "commerce frontend obs" "ai agent obs llm-local" "ai agent data obs llm-local local-db dev cluster commerce frontend"
 
-.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results rees46 simulated-users simulate loadtest seed e2e e2e-agent eval-build eval-up eval eval-gate eval-down compose-check traefik-users
+.PHONY: help test lint fmt docs-check up down ps logs build db-init idp-sync sample interactions train-recommendation land-events experiment-results enrichment-eval rees46 simulated-users simulate loadtest seed e2e e2e-agent eval-build eval-up eval eval-gate eval-down compose-check traefik-users
 
 help:  ## liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -103,6 +103,9 @@ seed:  ## nạp sản phẩm, tồn kho, review từ data/dev: make seed [CATALO
 	HOST_UID=$$(id -u) HOST_GID=$$(id -g) $(COMPOSE) --profile commerce --profile seed run --rm catalog-import
 	$(COMPOSE) --profile commerce --profile seed run --rm stock-load
 	$(COMPOSE) --profile commerce --profile seed run --rm review-import
+
+enrichment-eval:  ## đo precision/recall trích thuộc tính: make enrichment-eval ARGS="--split tune"
+	HOST_UID=$$(id -u) HOST_GID=$$(id -g) $(COMPOSE) --profile eval-enrichment run --rm --no-deps enrichment-eval $(ARGS)
 
 compose-check:  ## docker compose config cho từng tổ hợp profile chính
 	@for p in $(CHECK_PROFILES); do \

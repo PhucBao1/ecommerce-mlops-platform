@@ -53,7 +53,7 @@ Tìm kiếm **không** ở đây (service `search`).
 Lát 1 nạp `rating_avg/count` từ `average_rating`, `rating_number` của Amazon. Khi review service có review mới, catalog tiêu thụ `review.review.submitted.v1` và cập nhật lại (consumer idempotent, group `catalog-ratings`). Cột `rating_sum` giữ tổng sao để cộng dồn không lệch do làm tròn.
 
 ## 5. ML/AI (lớp 3)
-`product_attributes.source/confidence` là chỗ enrichment (lát 3) ghi đề xuất. Chưa có ML ở lát 1.
+`product_attributes.source/confidence` là chỗ [enrichment](catalog-enrichment.md) (lát 3) ghi thuộc tính đã đạt ngưỡng, qua `POST /v1/internal/products/{id}/attributes`: chỉ thêm khóa còn thiếu, bỏ qua sản phẩm người bán đã sửa. Service mới cần dựng bản chụp thì chạy `python -m catalog.republish` (phát lại event, `version` giữ nguyên).
 
 ## 6. Vận hành (lớp 4)
 - SLO trang sản phẩm p95 < 1 s (SLO.md) → cache Redis cho `GET /v1/products/{id}` (TTL 60 s, xóa khi có event upsert).
