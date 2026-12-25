@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from ecom_common.idempotency import cleanup_keys
 from ecom_events.consumer import handler
-from ecom_events.envelope import Envelope
+from ecom_events.envelope import SIMULATED_PREFIX, Envelope
 from prometheus_client import Gauge
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -14,8 +14,8 @@ from cart_order import stock
 from cart_order.agent_checkout import release_mandates
 from cart_order.clients import PaymentUnavailable, get_payments
 from cart_order.db import db
-from cart_order.models import OPEN, Order
-from cart_order.orders import cancel, confirm, lock_order, transition
+from cart_order.models import OPEN, Order, Shipment
+from cart_order.orders import cancel, confirm, lock_order, ship, transition
 from cart_order.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -120,15 +120,23 @@ def settle_order(order_id: str) -> bool:
 
 def simulate_shipping(limit: int = 200) -> int:
     s, moved = get_settings(), 0
-    for status, to, seconds in (("SHIPPED", "DELIVERED", s.auto_deliver_seconds), ("CONFIRMED", "SHIPPED", s.auto_ship_seconds)):
-        if seconds <= 0:
-            continue
+    if s.auto_deliver_seconds > 0:
         with db.factory() as session, session.begin():
             for order in session.scalars(select(Order).where(
-                    Order.status == status, Order.updated_at < _now() - timedelta(seconds=seconds))
+                    Order.status == "SHIPPED", Order.updated_at < _now() - timedelta(seconds=s.auto_deliver_seconds))
                     .limit(limit).with_for_update(skip_locked=True)):
-                transition(session, order, to, stock.SYSTEM)
+                transition(session, order, "DELIVERED", stock.SYSTEM)
                 moved += 1
+    if s.auto_ship_seconds > 0:
+        manual = [x for x in s.manual_ship_sellers.split(",") if x]
+        with db.factory() as session, session.begin():
+            for order, seller_id in session.execute(select(Order, Shipment.seller_id).join(Shipment).where(
+                    Order.status == "CONFIRMED", Shipment.shipped_at.is_(None),
+                    Shipment.created_at < _now() - timedelta(seconds=s.auto_ship_seconds),
+                    Shipment.seller_id.not_in(manual) | Order.user_id.startswith(SIMULATED_PREFIX))
+                    .order_by(Order.id).limit(limit).with_for_update(of=Order, skip_locked=True)).all():
+                ship(session, order, stock.SYSTEM, seller_id)
+                moved += order.status == "SHIPPED"
     return moved
 
 

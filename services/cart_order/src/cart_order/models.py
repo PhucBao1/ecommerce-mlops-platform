@@ -97,3 +97,28 @@ class OrderStatusHistory(Base):
     reason: Mapped[str | None]
     actor: Mapped[dict] = mapped_column(JSONB)
     at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
+
+
+class Shipment(Base):
+    """Phần hàng của một shop trong đơn đã xác nhận. Đơn thành `SHIPPED` khi mọi shop đã gửi."""
+
+    __tablename__ = "shipments"
+
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), primary_key=True)
+    seller_id: Mapped[str] = mapped_column(primary_key=True)
+    amount_cents: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
+    shipped_at: Mapped[datetime | None] = mapped_column(Timestamp)
+
+
+class StockAdjustment(Base):
+    __tablename__ = "stock_adjustments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    seller_id: Mapped[str]
+    variant_id: Mapped[str] = mapped_column(ForeignKey("stock.variant_id"))
+    quantity: Mapped[int]
+    reason: Mapped[str]
+    on_hand_after: Mapped[int]
+    actor: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())

@@ -12,11 +12,15 @@ class FakeCatalog:
 
     def __init__(self):
         self.prices = {"var_a": 1000, "var_b": 250}
+        self.sellers = {}  # biến thể → shop; mặc định "s-1"
 
     def variants(self, ids):
         return {v: {"variant_id": v, "product_id": v.replace("var", "prd"), "title": v, "thumbnail_url": None,
-                    "seller_id": "s-1", "category_id": "home", "category_ids": ["root", "home"], "price_cents": self.prices[v]}
+                    "seller_id": self.sellers.get(v, "s-1"), "category_id": "home", "category_ids": ["root", "home"], "price_cents": self.prices[v]}
                 for v in ids if v in self.prices}
+
+    def owners(self, ids):
+        return {v: {"variant_id": v, "seller_id": self.sellers.get(v, "s-1")} for v in ids if v in self.prices}
 
 
 class FakePayments:
