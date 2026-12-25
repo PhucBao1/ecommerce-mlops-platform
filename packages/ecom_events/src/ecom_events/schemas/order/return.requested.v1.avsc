@@ -1,0 +1,63 @@
+{
+  "type": "record",
+  "name": "ReturnRequestedPayload",
+  "namespace": "ecom.events.order",
+  "doc": "order.return.requested.v1 — khách yêu cầu trả hàng. Không chứa ghi chú của khách.",
+  "fields": [
+    {
+      "name": "return_id",
+      "type": "string"
+    },
+    {
+      "name": "order_id",
+      "type": "string"
+    },
+    {
+      "name": "seller_id",
+      "type": "string"
+    },
+    {
+      "name": "kind",
+      "type": "string",
+      "doc": "RETURN | REFUND_ONLY"
+    },
+    {
+      "name": "reason",
+      "type": "string"
+    },
+    {
+      "name": "refund_cents",
+      "type": "long"
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "default": "USD"
+    },
+    {
+      "name": "items",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "ReturnItem",
+          "namespace": "ecom.events.order",
+          "fields": [
+            {
+              "name": "variant_id",
+              "type": "string"
+            },
+            {
+              "name": "product_id",
+              "type": "string"
+            },
+            {
+              "name": "quantity",
+              "type": "int"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

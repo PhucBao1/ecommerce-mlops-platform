@@ -12,7 +12,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session, object_session
 
-from cart_order import stock
+from cart_order import returns, stock
 from cart_order.clients import Payments, PaymentUnavailable, get_payments
 from cart_order.db import db
 from cart_order.models import OPEN, Order
@@ -26,6 +26,7 @@ from cart_order.schemas import (
     OrderItem,
     OrderList,
     OrderSummary,
+    Returnable,
     StatusChange,
     StockLevel,
     StockList,
@@ -58,6 +59,8 @@ def _detail(o: Order, principal: Principal) -> OrderDetail:
         payment_redirect_url=o.payment_url if private else None, refund_status=o.refund_status, cancel_reason=o.cancel_reason,
         cancellable=o.status in CANCELLABLE and not any_shipped(object_session(o), o.id), placed_by_agent=o.actor.get("type") == "agent",
         mandate_id=o.mandate_id, expires_at=o.expires_at,
+        return_until=returns.window_end(o),
+        returnable=[Returnable(variant_id=v, quantity=q) for v, q in returns.returnable(object_session(o), o).items()],
         history=[StatusChange(status=h.status, reason=h.reason, at=h.at) for h in o.history])
 
 
@@ -139,6 +142,8 @@ def complete_order(order_id: str, key: str = Depends(idempotency_key), principal
         return claim.replay()
     order = lock_order(session, order_id)
     if order.status == "DELIVERED":
+        if returns.open_returns(session, [order_id]):
+            raise ProblemError(409, "RETURN_OPEN", "Đơn đang có yêu cầu trả hàng, chờ xử lý xong")
         transition(session, order, "COMPLETED", actor_of(principal))
     elif order.status != "COMPLETED":
         raise ProblemError(409, "NOT_DELIVERED", "Đơn chưa được giao")

@@ -27,6 +27,17 @@ class OrderSettings(BaseSettings):
     # DELIVERED → COMPLETED khi khách không bấm "Đã nhận được hàng"; 0 = tắt
     auto_complete_seconds: int = 4 * 24 * 3600
 
+    # Trả hàng (design doc returns 4.2)
+    return_window_days: int = 15
+    return_response_seconds: int = 2 * 24 * 3600  # người bán không trả lời thì tự duyệt
+    return_send_seconds: int = 7 * 24 * 3600  # hạn khách gửi hàng, hạn người bán xác nhận, hạn khiếu nại
+    # Shop không có người thao tác tự duyệt và tự nhận hàng trả sau khoảng này; 0 = tắt
+    auto_return_seconds: int = 0
+
+    @property
+    def manual_sellers(self) -> list[str]:
+        return [x for x in self.manual_ship_sellers.split(",") if x]
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> OrderSettings:

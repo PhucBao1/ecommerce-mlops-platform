@@ -154,3 +154,37 @@ class CouponRedemption(Base):
     discount_cents: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
     released_at: Mapped[datetime | None] = mapped_column(Timestamp)
+
+
+class Return(Base):
+    """Yêu cầu trả hàng của một người bán trong đơn. Máy trạng thái ở `returns.py`."""
+
+    __tablename__ = "returns"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"))
+    seller_id: Mapped[str]
+    user_id: Mapped[str]
+    kind: Mapped[str]
+    reason: Mapped[str]
+    note: Mapped[str] = mapped_column(Text)  # khách tự viết, có thể có dữ liệu cá nhân: không vào event, log
+    seller_note: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str]
+    condition: Mapped[str | None]
+    refund_cents: Mapped[int]
+    deadline_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
+    version: Mapped[int] = mapped_column(default=1)
+
+    order: Mapped[Order] = relationship()
+    items: Mapped[list["ReturnItem"]] = relationship(order_by="ReturnItem.variant_id")
+
+
+class ReturnItem(Base):
+    __tablename__ = "return_items"
+
+    return_id: Mapped[str] = mapped_column(ForeignKey("returns.id"), primary_key=True)
+    variant_id: Mapped[str] = mapped_column(primary_key=True)
+    quantity: Mapped[int]
+    refund_cents: Mapped[int]
