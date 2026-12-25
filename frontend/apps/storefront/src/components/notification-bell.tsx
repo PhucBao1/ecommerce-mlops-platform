@@ -11,7 +11,7 @@ import { formatTime } from "@/lib/orders";
 import { send } from "@/lib/post";
 
 const RETRY_MS = 30_000;
-const SETTLED = ["ORDER_CANCELLED", "ORDER_SHIPPED", "ORDER_DELIVERED"]; // không còn hủy được
+const SETTLED = ["ORDER_CANCELLED", "ORDER_SHIPPED", "ORDER_DELIVERED", "RETURN_APPROVED", "RETURN_REJECTED", "RETURN_REFUNDED"]; // không còn hủy được
 
 /** Số chưa đọc qua SSE. Tab ẩn thì ngắt: mỗi kết nối chiếm một trong 6 kết nối HTTP/1.1 của trình duyệt. */
 function useUnread(): { unread: number; latest: string | null } {

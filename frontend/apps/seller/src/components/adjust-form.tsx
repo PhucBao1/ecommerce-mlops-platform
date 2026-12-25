@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { buttonClass } from "@ecom/ui";
 
-import { REASON } from "@/lib/labels";
+import { ADJUST_REASONS, REASON } from "@/lib/labels";
 import { useSend } from "@/lib/use-send";
 
 import { fieldClass } from "./parts";
@@ -25,7 +25,7 @@ export function AdjustForm({ variantId, title }: { variantId: string; title: str
       }}>
       <div className="flex items-center gap-2">
         <select aria-label={`Lý do, ${title}`} value={reason} onChange={(e) => setReason(e.target.value)} className={fieldClass}>
-          {Object.entries(REASON).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {ADJUST_REASONS.map((k) => <option key={k} value={k}>{REASON[k]}</option>)}
         </select>
         <input aria-label={`Số lượng, ${title}`} inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)}
           placeholder={reason === "correction" ? "+/−" : "Số"} className={`${fieldClass} w-16`} />

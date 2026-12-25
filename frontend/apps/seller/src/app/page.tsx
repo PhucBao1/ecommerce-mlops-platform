@@ -10,10 +10,11 @@ const LOW_STOCK = 5;
 
 export default async function HomePage() {
   const { catalog, orders, payments } = await api();
-  const [sales, balance, products] = await Promise.all([
+  const [sales, balance, products, returns] = await Promise.all([
     orders.GET("/v1/seller/sales", { params: { query: { days: 30 } } }).then(need),
     payments.GET("/v1/seller/balance").then(need),
     catalog.GET("/v1/seller/products", { params: { query: { status: "ACTIVE", page_size: 100 } } }).then(need),
+    orders.GET("/v1/seller/returns", { params: { query: { status: "REQUESTED", page_size: 100 } } }).then(need),
   ]);
   const ids = products.items.map((p) => p.default_variant_id).join(",");
   const stock = ids ? need(await orders.GET("/v1/seller/stock", { params: { query: { variant_ids: ids } } })).items : [];
@@ -29,6 +30,9 @@ export default async function HomePage() {
         <Stat label="Đơn chờ gửi" value={String(sales.to_ship)} />
         <Stat label="Có thể rút" value={formatCents(balance.available_cents)} note={`Đang giữ ${formatCents(balance.held_cents)}`} />
       </dl>
+      {returns.items.length ? (
+        <p className="mt-3 text-sm"><Link href="/returns?status=REQUESTED" className="text-accent underline">{returns.items.length}{returns.next_page_token ? "+" : ""} yêu cầu trả hàng chờ trả lời</Link></p>
+      ) : null}
       {sales.to_ship ? <p className="mt-3 text-sm"><Link href="/orders?to_ship=1" className="text-accent underline">Xem đơn chờ gửi</Link></p> : null}
       <section aria-labelledby="by-day" className="mt-8">
         <h2 id="by-day" className="text-lg font-semibold">Doanh thu 30 ngày gần đây</h2>

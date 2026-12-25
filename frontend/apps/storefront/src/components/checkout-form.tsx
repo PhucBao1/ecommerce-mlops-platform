@@ -7,6 +7,7 @@ import { useRef, useState, type FormEvent } from "react";
 import type { Cart, CheckoutRequest } from "@ecom/api-client";
 import { buttonClass, formatCents } from "@ecom/ui";
 
+import { CouponField, type AppliedCoupon } from "@/components/coupon-field";
 import { ADDRESS_FIELDS, addressErrors, normalizePhone, type AddressField, type AddressErrors } from "@/lib/address";
 import { problemText, send } from "@/lib/post";
 
@@ -26,6 +27,7 @@ export function CheckoutForm({ cart, checkoutKey, defaults, mandateId }: Props) 
   const [method, setMethod] = useState<CheckoutRequest["payment_method"]>("simulated");
   const [errors, setErrors] = useState<AddressErrors>({});
   const [notice, setNotice] = useState<{ text: string; href?: string; link?: string } | null>(null);
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
@@ -49,7 +51,8 @@ export function CheckoutForm({ cart, checkoutKey, defaults, mandateId }: Props) 
       {
         address: { ...address, phone: normalizePhone(address.phone) },
         payment_method: method,
-        expected_total_cents: cart.total_cents,
+        expected_total_cents: coupon?.total_cents ?? cart.total_cents,
+        ...(coupon ? { coupon_code: coupon.code } : {}),
         ...(mandateId ? { mandate_id: mandateId } : {}),
       } satisfies CheckoutRequest,
       { "Idempotency-Key": key },
@@ -72,7 +75,11 @@ export function CheckoutForm({ cart, checkoutKey, defaults, mandateId }: Props) 
         href: "/cart", link: "Xem lại giỏ rồi đặt",
       });
       router.refresh();
+    } else if (code.startsWith("COUPON_")) {
+      setCoupon(null);
+      setNotice({ text: `${problemText(result.problem)}. Đơn chưa được đặt, bạn xem lại tổng tiền.` });
     } else if (code === "PRICE_CHANGED") {
+      setCoupon(null);
       setNotice({ text: "Giá vừa thay đổi. Bạn xem lại tổng tiền mới rồi bấm Đặt hàng." });
       router.refresh();
     } else if (["OUT_OF_STOCK", "ITEM_UNAVAILABLE", "CART_CHANGED", "CART_EMPTY"].includes(code)) {
@@ -144,8 +151,9 @@ export function CheckoutForm({ cart, checkoutKey, defaults, mandateId }: Props) 
             </li>
           ))}
         </ul>
-        <p className="mt-4 flex justify-between border-t border-border pt-3 text-sm"><span>Vận chuyển</span><span>Miễn phí</span></p>
-        <p className="mt-1 flex justify-between text-lg font-semibold"><span>Tổng cộng</span><span>{formatCents(cart.total_cents)}</span></p>
+        <CouponField applied={coupon} onChange={setCoupon} />
+        <p className="mt-1 flex justify-between text-sm"><span>Vận chuyển</span><span>Miễn phí</span></p>
+        <p className="mt-1 flex justify-between text-lg font-semibold"><span>Tổng cộng</span><span>{formatCents(coupon?.total_cents ?? cart.total_cents)}</span></p>
         <div role="alert" className="mt-3 text-sm text-danger">
           {notice ? <>{notice.text} {notice.href ? <Link href={notice.href} className="font-medium underline">{notice.link}</Link> : null}</> : null}
         </div>
