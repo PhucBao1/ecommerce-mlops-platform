@@ -10,6 +10,7 @@ import { parseUsd } from "@/lib/labels";
 import { useSend } from "@/lib/use-send";
 
 import { inputClass } from "./parts";
+import { Suggestions } from "./suggestions";
 
 const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 const FIELD_ERROR: Record<string, string> = { images: "Ảnh phải là link https trên m.media-amazon.com, mỗi dòng một link." };
@@ -84,8 +85,12 @@ export function ProductForm({ categories, product }: { categories: CategoryNode[
       <Field id="images" label="Ảnh" hint="Mỗi dòng một link. Ảnh đầu tiên là ảnh đại diện.">
         <textarea id="images" name="images" rows={3} defaultValue={product?.images.join("\n")} className={inputClass} />
       </Field>
-      <fieldset>
+      <fieldset id="attributes">
         <legend className="text-sm font-medium">Thuộc tính</legend>
+        {product ? (
+          <Suggestions productId={product.id} version={product.version} attributes={attributes}
+            onUse={(pair) => setAttributes((all) => [...all, pair])} />
+        ) : <p className="mt-1 text-xs text-muted">Lưu bản nháp xong sẽ có gợi ý thuộc tính lấy từ tên và mô tả.</p>}
         <ul className="mt-1 space-y-2">
           {attributes.map((a, i) => (
             <li key={i} className="flex gap-2">
@@ -95,7 +100,7 @@ export function ProductForm({ categories, product }: { categories: CategoryNode[
             </li>
           ))}
         </ul>
-        {attributes.length < 30 ? (
+        {attributes.length < 50 ? (
           <button type="button" className={`mt-2 ${buttonClass.secondary}`} onClick={() => setAttributes((all) => [...all, { key: "", value: "" }])}>Thêm thuộc tính</button>
         ) : null}
       </fieldset>

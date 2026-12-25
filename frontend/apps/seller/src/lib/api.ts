@@ -1,6 +1,6 @@
 import "server-only";
 
-import { catalogClient, orderClient, paymentClient, sellerCatalogClient, type CategoryNode } from "@ecom/api-client";
+import { catalogClient, enrichmentClient, orderClient, paymentClient, sellerCatalogClient, type CategoryNode } from "@ecom/api-client";
 import { getAccessToken } from "@ecom/auth";
 
 import { APP } from "@/auth";
@@ -8,6 +8,7 @@ import { APP } from "@/auth";
 export const SERVICES = {
   catalog: () => process.env.CATALOG_URL ?? "http://catalog:8000",
   orders: () => process.env.CART_ORDER_URL ?? "http://cart-order:8000",
+  enrichment: () => process.env.ENRICHMENT_URL ?? "http://enrichment:8000",
   payments: () => process.env.PAYMENT_URL ?? "http://payment-sim:8000",
 };
 
@@ -18,6 +19,7 @@ export async function api() {
   return {
     catalog: sellerCatalogClient(SERVICES.catalog(), token),
     orders: orderClient(SERVICES.orders(), token),
+    enrichment: enrichmentClient(SERVICES.enrichment(), token),
     payments: paymentClient(SERVICES.payments(), token),
   };
 }

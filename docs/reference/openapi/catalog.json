@@ -1075,7 +1075,7 @@
               "$ref": "#/components/schemas/WrittenAttribute"
             },
             "type": "array",
-            "maxItems": 30,
+            "maxItems": 50,
             "minItems": 1,
             "title": "Attributes"
           }
@@ -1379,7 +1379,7 @@
               "$ref": "#/components/schemas/AttributeIn"
             },
             "type": "array",
-            "maxItems": 30,
+            "maxItems": 50,
             "title": "Attributes",
             "default": []
           },
@@ -1635,7 +1635,7 @@
               "$ref": "#/components/schemas/AttributeIn"
             },
             "type": "array",
-            "maxItems": 30,
+            "maxItems": 50,
             "title": "Attributes"
           },
           "images": {

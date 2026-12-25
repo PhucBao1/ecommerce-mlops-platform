@@ -459,6 +459,11 @@
             "type": "boolean",
             "title": "Short Text"
           },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked",
+            "description": "Ngành hàng đã có khung; false thì hai danh sách thiếu luôn rỗng"
+          },
           "suggestions": {
             "type": "integer",
             "title": "Suggestions"
@@ -472,6 +477,7 @@
           "missing_required",
           "missing_optional",
           "short_text",
+          "checked",
           "suggestions"
         ],
         "title": "QualityItem"
