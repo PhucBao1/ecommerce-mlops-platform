@@ -10,8 +10,9 @@ from prometheus_client import Counter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from cart_order import stock
+from cart_order import coupons, stock
 from cart_order.models import OPEN, Order, OrderStatusHistory, Shipment
+from cart_order.money import line_cents
 
 logger = logging.getLogger(__name__)
 HOUSE = "house"  # hàng không có người bán: sàn tự bán
@@ -44,9 +45,9 @@ def record(session: Session, order: Order, actor: Actor, reason: str | None = No
         return
     payload = {
         "order_id": order.id, "status": order.status, "total_cents": order.total_cents, "currency": order.currency,
-        "payment_method": order.payment_method, "reason": reason,
+        "payment_method": order.payment_method, "reason": reason, "coupon_id": order.coupon_id,
         "items": [{k: i[k] for k in ("variant_id", "product_id", "category_id", "seller_id", "quantity",
-                                     "unit_price_cents")} for i in order.items_snapshot],
+                                     "unit_price_cents")} | {"discount_cents": i.get("discount_cents", 0)} for i in order.items_snapshot],
     }
     add_event(session, build_envelope(f"order.order.{EVENTS[order.status]}.v1", payload, producer="cart-order",
                                       actor=actor, user_id=order.user_id), key=order.id)
@@ -72,13 +73,14 @@ def confirm(session: Session, order: Order, actor: Actor = stock.SYSTEM) -> None
     amounts: dict[str, int] = {}
     for item in order.items_snapshot:
         shop = item["seller_id"] or HOUSE
-        amounts[shop] = amounts.get(shop, 0) + item["unit_price_cents"] * item["quantity"]
+        amounts[shop] = amounts.get(shop, 0) + line_cents(item)
     session.add_all(Shipment(order_id=order.id, seller_id=shop, amount_cents=cents) for shop, cents in amounts.items())
 
 
 def cancel(session: Session, order: Order, reason: str, actor: Actor = stock.SYSTEM, *, paid: bool = False) -> None:
     """`paid`: khách đã trả tiền → job hoàn tiền sẽ xử lý tới khi xong."""
     stock.release(session, order)
+    coupons.release(session, order)
     order.cancel_reason = reason
     if paid:
         order.refund_status = "PENDING"

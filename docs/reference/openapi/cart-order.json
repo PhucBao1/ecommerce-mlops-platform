@@ -382,6 +382,53 @@
         ]
       }
     },
+    "/v1/checkout:preview": {
+      "post": {
+        "tags": [
+          "checkout"
+        ],
+        "summary": "Preview",
+        "description": "Tổng tiền nếu đặt bây giờ với mã này. Không giữ hàng hay giữ lượt mã.",
+        "operationId": "preview_v1_checkout_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/checkout": {
       "post": {
         "tags": [
@@ -1350,6 +1397,166 @@
           }
         }
       }
+    },
+    "/v1/seller/coupons": {
+      "post": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "Create Coupon",
+        "operationId": "create_coupon_v1_seller_coupons_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouponCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "List Coupons",
+        "operationId": "list_coupons_v1_seller_coupons_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seller/coupons/{coupon_id}:end": {
+      "post": {
+        "tags": [
+          "seller"
+        ],
+        "summary": "End Coupon",
+        "description": "Dừng mã ngay. Đơn đã đặt vẫn giữ giá đã giảm.",
+        "operationId": "end_coupon_v1_seller_coupons__coupon_id__end_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "coupon_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Coupon Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1629,6 +1836,49 @@
         ],
         "title": "CartRestore"
       },
+      "CheckoutPreview": {
+        "properties": {
+          "subtotal_cents": {
+            "type": "integer",
+            "title": "Subtotal Cents"
+          },
+          "discount_cents": {
+            "type": "integer",
+            "title": "Discount Cents"
+          },
+          "total_cents": {
+            "type": "integer",
+            "title": "Total Cents"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "USD"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subtotal_cents",
+          "discount_cents",
+          "total_cents"
+        ],
+        "title": "CheckoutPreview"
+      },
+      "CheckoutPreviewRequest": {
+        "properties": {
+          "coupon_code": {
+            "type": "string",
+            "pattern": "^[0-9A-Za-z]{4,20}$",
+            "title": "Coupon Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "coupon_code"
+        ],
+        "title": "CheckoutPreviewRequest"
+      },
       "CheckoutRequest": {
         "properties": {
           "address": {
@@ -1660,6 +1910,18 @@
             ],
             "title": "Mandate Id",
             "description": "Giỏ do trợ lý chọn mà khách đã duyệt (chế độ 3); giỏ hoặc giá đã đổi → 409, phải duyệt lại"
+          },
+          "coupon_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9A-Za-z]{4,20}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coupon Code"
           }
         },
         "additionalProperties": false,
@@ -1715,6 +1977,195 @@
           "payment_redirect_url"
         ],
         "title": "CheckoutResult"
+      },
+      "CouponCreate": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9A-Za-z]{4,20}$",
+            "title": "Code"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "percent",
+              "amount"
+            ],
+            "title": "Kind"
+          },
+          "value": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 1.0,
+            "title": "Value",
+            "description": "Phần trăm (1–90) hoặc số cent"
+          },
+          "min_order_cents": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 0.0,
+            "title": "Min Order Cents",
+            "description": "Tính trên hàng của shop. Mã trừ thẳng tiền: phải lớn hơn `value`",
+            "default": 0
+          },
+          "max_discount_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Discount Cents"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At",
+            "description": "Trống = ngay bây giờ"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "max_redemptions": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Max Redemptions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "kind",
+          "value",
+          "ends_at",
+          "max_redemptions"
+        ],
+        "title": "CouponCreate"
+      },
+      "CouponList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CouponOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CouponList"
+      },
+      "CouponOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "percent",
+              "amount"
+            ],
+            "title": "Kind"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "min_order_cents": {
+            "type": "integer",
+            "title": "Min Order Cents"
+          },
+          "max_discount_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Discount Cents"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "max_redemptions": {
+            "type": "integer",
+            "title": "Max Redemptions"
+          },
+          "redeemed_count": {
+            "type": "integer",
+            "title": "Redeemed Count"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "ACTIVE",
+              "EXHAUSTED",
+              "ENDED"
+            ],
+            "title": "Status"
+          },
+          "discount_cents": {
+            "type": "integer",
+            "title": "Discount Cents",
+            "description": "Tổng tiền đã giảm, không tính đơn hủy"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "kind",
+          "value",
+          "min_order_cents",
+          "max_discount_cents",
+          "starts_at",
+          "ends_at",
+          "max_redemptions",
+          "redeemed_count",
+          "status",
+          "discount_cents",
+          "created_at"
+        ],
+        "title": "CouponOut"
       },
       "DaySales": {
         "properties": {
@@ -1806,7 +2257,12 @@
           },
           "total_cents": {
             "type": "integer",
-            "title": "Total Cents"
+            "title": "Total Cents",
+            "description": "Số khách trả, đã trừ mã giảm giá"
+          },
+          "discount_cents": {
+            "type": "integer",
+            "title": "Discount Cents"
           },
           "currency": {
             "type": "string",
@@ -1922,6 +2378,7 @@
           "id",
           "status",
           "total_cents",
+          "discount_cents",
           "currency",
           "item_count",
           "items",
@@ -1971,6 +2428,12 @@
           "quantity": {
             "type": "integer",
             "title": "Quantity"
+          },
+          "discount_cents": {
+            "type": "integer",
+            "title": "Discount Cents",
+            "description": "Phần giảm của cả dòng nhờ mã giảm giá",
+            "default": 0
           }
         },
         "type": "object",
@@ -2033,7 +2496,12 @@
           },
           "total_cents": {
             "type": "integer",
-            "title": "Total Cents"
+            "title": "Total Cents",
+            "description": "Số khách trả, đã trừ mã giảm giá"
+          },
+          "discount_cents": {
+            "type": "integer",
+            "title": "Discount Cents"
           },
           "currency": {
             "type": "string",
@@ -2061,6 +2529,7 @@
           "id",
           "status",
           "total_cents",
+          "discount_cents",
           "currency",
           "item_count",
           "items",
@@ -2221,7 +2690,7 @@
           "amount_cents": {
             "type": "integer",
             "title": "Amount Cents",
-            "description": "Tiền hàng của shop trong đơn"
+            "description": "Tiền khách trả cho hàng của shop, đã trừ mã giảm giá"
           },
           "currency": {
             "type": "string",
@@ -2298,7 +2767,7 @@
           "amount_cents": {
             "type": "integer",
             "title": "Amount Cents",
-            "description": "Tiền hàng của shop trong đơn"
+            "description": "Tiền khách trả cho hàng của shop, đã trừ mã giảm giá"
           },
           "currency": {
             "type": "string",

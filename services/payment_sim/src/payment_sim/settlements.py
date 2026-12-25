@@ -44,7 +44,7 @@ def of_order(session: Session, order_id: str, seller_id: str | None = None) -> l
 def _ensure(session: Session, payload: dict, payment: Payment | None) -> list[OrderSettlement]:
     gross: dict[str, int] = defaultdict(int)
     for item in payload["items"]:
-        gross[item["seller_id"] or HOUSE] += item["unit_price_cents"] * item["quantity"]
+        gross[item["seller_id"] or HOUSE] += item["unit_price_cents"] * item["quantity"] - item.get("discount_cents", 0)
     refunded = payment is not None and payment.status == "REFUNDED"
     for seller_id, cents in sorted(gross.items()):
         session.execute(insert(OrderSettlement).values(

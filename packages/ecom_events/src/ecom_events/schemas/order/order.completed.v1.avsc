@@ -75,10 +75,24 @@
             {
               "name": "unit_price_cents",
               "type": "long"
+            },
+            {
+              "name": "discount_cents",
+              "type": "long",
+              "default": 0,
+              "doc": "Phần giảm của cả dòng; khách trả giá × số lượng − số này"
             }
           ]
         }
       }
+    },
+    {
+      "name": "coupon_id",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null
     }
   ]
 }

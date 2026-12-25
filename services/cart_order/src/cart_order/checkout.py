@@ -10,6 +10,7 @@ hạn nhả hàng.
 
 import uuid
 from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
 
 from ecom_common.auth import Principal, require_user_actor
 from ecom_common.idempotency import claim_key, find_key, idempotency_key, save_response
@@ -19,13 +20,14 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from cart_order import stock
+from cart_order import coupons, stock
 from cart_order.carts import Owner, get_or_create, quantities
 from cart_order.clients import Catalog, Mandates, Payments, PaymentUnavailable, get_catalog, get_mandates, get_payments
 from cart_order.db import db
 from cart_order.models import OPEN, CartItem, Order
+from cart_order.money import line_cents
 from cart_order.orders import confirm, lock_order, record, transition
-from cart_order.schemas import CheckoutRequest, CheckoutResult
+from cart_order.schemas import CheckoutPreview, CheckoutPreviewRequest, CheckoutRequest, CheckoutResult
 from cart_order.settings import get_settings
 
 router = APIRouter(prefix="/v1/checkout", tags=["checkout"])
@@ -34,11 +36,20 @@ router = APIRouter(prefix="/v1/checkout", tags=["checkout"])
 def _snapshot(wanted: dict[str, int], infos: dict[str, dict]) -> list[dict]:
     return [{"variant_id": v, "product_id": infos[v]["product_id"], "title": infos[v]["title"],
              "thumbnail_url": infos[v]["thumbnail_url"], "seller_id": infos[v]["seller_id"],
-             "category_id": infos[v]["category_id"], "category_ids": infos[v]["category_ids"], "unit_price_cents": infos[v]["price_cents"], "quantity": q}
+             "category_id": infos[v]["category_id"], "category_ids": infos[v]["category_ids"], "unit_price_cents": infos[v]["price_cents"],
+             "quantity": q, "discount_cents": 0}
             for v, q in wanted.items()]
 
 
-def priced_cart(session: Session, user_id: str, expected_total_cents: int, catalog: Catalog, check=None) -> tuple[dict[str, int], list[dict], int]:
+class Priced(NamedTuple):
+    wanted: dict[str, int]
+    items: list[dict]
+    total: int
+    coupon_id: str | None = None
+
+
+def priced_cart(session: Session, user_id: str, expected_total_cents: int | None, catalog: Catalog, check=None,
+                coupon_code: str | None = None) -> Priced:
     wanted = quantities(session, Owner(user_id=user_id))
     open_orders = session.scalar(select(func.count()).select_from(Order).where(
         Order.user_id == user_id, Order.status.in_(OPEN)))
@@ -54,14 +65,18 @@ def priced_cart(session: Session, user_id: str, expected_total_cents: int, catal
         raise ProblemError(409, "ITEM_UNAVAILABLE", "Có sản phẩm không còn bán",
                            errors=[{"field": v, "code": "UNAVAILABLE"} for v in gone])
     items = _snapshot(wanted, infos)
-    total = sum(i["unit_price_cents"] * i["quantity"] for i in items)
     if check:
-        check(items)
-    if total != expected_total_cents:
+        check(items)  # khách duyệt giỏ theo giá chưa giảm
+    coupon_id = None
+    if coupon_code:
+        coupon_id = coupons.apply(session, coupon_code, user_id, items).id
+        session.commit()
+    total = sum(map(line_cents, items))
+    if expected_total_cents is not None and total != expected_total_cents:
         # US-1.7 AC3: khách phải thấy giá mới trước khi đặt
         raise ProblemError(409, "PRICE_CHANGED", "Giá vừa thay đổi, vui lòng xem lại tổng tiền",
                            errors=[{"field": "total_cents", "code": "PRICE_CHANGED", "value": total}])
-    return wanted, items, total
+    return Priced(wanted, items, total, coupon_id)
 
 
 def _result(order: Order) -> CheckoutResult:
@@ -86,6 +101,8 @@ def create_order(session: Session, order: Order, wanted: dict[str, int]) -> Prob
         return ProblemError(409, "OUT_OF_STOCK", "Một số sản phẩm không đủ hàng", errors=[
             {"field": v, "code": "OUT_OF_STOCK", "available": left} for v, left in short.items()])
     savepoint.commit()
+    if order.coupon_id:
+        coupons.redeem(session, order)  # lỗi thì cả transaction bị bỏ: không có đơn, khách bỏ mã rồi đặt lại
     session.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
     if order.payment_method == "cod":
         confirm(session, order, actor)
@@ -98,9 +115,9 @@ def _place(session: Session, body: CheckoutRequest, key: str, principal: Princip
     user_id = principal.user_id
     scope = f"checkout:{user_id}"
     try:
-        wanted, items, total = priced_cart(
+        priced = priced_cart(
             session, user_id, body.expected_total_cents, catalog,
-            (lambda found: mandates.verify_cart(body.mandate_id, user_id, found)) if body.mandate_id else None)
+            (lambda found: mandates.verify_cart(body.mandate_id, user_id, found)) if body.mandate_id else None, body.coupon_code)
     except ProblemError:
         # Request trùng khóa vừa xong và đã lấy hàng khỏi giỏ: trả kết quả của nó, không báo giỏ trống
         if find_key(session, key, scope=scope, request=request):
@@ -111,11 +128,11 @@ def _place(session: Session, body: CheckoutRequest, key: str, principal: Princip
     if not claim.is_new:
         session.commit()
         return
-    order = Order(id=f"ord_{uuid.uuid4().hex}", user_id=user_id, checkout_key=key, status="PENDING", total_cents=total,
-                  currency="USD", items_snapshot=items, shipping=body.address.model_dump(), version=1, refund_status="NONE",
+    order = Order(id=f"ord_{uuid.uuid4().hex}", user_id=user_id, checkout_key=key, status="PENDING",
+                  total_cents=priced.total, coupon_id=priced.coupon_id, currency="USD", items_snapshot=priced.items, shipping=body.address.model_dump(), version=1, refund_status="NONE",
                   payment_method=body.payment_method, actor=Actor(type="user", id=user_id).model_dump(),
                   expires_at=datetime.now(timezone.utc) + timedelta(minutes=get_settings().reservation_minutes))
-    error = create_order(session, order, wanted)
+    error = create_order(session, order, priced.wanted)
     if error:
         save_response(session, claim, 409, error.body())
     session.commit()
@@ -144,6 +161,15 @@ def _start_payment(session: Session, order_id: str, payments: Payments) -> Order
         payments.cancel(order_id)  # job hết hạn đã hủy đơn trong lúc ta gọi thanh toán
         order = lock_order(session, order_id)
     return order
+
+
+@router.post(":preview", response_model=CheckoutPreview)
+def preview(body: CheckoutPreviewRequest, principal: Principal = Depends(require_user_actor),
+            session: Session = Depends(db.session), catalog: Catalog = Depends(get_catalog)):
+    """Tổng tiền nếu đặt bây giờ với mã này. Không giữ hàng hay giữ lượt mã."""
+    priced = priced_cart(session, principal.user_id, None, catalog, coupon_code=body.coupon_code)
+    discount = sum(i["discount_cents"] for i in priced.items)
+    return CheckoutPreview(subtotal_cents=priced.total + discount, discount_cents=discount, total_cents=priced.total)
 
 
 @router.post("", response_model=CheckoutResult, status_code=201)

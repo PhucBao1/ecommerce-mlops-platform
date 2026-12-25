@@ -38,9 +38,9 @@ CANCELLABLE = (*OPEN, "CONFIRMED")
 
 
 def _summary(o: Order) -> dict:
-    return {"id": o.id, "status": o.status, "total_cents": o.total_cents, "currency": o.currency,
+    return {"id": o.id, "status": o.status, "total_cents": o.total_cents, "discount_cents": sum(i.get("discount_cents", 0) for i in o.items_snapshot), "currency": o.currency,
             "item_count": sum(i["quantity"] for i in o.items_snapshot), "created_at": o.created_at,
-            "items": [OrderItem(**{k: i[k] for k in OrderItem.model_fields}) for i in o.items_snapshot]}
+            "items": [OrderItem.of(i) for i in o.items_snapshot]}
 
 
 def current_customer(principal: Principal = Depends(current_principal)) -> Principal:

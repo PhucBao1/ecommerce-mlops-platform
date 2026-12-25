@@ -78,7 +78,7 @@ class SellerOrder(BaseModel):
     status: OrderStatus
     shipped_at: datetime | None = Field(description="Lúc shop này gửi phần hàng của mình")
     can_ship: bool
-    amount_cents: int = Field(description="Tiền hàng của shop trong đơn")
+    amount_cents: int = Field(description="Tiền khách trả cho hàng của shop, đã trừ mã giảm giá")
     currency: str
     payment_method: str
     items: list[OrderItem]
@@ -175,7 +175,7 @@ def _summary(order: Order, shipment: Shipment) -> dict:
     return {"id": order.id, "status": order.status, "shipped_at": shipment.shipped_at,
             "can_ship": order.status == "CONFIRMED" and shipment.shipped_at is None, "amount_cents": shipment.amount_cents,
             "currency": order.currency, "payment_method": order.payment_method, "created_at": shipment.created_at,
-            "items": [OrderItem(**{k: i[k] for k in OrderItem.model_fields}) for i in items]}
+            "items": [OrderItem.of(i) for i in items]}
 
 
 def _detail(order: Order, shipment: Shipment, principal: Principal) -> SellerOrderDetail:
@@ -237,7 +237,7 @@ def ship_order(order_id: str, principal: Principal = Depends(own_hands), session
 SOLD = text("""
     SELECT (s.created_at AT TIME ZONE 'UTC')::date AS day, o.id AS order_id, i->>'product_id' AS product_id,
            i->>'variant_id' AS variant_id, i->>'title' AS title, (i->>'quantity')::int AS units,
-           (i->>'quantity')::int * (i->>'unit_price_cents')::bigint AS revenue_cents
+           (i->>'quantity')::int * (i->>'unit_price_cents')::bigint - coalesce((i->>'discount_cents')::bigint, 0) AS revenue_cents
     FROM shipments s JOIN orders o ON o.id = s.order_id CROSS JOIN LATERAL jsonb_array_elements(o.items_snapshot) i
     WHERE s.seller_id = :seller AND i->>'seller_id' = :seller AND o.status <> 'CANCELLED' AND s.created_at >= :since
 """)
